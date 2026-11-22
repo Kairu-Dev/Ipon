@@ -32,8 +32,8 @@ export function TransactionRow({
   const Icon = ICON_MAP[iconKey as keyof typeof ICON_MAP] ?? MoreHorizontal;
 
   return (
-    <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-4 hover:bg-surface-container-low transition-colors group border-b border-surface-container last:border-0">
-      <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
+    <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 px-4 sm:px-6 py-3.5 hover:bg-surface-container-low transition-colors group border-b border-surface-container last:border-0">
+      <div className="flex items-center gap-3 min-w-0 flex-1">
         <div
           className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center shrink-0 ${
             isIncome
@@ -54,7 +54,7 @@ export function TransactionRow({
         </div>
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+      <div className="flex items-center justify-end gap-1.5 sm:gap-3 shrink-0 ml-auto">
         <span
           className={`font-currency text-currency ${
             isIncome ? "text-primary" : "text-error"

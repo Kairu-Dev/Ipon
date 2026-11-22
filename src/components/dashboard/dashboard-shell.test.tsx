@@ -1,7 +1,8 @@
 // src/components/dashboard/dashboard-shell.test.tsx
 // Unit tests for the DashboardShell component.
 // Mocks Clerk and Convex Auth hooks and Next.js navigation.
-import { render, screen } from "@testing-library/react";
+import "@testing-library/jest-dom";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import { DashboardShell } from "./dashboard-shell";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
@@ -105,5 +106,29 @@ describe("DashboardShell", () => {
     expect(screen.getAllByText("Dashboard").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Transactions").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Budget").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Reports").length).toBeGreaterThan(0);
+  });
+
+  it("opens the mobile More sheet exposing Savings Goals, AI Chat, and Settings", () => {
+    mockUseConvexAuth.mockReturnValue({ isAuthenticated: true, isLoading: false });
+    render(<DashboardShell>Content</DashboardShell>);
+
+    const moreBtn = screen.getByRole("button", { name: /More/i });
+    fireEvent.click(moreBtn);
+
+    const dialog = screen.getByRole("dialog", { name: /More sections/i });
+    expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: /Savings Goals/i })).toHaveAttribute(
+      "href",
+      "/dashboard/savings-goals"
+    );
+    expect(within(dialog).getByRole("link", { name: /AI Chat/i })).toHaveAttribute(
+      "href",
+      "/dashboard/chat"
+    );
+    expect(within(dialog).getByRole("link", { name: /Settings/i })).toHaveAttribute(
+      "href",
+      "/dashboard/settings"
+    );
   });
 });

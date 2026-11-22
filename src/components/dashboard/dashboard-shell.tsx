@@ -2,7 +2,7 @@
 import { useConvexAuth } from "convex/react";
 import { useClerk, useAuth } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useUIStore } from "@/store/ui-store";
@@ -11,6 +11,7 @@ import { useEnsureUser } from "@/hooks/use-ensure-user";
 import { UserProfileMenu } from "@/components/dashboard/user-profile-menu";
 import { NotificationCenter } from "@/components/dashboard/notification-center";
 import { OnboardingSheet } from "@/components/onboarding/onboarding-sheet";
+import { dashboardLocale } from "@/locale/dashboard";
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const { isLoaded: isClerkLoaded = true, isSignedIn = false } = useAuth();
@@ -20,6 +21,12 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const setAddTransactionModalOpen = useUIStore((s) => s.setAddTransactionModalOpen);
+  const [isMoreOpen, setIsMoreOpen] = useState(false);
+
+  const isMoreRouteActive =
+    pathname === "/dashboard/savings-goals" ||
+    pathname === "/dashboard/chat" ||
+    pathname === "/dashboard/settings";
 
   // Still resolving auth state:
   // - Clerk hasn't initialized yet
@@ -171,37 +178,123 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       </nav>
 
       {/* Main Content Canvas */}
-      <main className="md:ml-64 pt-4 md:pt-20 px-4 md:px-8 pb-24 md:pb-8 h-full overflow-y-auto max-w-[1280px] mx-auto space-y-12">
+      <main className="md:ml-64 pt-4 md:pt-20 px-4 md:px-8 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] md:pb-8 h-full overflow-y-auto overflow-x-hidden max-w-[1280px] mx-auto space-y-8 md:space-y-10">
         {children}
       </main>
 
-      {/* Mobile Bottom Navigation */}
-      <nav className="md:hidden fixed bottom-0 left-0 w-full bg-white border-t border-slate-200 z-50 px-6 py-3 flex justify-between items-center shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
-        <Link href="/dashboard" className={`flex flex-col items-center ${pathname === '/dashboard' ? 'text-primary' : 'text-slate-400 hover:text-slate-600'} gap-1`}>
-          <span className="material-symbols-outlined" style={{ fontVariationSettings: pathname === '/dashboard' ? "'FILL' 1" : "" }} aria-hidden="true">dashboard</span>
-          <span className="font-label-xs text-[10px]">Dashboard</span>
+      {/* Mobile Floating Quick-Add Action (above bottom nav) */}
+      <button
+        type="button"
+        aria-label={dashboardLocale.nav.quickAddTx}
+        onClick={() => setAddTransactionModalOpen(true)}
+        className="md:hidden fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-40 w-12 h-12 rounded-full bg-primary text-on-primary shadow-lg flex items-center justify-center hover:bg-primary-container active:scale-95 transition-all"
+      >
+        <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }} aria-hidden="true">add</span>
+      </button>
+
+      {/* Mobile Bottom Navigation (5 items: Dashboard, Transactions, Budget, Reports, More) */}
+      <nav
+        aria-label="Mobile Navigation"
+        className="md:hidden fixed bottom-0 left-0 w-full bg-white border-t border-slate-200 z-50 px-2 pt-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] grid grid-cols-5 items-center shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]"
+      >
+        <Link
+          href="/dashboard"
+          className={`min-h-11 flex flex-col items-center justify-center ${pathname === "/dashboard" ? "text-primary font-semibold" : "text-slate-500 hover:text-slate-700"} gap-0.5`}
+        >
+          <span className="material-symbols-outlined text-[22px]" style={{ fontVariationSettings: pathname === "/dashboard" ? "'FILL' 1" : "" }} aria-hidden="true">dashboard</span>
+          <span className="font-label-xs text-[10px]">{dashboardLocale.nav.dashboard}</span>
         </Link>
-        <Link href="/dashboard/transactions" className={`flex flex-col items-center ${pathname === '/dashboard/transactions' ? 'text-primary' : 'text-slate-400 hover:text-slate-600'} gap-1`}>
-          <span className="material-symbols-outlined" style={{ fontVariationSettings: pathname === '/dashboard/transactions' ? "'FILL' 1" : "" }} aria-hidden="true">receipt_long</span>
-          <span className="font-label-xs text-[10px]">Transactions</span>
+
+        <Link
+          href="/dashboard/transactions"
+          className={`min-h-11 flex flex-col items-center justify-center ${pathname === "/dashboard/transactions" ? "text-primary font-semibold" : "text-slate-500 hover:text-slate-700"} gap-0.5`}
+        >
+          <span className="material-symbols-outlined text-[22px]" style={{ fontVariationSettings: pathname === "/dashboard/transactions" ? "'FILL' 1" : "" }} aria-hidden="true">receipt_long</span>
+          <span className="font-label-xs text-[10px]">{dashboardLocale.nav.transactions}</span>
         </Link>
-        <div className="relative -top-6">
-          <button 
-            onClick={() => setAddTransactionModalOpen(true)}
-            className="w-12 h-12 bg-primary rounded-full flex items-center justify-center text-white shadow-lg hover:bg-primary-container transition-colors"
-          >
-            <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }} aria-hidden="true">add</span>
-          </button>
-        </div>
-        <Link href="/dashboard/budget" className={`flex flex-col items-center ${pathname === '/dashboard/budget' ? 'text-primary' : 'text-slate-400 hover:text-slate-600'} gap-1`}>
-          <span className="material-symbols-outlined" style={{ fontVariationSettings: pathname === '/dashboard/budget' ? "'FILL' 1" : "" }} aria-hidden="true">account_balance_wallet</span>
-          <span className="font-label-xs text-[10px]">Budget</span>
+
+        <Link
+          href="/dashboard/budget"
+          className={`min-h-11 flex flex-col items-center justify-center ${pathname === "/dashboard/budget" ? "text-primary font-semibold" : "text-slate-500 hover:text-slate-700"} gap-0.5`}
+        >
+          <span className="material-symbols-outlined text-[22px]" style={{ fontVariationSettings: pathname === "/dashboard/budget" ? "'FILL' 1" : "" }} aria-hidden="true">account_balance_wallet</span>
+          <span className="font-label-xs text-[10px]">{dashboardLocale.nav.budget}</span>
         </Link>
-        <Link href="/dashboard/chat" className={`flex flex-col items-center ${pathname === '/dashboard/chat' ? 'text-primary' : 'text-slate-400 hover:text-slate-600'} gap-1`}>
-          <span className="material-symbols-outlined" style={{ fontVariationSettings: pathname === '/dashboard/chat' ? "'FILL' 1" : "" }} aria-hidden="true">chat</span>
-          <span className="font-label-xs text-[10px]">Chat</span>
+
+        <Link
+          href="/dashboard/reports"
+          className={`min-h-11 flex flex-col items-center justify-center ${pathname === "/dashboard/reports" ? "text-primary font-semibold" : "text-slate-500 hover:text-slate-700"} gap-0.5`}
+        >
+          <span className="material-symbols-outlined text-[22px]" style={{ fontVariationSettings: pathname === "/dashboard/reports" ? "'FILL' 1" : "" }} aria-hidden="true">bar_chart</span>
+          <span className="font-label-xs text-[10px]">{dashboardLocale.nav.reports}</span>
         </Link>
+
+        <button
+          type="button"
+          aria-expanded={isMoreOpen}
+          onClick={() => setIsMoreOpen((prev) => !prev)}
+          className={`min-h-11 flex flex-col items-center justify-center ${isMoreOpen || isMoreRouteActive ? "text-primary font-semibold" : "text-slate-500 hover:text-slate-700"} gap-0.5`}
+        >
+          <span className="material-symbols-outlined text-[22px]" aria-hidden="true">more_horiz</span>
+          <span className="font-label-xs text-[10px]">{dashboardLocale.nav.more}</span>
+        </button>
       </nav>
+
+      {/* Mobile More Bottom Sheet */}
+      {isMoreOpen && (
+        <div
+          className="md:hidden fixed inset-0 z-50 bg-black/30 backdrop-blur-xs flex flex-col justify-end"
+          onClick={() => setIsMoreOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-label={dashboardLocale.nav.moreSheetTitle}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full rounded-t-2xl bg-surface p-4 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] border-t border-outline-variant/40 shadow-xl space-y-2"
+          >
+            <div className="w-10 h-1 bg-outline-variant/60 rounded-full mx-auto mb-2" />
+            <p className="px-2 font-label-xs text-xs text-on-surface-variant uppercase tracking-wider">
+              {dashboardLocale.nav.moreSheetTitle}
+            </p>
+
+            <Link
+              href="/dashboard/savings-goals"
+              onClick={() => setIsMoreOpen(false)}
+              className="min-h-12 p-3 rounded-xl bg-white border border-outline-variant/50 flex items-center gap-3 hover:border-primary/50"
+            >
+              <span className="material-symbols-outlined text-primary" aria-hidden="true">savings</span>
+              <div>
+                <p className="font-label-md text-sm text-on-surface">{dashboardLocale.nav.savingsGoals}</p>
+                <p className="font-body-sm text-xs text-on-surface-variant">{dashboardLocale.nav.savingsGoalsDesc}</p>
+              </div>
+            </Link>
+
+            <Link
+              href="/dashboard/chat"
+              onClick={() => setIsMoreOpen(false)}
+              className="min-h-12 p-3 rounded-xl bg-white border border-outline-variant/50 flex items-center gap-3 hover:border-primary/50"
+            >
+              <span className="material-symbols-outlined text-primary" aria-hidden="true">chat</span>
+              <div>
+                <p className="font-label-md text-sm text-on-surface">{dashboardLocale.nav.aiChat}</p>
+                <p className="font-body-sm text-xs text-on-surface-variant">{dashboardLocale.nav.aiChatDesc}</p>
+              </div>
+            </Link>
+
+            <Link
+              href="/dashboard/settings"
+              onClick={() => setIsMoreOpen(false)}
+              className="min-h-12 p-3 rounded-xl bg-white border border-outline-variant/50 flex items-center gap-3 hover:border-primary/50"
+            >
+              <span className="material-symbols-outlined text-primary" aria-hidden="true">settings</span>
+              <div>
+                <p className="font-label-md text-sm text-on-surface">{dashboardLocale.nav.settings}</p>
+                <p className="font-body-sm text-xs text-on-surface-variant">{dashboardLocale.nav.settingsDesc}</p>
+              </div>
+            </Link>
+          </div>
+        </div>
+      )}
 
       {/* Global Modals */}
       <AddTransactionModal />

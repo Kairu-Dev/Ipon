@@ -59,7 +59,7 @@ export function GoalCard({ goal }: { goal: Doc<"goals"> }) {
   return (
     <div
       onClick={handleCardClick}
-      className={`bg-surface-container-lowest rounded-xl p-[24px] shadow-sm relative flex flex-col group hover:shadow-md transition-shadow cursor-pointer ${
+      className={`bg-surface-container-lowest rounded-xl p-4 sm:p-6 shadow-sm relative flex flex-col group hover:shadow-md transition-shadow cursor-pointer ${
         isCompletedState ? "border border-primary/30" : "border border-slate-200"
       }`}
     >
@@ -108,7 +108,7 @@ export function GoalCard({ goal }: { goal: Doc<"goals"> }) {
                   setEditingGoalId(goal._id);
                   setCreateGoalModalOpen(true);
                 }}
-                className="w-full min-h-10 px-3.5 py-2 text-left font-label-md text-on-surface hover:bg-surface-container-low flex items-center gap-2.5"
+                className="w-full min-h-11 px-3.5 py-2 text-left font-label-md text-on-surface hover:bg-surface-container-low flex items-center gap-2.5"
               >
                 <Pencil className="w-4 h-4 text-on-surface-variant" />
                 {t.MENU_EDIT}
@@ -123,7 +123,7 @@ export function GoalCard({ goal }: { goal: Doc<"goals"> }) {
                   setContributeGoalMode("contribute");
                   setContributeGoalPanelOpen(true);
                 }}
-                className="w-full min-h-10 px-3.5 py-2 text-left font-label-md text-on-surface hover:bg-surface-container-low flex items-center gap-2.5"
+                className="w-full min-h-11 px-3.5 py-2 text-left font-label-md text-on-surface hover:bg-surface-container-low flex items-center gap-2.5"
               >
                 <PlusCircle className="w-4 h-4 text-primary" />
                 {t.MENU_CONTRIBUTE}
@@ -139,7 +139,7 @@ export function GoalCard({ goal }: { goal: Doc<"goals"> }) {
                     setContributeGoalMode("withdraw");
                     setContributeGoalPanelOpen(true);
                   }}
-                  className="w-full min-h-10 px-3.5 py-2 text-left font-label-md text-on-surface hover:bg-surface-container-low flex items-center gap-2.5"
+                  className="w-full min-h-11 px-3.5 py-2 text-left font-label-md text-on-surface hover:bg-surface-container-low flex items-center gap-2.5"
                 >
                   <ArrowDownLeft className="w-4 h-4 text-amber-600" />
                   {t.MENU_WITHDRAW}
@@ -153,7 +153,7 @@ export function GoalCard({ goal }: { goal: Doc<"goals"> }) {
                   setMenuOpen(false);
                   setDeletingGoalId(goal._id);
                 }}
-                className="w-full min-h-10 px-3.5 py-2 text-left font-label-md text-error hover:bg-error-container/30 flex items-center gap-2.5"
+                className="w-full min-h-11 px-3.5 py-2 text-left font-label-md text-error hover:bg-error-container/30 flex items-center gap-2.5"
               >
                 <Trash2 className="w-4 h-4" />
                 {t.MENU_DELETE}

@@ -134,15 +134,15 @@ export function CreateGoalModal() {
 
   return (
     <Dialog open={isCreateGoalModalOpen} onOpenChange={(open) => !open && handleClose()}>
-      <DialogContent className="sm:max-w-md bg-surface-container-lowest p-0 overflow-hidden border-slate-200">
-        <DialogHeader className="px-6 py-5 border-b border-slate-100 bg-surface-bright">
-          <DialogTitle className="font-h2 text-h2 text-on-surface">
+      <DialogContent className="sm:max-w-md bg-surface-container-lowest p-0 overflow-hidden border-slate-200 flex flex-col max-h-[90dvh] rounded-t-2xl sm:rounded-2xl gap-0">
+        <DialogHeader className="px-6 py-4 border-b border-slate-100 bg-surface-bright shrink-0">
+          <DialogTitle className="font-h3 text-h3 text-on-surface">
             {isEditMode ? GOALS_STRINGS.MODAL_TITLE_EDIT : GOALS_STRINGS.MODAL_TITLE}
           </DialogTitle>
         </DialogHeader>
 
-        <div className="p-6 overflow-y-auto max-h-[60vh] flex-1">
-          <form id="create-goal-form" onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-6">
+        <div className="p-6 overflow-y-auto flex-1">
+          <form id="create-goal-form" onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">
             {serverError && (
               <div className="p-3 bg-error/10 text-error rounded-lg text-sm font-medium">
                 {serverError}
@@ -152,7 +152,7 @@ export function CreateGoalModal() {
             {/* Icon Selector Row */}
             <div>
               <label className="font-label-md text-label-md text-on-surface block mb-3">{GOALS_STRINGS.LABEL_ICON}</label>
-              <div className="flex gap-3 justify-between">
+              <div className="flex flex-wrap gap-2.5 justify-between">
                 {GOAL_ICONS.map((item) => {
                   const Icon = GOAL_ICON_MAP[item.icon as keyof typeof GOAL_ICON_MAP];
                   const isSelected = selectedIcon === item.value;
@@ -279,12 +279,12 @@ export function CreateGoalModal() {
           </form>
         </div>
 
-        <div className="px-6 py-5 bg-surface-bright border-t border-slate-100 flex flex-col gap-3">
+        <div className="px-6 py-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-4 bg-surface-bright border-t border-slate-100 flex flex-col gap-2 shrink-0 mt-auto">
           <button
             form="create-goal-form"
             type="submit"
             disabled={isSubmitting}
-            className="w-full py-3 px-4 bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md rounded-lg transition-colors flex items-center justify-center shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full min-h-11 py-3 px-4 bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md rounded-xl transition-colors flex items-center justify-center shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isSubmitting
               ? isEditMode
@@ -297,7 +297,7 @@ export function CreateGoalModal() {
           <button
             onClick={handleClose}
             disabled={isSubmitting}
-            className="w-full py-2 px-4 text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-colors text-center bg-transparent border-none disabled:opacity-50"
+            className="w-full min-h-11 py-2 px-4 text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-colors text-center bg-transparent border-none disabled:opacity-50"
             type="button"
           >
             {GOALS_STRINGS.BTN_CANCEL}

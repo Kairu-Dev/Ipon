@@ -878,7 +878,7 @@ export function AddTransactionModal() {
                 )}
               </div>
 
-              <div className={cn("grid gap-2.5", type === "expense" ? "grid-cols-3" : "grid-cols-2")}>
+              <div className={cn("grid gap-2", type === "expense" ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2")}>
                 {categories.map((cat) => {
                   const Icon = ICON_MAP[cat.icon as keyof typeof ICON_MAP] ?? MoreHorizontal;
                   const isSelected = category === cat.value;
@@ -888,13 +888,13 @@ export function AddTransactionModal() {
                       type="button"
                       onClick={() => setValue("category", cat.value, { shouldValidate: true })}
                       className={cn(
-                        "flex flex-col items-center justify-center min-h-11 p-3 rounded-xl border transition-all",
+                        "flex flex-col items-center justify-center min-h-11 p-2.5 sm:p-3 rounded-xl border transition-all min-w-0",
                         isSelected
                           ? "border-2 border-primary bg-primary/5 text-primary shadow-sm"
                           : "border-outline-variant bg-white text-secondary hover:border-primary/50 hover:bg-primary/5"
                       )}
                     >
-                      <Icon className="mb-1 w-5 h-5" />
+                      <Icon className="mb-1 w-5 h-5 shrink-0" />
                       <span className="font-label-xs truncate max-w-full">{cat.label}</span>
                     </button>
                   );

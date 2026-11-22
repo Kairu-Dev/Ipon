@@ -68,18 +68,19 @@ export function AddCategoryModal({ open, onOpenChange, existingCategories, onAdd
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-sm bg-surface p-0 overflow-hidden border-outline-variant/30 rounded-2xl gap-0">
-        <DialogHeader className="px-6 py-4 border-b border-outline-variant/50 bg-white/50 rounded-t-2xl">
+      <DialogContent className="sm:max-w-sm bg-surface p-0 overflow-hidden border-outline-variant/30 flex flex-col max-h-[90dvh] rounded-t-2xl sm:rounded-2xl gap-0">
+        <DialogHeader className="px-6 py-4 border-b border-outline-variant/50 bg-white/50 rounded-t-2xl shrink-0">
           <DialogTitle className="font-h3 text-h3 text-on-surface">
             {t.ADD_MODAL_TITLE}
           </DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-5">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
+          <div className="p-6 space-y-5 overflow-y-auto flex-1">
           {/* Icon Selector Grid (full ICON_MAP options) */}
           <div className="space-y-3">
             <label className="font-label-md text-on-surface block">{t.ADD_MODAL_ICON_LABEL}</label>
-            <div className="grid grid-cols-6 gap-2">
+            <div className="grid grid-cols-5 sm:grid-cols-6 gap-2">
               {CATEGORY_ICON_OPTIONS.map((item) => {
                 const Icon = ICON_MAP[item.value];
                 const isSelected = selectedIcon === item.value;
@@ -154,19 +155,20 @@ export function AddCategoryModal({ open, onOpenChange, existingCategories, onAdd
           {error && (
             <p className="text-error font-body-sm">{error}</p>
           )}
+          </div>
 
-          {/* Actions */}
-          <div className="flex gap-3 pt-2">
+          {/* Sticky Footer Actions */}
+          <div className="flex gap-3 p-4 sm:p-6 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-6 border-t border-outline-variant/50 bg-white/50 shrink-0 mt-auto">
             <button
               type="button"
               onClick={() => handleOpenChange(false)}
-              className="flex-1 py-2.5 px-4 text-on-surface-variant hover:text-on-surface font-label-md transition-colors rounded-lg border border-outline-variant hover:bg-surface-container-low"
+              className="flex-1 min-h-11 py-2.5 px-4 text-on-surface-variant hover:text-on-surface font-label-md transition-colors rounded-xl border border-outline-variant hover:bg-surface-container-low"
             >
               {t.ADD_MODAL_BTN_CANCEL}
             </button>
             <button
               type="submit"
-              className="flex-1 py-2.5 px-4 bg-primary text-on-primary rounded-lg font-label-md shadow-sm hover:bg-primary-container transition-colors active:scale-95 duration-150"
+              className="flex-1 min-h-11 py-2.5 px-4 bg-primary text-on-primary rounded-xl font-label-md shadow-sm hover:bg-primary-container transition-colors active:scale-95 duration-150"
             >
               {t.ADD_MODAL_BTN_ADD}
             </button>
