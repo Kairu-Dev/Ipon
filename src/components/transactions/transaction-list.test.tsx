@@ -1,0 +1,136 @@
+import "@testing-library/jest-dom";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { TransactionRow } from "./transaction-row";
+import { TransactionList } from "./transaction-list";
+import { Doc, Id } from "@convex/_generated/dataModel";
+import { api } from "@convex/_generated/api";
+import { getFunctionName } from "convex/server";
+
+const mockDeleteTransaction = vi.fn().mockResolvedValue(undefined);
+const mockAddTransaction = vi.fn().mockResolvedValue("tx_restored");
+let lastPaginatedArgs: Record<string, unknown> = {};
+
+const sampleTx: Doc<"transactions"> = {
+  _id: "tx_1" as Id<"transactions">,
+  _creationTime: 1000,
+  userId: "user_1" as Id<"users">,
+  type: "expense",
+  title: "Jollibee Lunch",
+  amount: 220,
+  category: "Food & Dining",
+  paymentMethod: "GCash",
+  date: "2026-11-22",
+  note: "Chickenjoy",
+};
+
+const goalLinkedTx: Doc<"transactions"> = {
+  _id: "tx_goal" as Id<"transactions">,
+  _creationTime: 1001,
+  userId: "user_1" as Id<"users">,
+  type: "expense",
+  title: "Goal Deposit: Laptop",
+  amount: 5000,
+  category: "Savings",
+  paymentMethod: "Main Savings",
+  date: "2026-11-22",
+  goalId: "goal_1" as Id<"goals">,
+};
+
+vi.mock("convex/react", () => ({
+  useQuery: () => [],
+  usePaginatedQuery: (_q: unknown, args: Record<string, unknown>) => {
+    lastPaginatedArgs = args;
+    return {
+      results: [sampleTx, goalLinkedTx],
+      status: "Exhausted",
+      loadMore: vi.fn(),
+    };
+  },
+  useMutation: (m: unknown) => {
+    const name = getFunctionName(m as never);
+    if (name === getFunctionName(api.transactions.deleteTransaction)) {
+      return mockDeleteTransaction;
+    }
+    if (name === getFunctionName(api.transactions.addTransaction)) {
+      return mockAddTransaction;
+    }
+    return vi.fn();
+  },
+}));
+
+afterEach(() => cleanup());
+
+describe("TransactionRow & TransactionList", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    lastPaginatedArgs = {};
+  });
+
+  it("renders Edit and Delete actions on regular rows and replaces them with a 'Managed in Goals' link on goal-linked rows", () => {
+    const onEdit = vi.fn();
+    const onDelete = vi.fn();
+
+    const { rerender } = render(
+      <TransactionRow transaction={sampleTx} onEdit={onEdit} onDelete={onDelete} />
+    );
+
+    expect(screen.getByRole("button", { name: /Edit Jollibee Lunch/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Delete Jollibee Lunch/i })).toBeInTheDocument();
+
+    rerender(
+      <TransactionRow transaction={goalLinkedTx} onEdit={onEdit} onDelete={onDelete} />
+    );
+
+    expect(screen.queryByRole("button", { name: /Edit Goal Deposit/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Delete Goal Deposit/i })).not.toBeInTheDocument();
+    const goalLink = screen.getByRole("link", { name: /Managed in Goals/i });
+    expect(goalLink).toHaveAttribute("href", "/dashboard/savings-goals");
+  });
+
+  it("deletes a transaction from TransactionList, shows an Undo banner, and restores the transaction when Undo is clicked", async () => {
+    render(<TransactionList />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Delete Jollibee Lunch/i }));
+
+    await waitFor(() => {
+      expect(mockDeleteTransaction).toHaveBeenCalledWith({ id: "tx_1" });
+    });
+
+    expect(await screen.findByText(/Deleted "Jollibee Lunch"\./i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Undo/i }));
+
+    await waitFor(() => {
+      expect(mockAddTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Jollibee Lunch",
+          amount: 220,
+          category: "Food & Dining",
+          paymentMethod: "GCash",
+        })
+      );
+    });
+  });
+
+  it("updates query arguments when searching, filtering by date range / wallet, and sorting", () => {
+    render(<TransactionList />);
+
+    // Search input
+    const searchInput = screen.getByLabelText(/Search title or note/i);
+    fireEvent.change(searchInput, { target: { value: "Chicken" } });
+    expect(lastPaginatedArgs.search).toBe("Chicken");
+
+    // Toggle mobile filters open
+    fireEvent.click(screen.getByRole("button", { name: /Filters/i }));
+
+    // Sort select
+    const sortSelect = screen.getByLabelText(/Sort by/i);
+    fireEvent.change(sortSelect, { target: { value: "amount_desc" } });
+    expect(lastPaginatedArgs.sortBy).toBe("amount_desc");
+
+    // Date range
+    const fromInput = screen.getByLabelText(/From/i);
+    fireEvent.change(fromInput, { target: { value: "2026-11-01" } });
+    expect(lastPaginatedArgs.startDate).toBe("2026-11-01");
+  });
+});

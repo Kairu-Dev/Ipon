@@ -14,6 +14,7 @@ import type * as categories from "../categories.js";
 import type * as chat from "../chat.js";
 import type * as constants from "../constants.js";
 import type * as crons from "../crons.js";
+import type * as exchangeRates from "../exchangeRates.js";
 import type * as goals from "../goals.js";
 import type * as insights from "../insights.js";
 import type * as lib_auth from "../lib/auth.js";
@@ -38,6 +39,7 @@ declare const fullApi: ApiFromModules<{
   chat: typeof chat;
   constants: typeof constants;
   crons: typeof crons;
+  exchangeRates: typeof exchangeRates;
   goals: typeof goals;
   insights: typeof insights;
   "lib/auth": typeof lib_auth;

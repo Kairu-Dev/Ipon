@@ -5,6 +5,7 @@ import { TransactionList } from "@/components/transactions";
 
 export default function TransactionsPage() {
   const setAddTransactionModalOpen = useUIStore((s) => s.setAddTransactionModalOpen);
+  const setEditingTransaction = useUIStore((s) => s.setEditingTransaction);
 
   return (
     <div className="flex flex-col gap-12">
@@ -17,7 +18,10 @@ export default function TransactionsPage() {
           </p>
         </div>
         <button
-          onClick={() => setAddTransactionModalOpen(true)}
+          onClick={() => {
+            setEditingTransaction(null);
+            setAddTransactionModalOpen(true);
+          }}
           className="bg-primary text-on-primary font-label-md text-label-md px-6 py-3 rounded-lg flex items-center gap-2 hover:bg-primary-container transition-colors shadow-sm active:scale-95"
         >
           <span className="material-symbols-outlined text-[18px]" aria-hidden="true">

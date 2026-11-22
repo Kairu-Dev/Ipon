@@ -6,6 +6,7 @@ import { v } from "convex/values";
 import { ConvexError } from "convex/values";
 import { getCurrentUserId, requireUserId } from "./lib/auth";
 import { logActivity } from "./activityLogs";
+import { calculateMonthlyTotals } from "../src/lib/finance/transactions";
 
 const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -271,15 +272,7 @@ export const getSpentPerCategory = query({
       )
       .collect();
 
-    // Aggregate: only expenses, exclude Savings (case-insensitive)
-    const spentMap: Record<string, number> = {};
-    for (const tx of transactions) {
-      if (tx.type === "expense" && tx.category.toLowerCase() !== "savings") {
-        spentMap[tx.category] = (spentMap[tx.category] || 0) + tx.amount;
-      }
-    }
-
-    return spentMap;
+    return calculateMonthlyTotals(transactions).spentByCategory;
   },
 });
 
@@ -306,7 +299,7 @@ export const insertBudget = internalMutation({
     description: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    await ctx.db.insert("budgets", {
+    return await ctx.db.insert("budgets", {
       userId: args.userId,
       category: args.category,
       monthlyLimit: args.monthlyLimit,

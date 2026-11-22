@@ -4,6 +4,7 @@
 export const TRANSACTIONS_STRINGS = {
   // Modal Headings
   MODAL_TITLE: "Add Transaction",
+  MODAL_TITLE_EDIT: "Edit Transaction",
 
   // Tabs / Types
   TYPE_INCOME: "Income",
@@ -34,12 +35,42 @@ export const TRANSACTIONS_STRINGS = {
 
   // Buttons
   BTN_SAVE: "Save Entry",
+  BTN_SAVE_EDIT: "Save Changes",
   BTN_SAVING: "Saving...",
 
   // AI Suggestion
   AI_SUGGESTION_LABEL: "AI Suggestion:",
   AI_SUGGESTION_ACTION: "Fill",
 
-  // Currency
+  // Currency & Foreign Currency Converter
   CURRENCY_SYMBOL: "₱",
+  BTN_CONVERT_CURRENCY: "Convert from foreign currency",
+  BTN_HIDE_CONVERTER: "Hide currency converter",
+  LABEL_FOREIGN_AMOUNT: "Foreign Amount",
+  LABEL_FOREIGN_CURRENCY: "Currency",
+  CONVERTER_RATE_INFO: "Rate: 1 {code} = ₱{rate} ({date})",
+  CONVERTER_OFFLINE_MSG: "Exchange rates unavailable right now. Enter the peso amount directly above or type a custom rate below.",
+  LABEL_CUSTOM_RATE: "Rate (₱ per 1 {code})",
+  BTN_APPLY_CONVERSION: "Use ₱{amount}",
+
+  // Row Actions & Goal Protection
+  BTN_EDIT_TX: "Edit {title}",
+  BTN_DELETE_TX: "Delete {title}",
+  GOAL_LINKED_BADGE: "Managed in Goals",
+  TOAST_DELETED_TX: "Deleted \"{title}\".",
+  BTN_UNDO: "Undo",
+  BTN_DISMISS: "Dismiss",
+
+  // List Search, Filters & Sort
+  SEARCH_PLACEHOLDER: "Search title or note...",
+  BTN_FILTERS_TOGGLE: "Filters",
+  LABEL_START_DATE: "From",
+  LABEL_END_DATE: "To",
+  LABEL_SORT_BY: "Sort by",
+  SORT_DATE_DESC: "Newest first",
+  SORT_DATE_ASC: "Oldest first",
+  SORT_AMOUNT_DESC: "Highest amount",
+  SORT_AMOUNT_ASC: "Lowest amount",
+  ALL_PAYMENT_METHODS: "All Wallets",
+  BTN_CLEAR_FILTERS: "Clear filters",
 } as const;

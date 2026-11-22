@@ -6,9 +6,31 @@ import { create } from "zustand";
 import { Id } from "@convex/_generated/dataModel";
 
 interface UIState {
-  // Modal/panel visibility flags
+  //Modal/panel visibility flags
   isAddTransactionModalOpen: boolean;
   setAddTransactionModalOpen: (val: boolean) => void;
+  editingTransaction: {
+    _id: Id<"transactions">;
+    type: "income" | "expense";
+    title: string;
+    amount: number;
+    category: string;
+    paymentMethod: string;
+    date: string;
+    note?: string;
+  } | null;
+  setEditingTransaction: (
+    tx: {
+      _id: Id<"transactions">;
+      type: "income" | "expense";
+      title: string;
+      amount: number;
+      category: string;
+      paymentMethod: string;
+      date: string;
+      note?: string;
+    } | null
+  ) => void;
   isCreateGoalModalOpen: boolean;
   setCreateGoalModalOpen: (val: boolean) => void;
   isContributeGoalPanelOpen: boolean;
@@ -28,6 +50,8 @@ interface UIState {
 export const useUIStore = create<UIState>((set) => ({
   isAddTransactionModalOpen: false,
   setAddTransactionModalOpen: (val) => set({ isAddTransactionModalOpen: val }),
+  editingTransaction: null,
+  setEditingTransaction: (tx) => set({ editingTransaction: tx }),
   isCreateGoalModalOpen: false,
   setCreateGoalModalOpen: (val) => set({ isCreateGoalModalOpen: val }),
   isContributeGoalPanelOpen: false,
@@ -43,6 +67,7 @@ export const useUIStore = create<UIState>((set) => ({
   clearStore: () =>
     set({
       isAddTransactionModalOpen: false,
+      editingTransaction: null,
       isCreateGoalModalOpen: false,
       isContributeGoalPanelOpen: false,
       contributeGoalMode: "contribute",

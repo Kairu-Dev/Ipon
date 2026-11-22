@@ -1,29 +1,54 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import { usePaginatedQuery, useQuery } from "convex/react";
+import { useState, useMemo, useCallback } from "react";
+import { usePaginatedQuery, useQuery, useMutation } from "convex/react";
 import { api } from "@convex/_generated/api";
+import { Doc } from "@convex/_generated/dataModel";
 import { EmptyTransactionState } from "./empty-transaction-state";
 import { TransactionRow } from "./transaction-row";
 import { groupByDate } from "@/lib/finance";
-import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/constants/transactions";
+import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, PAYMENT_METHODS } from "@/constants/transactions";
+import { useUIStore } from "@/store/ui-store";
+import { TRANSACTIONS_STRINGS as t } from "@/locale/transactions";
+import { Search, SlidersHorizontal, RotateCcw, X } from "lucide-react";
 
-/** All unique categories merged for the fallback "All" type filter. */
 const FALLBACK_ALL_CATEGORIES = Array.from(
   new Map([...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES].map((c) => [c.value, c])).values()
 );
 
-/**
- * Main transaction history list with type/category filters and pagination.
- */
+type SortOption = "date_desc" | "date_asc" | "amount_desc" | "amount_asc";
+
+interface DeletedTransactionSnapshot {
+  type: "income" | "expense";
+  title: string;
+  amount: number;
+  category: string;
+  paymentMethod: string;
+  date: string;
+  note?: string;
+}
+
 export function TransactionList() {
   const [typeFilter, setTypeFilter] = useState<"all" | "income" | "expense">("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("All Categories");
+  const [paymentMethodFilter, setPaymentMethodFilter] = useState<string>("All Wallets");
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [startDate, setStartDate] = useState<string>("");
+  const [endDate, setEndDate] = useState<string>("");
+  const [sortBy, setSortBy] = useState<SortOption>("date_desc");
+  const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState<boolean>(false);
 
-  // Fetch all user categories (including archived so historical transactions keep their icon)
+  const [undoSnapshot, setUndoSnapshot] = useState<DeletedTransactionSnapshot | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const setAddTransactionModalOpen = useUIStore((s) => s.setAddTransactionModalOpen);
+  const setEditingTransaction = useUIStore((s) => s.setEditingTransaction);
+
   const userCategories = useQuery(api.categories.list, { includeArchived: true });
+  const userPaymentMethods = useQuery(api.paymentMethods.list, { includeArchived: true });
+  const deleteTransaction = useMutation(api.transactions.deleteTransaction);
+  const addTransaction = useMutation(api.transactions.addTransaction);
 
-  // Mapping of category name -> icon for quick lookup in rows across all months
   const customIconMap = useMemo(() => {
     return new Map(userCategories?.map((c) => [c.value, c.icon]) ?? []);
   }, [userCategories]);
@@ -31,14 +56,24 @@ export function TransactionList() {
   const queryArgs: {
     type?: "income" | "expense";
     category?: string;
+    paymentMethod?: string;
+    search?: string;
+    startDate?: string;
+    endDate?: string;
+    sortBy?: SortOption;
   } = {};
   if (typeFilter !== "all") queryArgs.type = typeFilter;
   if (categoryFilter !== "All Categories") queryArgs.category = categoryFilter;
+  if (paymentMethodFilter !== "All Wallets") queryArgs.paymentMethod = paymentMethodFilter;
+  if (searchQuery.trim()) queryArgs.search = searchQuery.trim();
+  if (startDate) queryArgs.startDate = startDate;
+  if (endDate) queryArgs.endDate = endDate;
+  if (sortBy !== "date_desc") queryArgs.sortBy = sortBy;
 
   const { results, status, loadMore } = usePaginatedQuery(
     api.transactions.getTransactions,
     queryArgs,
-    { initialNumItems: 10 },
+    { initialNumItems: 10 }
   );
 
   const groupedTransactions = groupByDate(results);
@@ -58,51 +93,261 @@ export function TransactionList() {
         : FALLBACK_ALL_CATEGORIES;
   }, [userCategories, typeFilter]);
 
+  const displayedWallets = useMemo(() => {
+    if (userPaymentMethods && userPaymentMethods.length > 0) {
+      return Array.from(new Set(userPaymentMethods.map((m) => m.name)));
+    }
+    return [...PAYMENT_METHODS];
+  }, [userPaymentMethods]);
+
+  const handleEdit = useCallback(
+    (tx: Doc<"transactions">) => {
+      setEditingTransaction({
+        _id: tx._id,
+        type: tx.type,
+        title: tx.title,
+        amount: tx.amount,
+        category: tx.category,
+        paymentMethod: tx.paymentMethod,
+        date: tx.date,
+        note: tx.note,
+      });
+      setAddTransactionModalOpen(true);
+    },
+    [setAddTransactionModalOpen, setEditingTransaction]
+  );
+
+  const handleDelete = useCallback(
+    async (tx: Doc<"transactions">) => {
+      setActionError(null);
+      try {
+        await deleteTransaction({ id: tx._id });
+        setUndoSnapshot({
+          type: tx.type,
+          title: tx.title,
+          amount: tx.amount,
+          category: tx.category,
+          paymentMethod: tx.paymentMethod,
+          date: tx.date,
+          note: tx.note,
+        });
+      } catch (err) {
+        setActionError(
+          err instanceof Error ? err.message : "Failed to delete transaction."
+        );
+      }
+    },
+    [deleteTransaction]
+  );
+
+  const handleUndoDelete = useCallback(async () => {
+    if (!undoSnapshot) return;
+    const snap = undoSnapshot;
+    setUndoSnapshot(null);
+    setActionError(null);
+    try {
+      await addTransaction({
+        type: snap.type,
+        title: snap.title,
+        amount: snap.amount,
+        category: snap.category,
+        paymentMethod: snap.paymentMethod,
+        date: snap.date,
+        note: snap.note,
+      });
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to restore transaction."
+      );
+    }
+  }, [addTransaction, undoSnapshot]);
+
+  const hasActiveAdvancedFilters =
+    categoryFilter !== "All Categories" ||
+    paymentMethodFilter !== "All Wallets" ||
+    Boolean(startDate) ||
+    Boolean(endDate) ||
+    sortBy !== "date_desc";
+
   return (
     <div className="flex flex-col gap-6">
-      {/* Filters bar */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-surface-container-lowest p-4 rounded-xl border border-outline-variant shadow-[0_2px_4px_-2px_rgb(0,0,0,0.05)]">
-        {/* Type toggle: All / Income / Expense */}
-        <div className="flex items-center gap-2">
-          {(["all", "income", "expense"] as const).map((type) => (
+      {/* Undo / Error Banner */}
+      {undoSnapshot && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-inverse-surface text-inverse-on-surface shadow-md"
+        >
+          <span className="font-body-sm">
+            {t.TOAST_DELETED_TX.replace("{title}", undoSnapshot.title)}
+          </span>
+          <div className="flex items-center gap-2 shrink-0">
             <button
-              key={type}
-              onClick={() => {
-                setTypeFilter(type);
-                setCategoryFilter("All Categories");
-              }}
-              className={`min-h-11 px-4 py-2 rounded-lg font-label-md text-label-md transition-colors ${
-                typeFilter === type
-                  ? "bg-surface-container-high text-on-surface"
-                  : "text-on-surface-variant hover:bg-surface-container"
+              type="button"
+              onClick={() => void handleUndoDelete()}
+              className="min-h-9 px-3 py-1.5 rounded-lg bg-inverse-primary text-on-primary-fixed font-label-xs flex items-center gap-1"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              {t.BTN_UNDO}
+            </button>
+            <button
+              type="button"
+              aria-label={t.BTN_DISMISS}
+              onClick={() => setUndoSnapshot(null)}
+              className="min-w-9 min-h-9 flex items-center justify-center rounded-lg text-inverse-on-surface/80 hover:text-inverse-on-surface"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {actionError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-error-container/40 border border-error text-error"
+        >
+          <span className="font-body-sm">{actionError}</span>
+          <button
+            type="button"
+            aria-label={t.BTN_DISMISS}
+            onClick={() => setActionError(null)}
+            className="min-w-9 min-h-9 flex items-center justify-center rounded-lg"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Primary Search + Type + Mobile Filters Toggle Bar */}
+      <div className="flex flex-col gap-4 bg-surface-container-lowest p-4 rounded-xl border border-outline-variant shadow-[0_2px_4px_-2px_rgb(0,0,0,0.05)]">
+        <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
+          {/* Type toggle: All / Income / Expense */}
+          <div className="flex items-center gap-1.5">
+            {(["all", "income", "expense"] as const).map((type) => (
+              <button
+                key={type}
+                type="button"
+                onClick={() => {
+                  setTypeFilter(type);
+                  setCategoryFilter("All Categories");
+                }}
+                className={`min-h-11 px-3.5 py-2 rounded-lg font-label-md text-label-md transition-colors ${
+                  typeFilter === type
+                    ? "bg-surface-container-high text-on-surface"
+                    : "text-on-surface-variant hover:bg-surface-container"
+                }`}
+              >
+                {type === "all" ? "All" : type === "income" ? "Income" : "Expense"}
+              </button>
+            ))}
+          </div>
+
+          {/* Search input + Mobile Filters toggle */}
+          <div className="flex items-center gap-2 flex-1 sm:max-w-md">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-on-surface-variant absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={t.SEARCH_PLACEHOLDER}
+                aria-label={t.SEARCH_PLACEHOLDER}
+                className="w-full min-h-11 pl-10 pr-3 py-2 bg-surface border border-outline-variant rounded-lg font-body-sm text-on-surface focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setIsMobileFiltersOpen((prev) => !prev)}
+              aria-expanded={isMobileFiltersOpen}
+              className={`min-h-11 px-3.5 py-2 rounded-lg border font-label-md flex items-center gap-1.5 transition-colors ${
+                isMobileFiltersOpen || hasActiveAdvancedFilters
+                  ? "border-primary bg-primary/10 text-primary"
+                  : "border-outline-variant bg-surface text-on-surface-variant hover:bg-surface-container-low"
               }`}
             >
-              {type === "all" ? "All" : type === "income" ? "Income" : "Expense"}
+              <SlidersHorizontal className="w-4 h-4" />
+              <span>{t.BTN_FILTERS_TOGGLE}</span>
             </button>
-          ))}
+          </div>
         </div>
 
-        {/* Category dropdown */}
-        <div className="relative">
-          <select
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="min-h-11 appearance-none bg-surface border border-outline-variant text-on-surface font-body-sm text-body-sm rounded-lg pl-4 pr-10 py-2 focus:ring-2 focus:ring-primary focus:border-primary outline-none cursor-pointer"
-            aria-label="Category filter"
-          >
-            <option value="All Categories">All Categories</option>
-            {displayedCategories.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.value}
-              </option>
-            ))}
-          </select>
-          <span
-            className="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none"
-            aria-hidden="true"
-          >
-            expand_more
-          </span>
+        {/* Advanced Filters Bar (always visible on md+, toggled via Filters button on mobile & test clicks) */}
+        <div
+          className={`${
+            isMobileFiltersOpen ? "grid" : "hidden md:grid"
+          } grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-3 border-t border-outline-variant/40`}
+        >
+          {/* Category dropdown */}
+          <div>
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="w-full min-h-11 bg-surface border border-outline-variant text-on-surface font-body-sm rounded-lg px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary outline-none"
+              aria-label="Category filter"
+            >
+              <option value="All Categories">All Categories</option>
+              {displayedCategories.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.value}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Payment Method dropdown */}
+          <div>
+            <select
+              value={paymentMethodFilter}
+              onChange={(e) => setPaymentMethodFilter(e.target.value)}
+              className="w-full min-h-11 bg-surface border border-outline-variant text-on-surface font-body-sm rounded-lg px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary outline-none"
+              aria-label="Payment method filter"
+            >
+              <option value="All Wallets">{t.ALL_PAYMENT_METHODS}</option>
+              {displayedWallets.map((pm) => (
+                <option key={pm} value={pm}>
+                  {pm}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Start Date */}
+          <div>
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              aria-label={t.LABEL_START_DATE}
+              className="w-full min-h-11 bg-surface border border-outline-variant text-on-surface font-body-sm rounded-lg px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary outline-none"
+            />
+          </div>
+
+          {/* End Date */}
+          <div>
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              aria-label={t.LABEL_END_DATE}
+              className="w-full min-h-11 bg-surface border border-outline-variant text-on-surface font-body-sm rounded-lg px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary outline-none"
+            />
+          </div>
+
+          {/* Sort dropdown */}
+          <div>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SortOption)}
+              aria-label={t.LABEL_SORT_BY}
+              className="w-full min-h-11 bg-surface border border-outline-variant text-on-surface font-body-sm rounded-lg px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary outline-none"
+            >
+              <option value="date_desc">{t.SORT_DATE_DESC}</option>
+              <option value="date_asc">{t.SORT_DATE_ASC}</option>
+              <option value="amount_desc">{t.SORT_AMOUNT_DESC}</option>
+              <option value="amount_asc">{t.SORT_AMOUNT_ASC}</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -126,6 +371,8 @@ export function TransactionList() {
                     key={tx._id}
                     transaction={tx}
                     customIcon={customIconMap.get(tx.category)}
+                    onEdit={handleEdit}
+                    onDelete={(item) => void handleDelete(item)}
                   />
                 ))}
               </div>
@@ -137,6 +384,7 @@ export function TransactionList() {
       {status === "CanLoadMore" && (
         <div className="flex justify-center mt-4">
           <button
+            type="button"
             onClick={() => loadMore(10)}
             className="min-h-11 border border-primary text-primary font-label-md text-label-md px-6 py-3 rounded-lg hover:bg-primary-container hover:text-on-primary-container hover:border-transparent transition-all active:scale-95 flex items-center gap-2"
           >

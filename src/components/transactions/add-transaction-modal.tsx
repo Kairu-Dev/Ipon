@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useUIStore } from "@/store/ui-store";
@@ -12,7 +12,9 @@ import { ICON_MAP, CATEGORY_ICON_OPTIONS, IconKey } from "@/constants/icons";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { TRANSACTIONS_STRINGS as t } from "@/locale/transactions";
-import { Plus, MoreHorizontal } from "lucide-react";
+import { Plus, MoreHorizontal, ArrowRightLeft } from "lucide-react";
+
+const FOREIGN_CURRENCIES = ["USD", "EUR", "GBP", "JPY", "AUD", "SGD", "CAD"] as const;
 
 const getLocalDateString = () => {
   const d = new Date();
@@ -23,13 +25,29 @@ const getLocalDateString = () => {
 export function AddTransactionModal() {
   const isAddTransactionModalOpen = useUIStore((s) => s.isAddTransactionModalOpen);
   const setAddTransactionModalOpen = useUIStore((s) => s.setAddTransactionModalOpen);
+  const editingTransaction = useUIStore((s) => s.editingTransaction);
+  const setEditingTransaction = useUIStore((s) => s.setEditingTransaction);
+
+  const isEditMode = Boolean(editingTransaction);
+  const hydratedTxIdRef = useRef<string | null>(null);
 
   const addTransaction = useMutation(api.transactions.addTransaction);
+  const updateTransaction = useMutation(api.transactions.updateTransaction);
   const suggestCategory = useAction(api.transactions.suggestCategory);
   const createCategory = useMutation(api.categories.create);
   const createPaymentMethod = useMutation(api.paymentMethods.create);
 
-  const { register, handleSubmit, control, setValue, reset, formState: { errors, isSubmitting } } = useForm<TransactionInput>({
+  const latestRates = useQuery(api.exchangeRates.getLatestRates, {});
+  const ensureDailyRates = useAction(api.exchangeRates.ensureDailyRates);
+
+  const {
+    register,
+    handleSubmit,
+    control,
+    setValue,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<TransactionInput>({
     resolver: zodResolver(transactionSchema),
     defaultValues: {
       type: "expense",
@@ -42,11 +60,54 @@ export function AddTransactionModal() {
     },
   });
 
+  useEffect(() => {
+    if (!isAddTransactionModalOpen) {
+      hydratedTxIdRef.current = null;
+      return;
+    }
+
+    if (editingTransaction) {
+      const targetId = String(editingTransaction._id);
+      if (hydratedTxIdRef.current !== targetId) {
+        hydratedTxIdRef.current = targetId;
+        reset({
+          type: editingTransaction.type,
+          amount: editingTransaction.amount,
+          title: editingTransaction.title,
+          category: editingTransaction.category,
+          paymentMethod: editingTransaction.paymentMethod,
+          date: editingTransaction.date,
+          note: editingTransaction.note ?? "",
+        });
+      }
+    } else if (hydratedTxIdRef.current !== "__create__") {
+      hydratedTxIdRef.current = "__create__";
+      reset({
+        type: "expense",
+        amount: 0,
+        title: "",
+        category: "",
+        paymentMethod: "",
+        date: getLocalDateString(),
+        note: "",
+      });
+    }
+  }, [isAddTransactionModalOpen, editingTransaction, reset]);
+
   const type = useWatch({ control, name: "type" });
   const note = useWatch({ control, name: "note" });
   const category = useWatch({ control, name: "category" });
 
   const [aiSuggestion, setAiSuggestion] = useState<string | null>(null);
+
+  // Currency converter state
+  const [isConverterOpen, setIsConverterOpen] = useState(false);
+  const [foreignCurrency, setForeignCurrency] = useState<string>("USD");
+  const [foreignAmount, setForeignAmount] = useState<string>("");
+  const [customRateOverride, setCustomRateOverride] = useState<string>("");
+  const [fetchedRateMap, setFetchedRateMap] = useState<Record<string, number> | null>(null);
+  const [fetchedRateDate, setFetchedRateDate] = useState<string | null>(null);
+  const [isRateOffline, setIsRateOffline] = useState(false);
 
   // Inline category creation state
   const [isAddingCategory, setIsAddingCategory] = useState(false);
@@ -59,7 +120,6 @@ export function AddTransactionModal() {
   const [newPaymentName, setNewPaymentName] = useState("");
   const [inlinePaymentError, setInlinePaymentError] = useState<string | null>(null);
 
-  // Fetch user categories & payment methods from the unified tables (independent of budgets!)
   const dbCategories = useQuery(api.categories.list, { type, forPicker: true });
   const dbPaymentMethods = useQuery(api.paymentMethods.list, {});
 
@@ -94,7 +154,6 @@ export function AddTransactionModal() {
 
   const trimmedNote = note?.trim() ?? "";
 
-  // Debounced AI Suggestion using user's own categories — only schedules timer when modal is open and note > 5 chars
   useEffect(() => {
     if (!isAddTransactionModalOpen || trimmedNote.length <= 5) {
       return;
@@ -123,6 +182,63 @@ export function AddTransactionModal() {
       clearTimeout(timer);
     };
   }, [isAddTransactionModalOpen, trimmedNote, type, suggestCategory, availableCategoriesKey]);
+
+  const handleToggleConverter = async () => {
+    const nextOpen = !isConverterOpen;
+    setIsConverterOpen(nextOpen);
+    if (nextOpen && !latestRates?.ratesToPhp && !fetchedRateMap) {
+      try {
+        const res = await ensureDailyRates({});
+        if (res?.ratesToPhp) {
+          setFetchedRateMap(res.ratesToPhp);
+          setFetchedRateDate(res.rateDate);
+          setIsRateOffline(false);
+        } else {
+          setIsRateOffline(true);
+        }
+      } catch {
+        setIsRateOffline(true);
+      }
+    }
+  };
+
+  const activeRatesMap = latestRates?.ratesToPhp ?? fetchedRateMap;
+  const activeRateDate = latestRates?.rateDate ?? fetchedRateDate ?? getLocalDateString();
+  const defaultRateForCurrency = activeRatesMap?.[foreignCurrency] ?? null;
+
+  const effectiveRate =
+    customRateOverride.trim() !== ""
+      ? parseFloat(customRateOverride)
+      : defaultRateForCurrency;
+
+  const parsedForeignAmount = parseFloat(foreignAmount);
+  const convertedPhpAmount =
+    !isNaN(parsedForeignAmount) &&
+    parsedForeignAmount > 0 &&
+    effectiveRate !== null &&
+    !isNaN(effectiveRate) &&
+    effectiveRate > 0
+      ? Math.round(parsedForeignAmount * effectiveRate * 100) / 100
+      : null;
+
+  const handleForeignAmountChange = (val: string) => {
+    setForeignAmount(val);
+    const num = parseFloat(val);
+    if (!isNaN(num) && num > 0 && effectiveRate && !isNaN(effectiveRate) && effectiveRate > 0) {
+      const php = Math.round(num * effectiveRate * 100) / 100;
+      setValue("amount", php, { shouldValidate: true });
+    }
+  };
+
+  const handleCustomRateChange = (val: string) => {
+    setCustomRateOverride(val);
+    const rateNum = parseFloat(val);
+    const amtNum = parseFloat(foreignAmount);
+    if (!isNaN(amtNum) && amtNum > 0 && !isNaN(rateNum) && rateNum > 0) {
+      const php = Math.round(amtNum * rateNum * 100) / 100;
+      setValue("amount", php, { shouldValidate: true });
+    }
+  };
 
   const today = getLocalDateString();
 
@@ -166,8 +282,19 @@ export function AddTransactionModal() {
 
   const onSubmit = async (data: TransactionInput) => {
     try {
-      await addTransaction(data);
+      if (isEditMode && editingTransaction) {
+        await updateTransaction({
+          id: editingTransaction._id,
+          ...data,
+        });
+      } else {
+        await addTransaction(data);
+      }
       reset();
+      setEditingTransaction(null);
+      setIsConverterOpen(false);
+      setForeignAmount("");
+      setCustomRateOverride("");
       setAddTransactionModalOpen(false);
     } catch (error) {
       console.error(error);
@@ -178,7 +305,11 @@ export function AddTransactionModal() {
     setAddTransactionModalOpen(open);
     if (!open) {
       reset();
+      setEditingTransaction(null);
       setAiSuggestion(null);
+      setIsConverterOpen(false);
+      setForeignAmount("");
+      setCustomRateOverride("");
       setIsAddingCategory(false);
       setIsAddingPayment(false);
       setInlineCategoryError(null);
@@ -190,7 +321,9 @@ export function AddTransactionModal() {
     <Dialog open={isAddTransactionModalOpen} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-md bg-surface p-0 overflow-hidden border-outline-variant/30 flex flex-col max-h-[90vh] rounded-2xl gap-0">
         <DialogHeader className="px-6 py-4 border-b border-outline-variant/50 flex justify-between items-center bg-white/50 rounded-t-2xl">
-          <DialogTitle className="font-h3 text-h3 text-on-surface">{t.MODAL_TITLE}</DialogTitle>
+          <DialogTitle className="font-h3 text-h3 text-on-surface">
+            {isEditMode ? t.MODAL_TITLE_EDIT : t.MODAL_TITLE}
+          </DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col flex-1 overflow-hidden">
@@ -213,13 +346,14 @@ export function AddTransactionModal() {
               </button>
             </div>
 
-            {/* Amount Input */}
-            <div className="flex flex-col items-center justify-center py-3 space-y-2">
+            {/* Amount Input (Peso) + Foreign Currency Converter Toggle */}
+            <div className="flex flex-col items-center justify-center py-2 space-y-2">
               <p className="font-label-xs text-secondary uppercase tracking-wider">{t.LABEL_AMOUNT}</p>
               <div className="flex items-center justify-center gap-1 text-on-surface relative">
                 <span className="font-currency text-display text-primary">{t.CURRENCY_SYMBOL}</span>
                 <input
                   type="number"
+                  aria-label="Amount in PHP"
                   {...register("amount", { valueAsNumber: true })}
                   className="w-full text-center font-currency text-display text-on-surface bg-transparent border-none focus:outline-none focus:ring-0 rounded-lg max-w-[200px] caret-primary [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   placeholder={t.PLACEHOLDER_AMOUNT}
@@ -229,12 +363,113 @@ export function AddTransactionModal() {
                 <span className="font-currency text-display invisible pointer-events-none" aria-hidden="true">{t.CURRENCY_SYMBOL}</span>
               </div>
               {errors.amount && <span className="text-error font-body-sm">{errors.amount.message}</span>}
+
+              <button
+                type="button"
+                onClick={() => void handleToggleConverter()}
+                className="min-h-9 px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant/50 text-primary font-label-xs flex items-center gap-1.5 hover:bg-surface-container transition-colors"
+              >
+                <ArrowRightLeft className="w-3.5 h-3.5" />
+                {isConverterOpen ? t.BTN_HIDE_CONVERTER : t.BTN_CONVERT_CURRENCY}
+              </button>
+
+              {isConverterOpen && (
+                <div className="w-full mt-2 p-3.5 rounded-xl bg-surface-container-low border border-outline-variant/60 space-y-3 text-left">
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label htmlFor="foreign-currency-select" className="font-label-xs text-on-surface-variant block mb-1">
+                        {t.LABEL_FOREIGN_CURRENCY}
+                      </label>
+                      <select
+                        id="foreign-currency-select"
+                        aria-label={t.LABEL_FOREIGN_CURRENCY}
+                        value={foreignCurrency}
+                        onChange={(e) => {
+                          const nextCode = e.target.value;
+                          setForeignCurrency(nextCode);
+                          setCustomRateOverride("");
+                          const nextRate = activeRatesMap?.[nextCode];
+                          const num = parseFloat(foreignAmount);
+                          if (nextRate && !isNaN(num) && num > 0) {
+                            setValue("amount", Math.round(num * nextRate * 100) / 100, {
+                              shouldValidate: true,
+                            });
+                          }
+                        }}
+                        className="w-full min-h-11 px-2.5 py-2 bg-white border border-outline-variant rounded-lg font-label-md text-on-surface"
+                      >
+                        {FOREIGN_CURRENCIES.map((code) => (
+                          <option key={code} value={code}>
+                            {code}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="col-span-2">
+                      <label htmlFor="foreign-amount-input" className="font-label-xs text-on-surface-variant block mb-1">
+                        {t.LABEL_FOREIGN_AMOUNT}
+                      </label>
+                      <input
+                        id="foreign-amount-input"
+                        aria-label={t.LABEL_FOREIGN_AMOUNT}
+                        type="number"
+                        step="any"
+                        min="0"
+                        value={foreignAmount}
+                        onChange={(e) => handleForeignAmountChange(e.target.value)}
+                        placeholder="e.g. 50"
+                        className="w-full min-h-11 px-3 py-2 bg-white border border-outline-variant rounded-lg font-body-sm text-on-surface"
+                      />
+                    </div>
+                  </div>
+
+                  {defaultRateForCurrency !== null ? (
+                    <div className="flex items-center justify-between text-xs text-on-surface-variant">
+                      <span>
+                        {t.CONVERTER_RATE_INFO
+                          .replace("{code}", foreignCurrency)
+                          .replace("{rate}", String(effectiveRate ?? defaultRateForCurrency))
+                          .replace("{date}", activeRateDate)}
+                      </span>
+                      {convertedPhpAmount !== null && (
+                        <span className="font-label-md text-primary">
+                          = ₱{convertedPhpAmount.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
+                      )}
+                    </div>
+                  ) : (
+                    <p role="status" className="font-body-sm text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
+                      {t.CONVERTER_OFFLINE_MSG}
+                    </p>
+                  )}
+
+                  {(isRateOffline || defaultRateForCurrency === null || customRateOverride !== "") && (
+                    <div>
+                      <label htmlFor="custom-rate-input" className="font-label-xs text-on-surface-variant block mb-1">
+                        {t.LABEL_CUSTOM_RATE.replace("{code}", foreignCurrency)}
+                      </label>
+                      <input
+                        id="custom-rate-input"
+                        aria-label={t.LABEL_CUSTOM_RATE.replace("{code}", foreignCurrency)}
+                        type="number"
+                        step="any"
+                        min="0"
+                        value={customRateOverride}
+                        onChange={(e) => handleCustomRateChange(e.target.value)}
+                        placeholder="e.g. 58.50"
+                        className="w-full min-h-10 px-3 py-1.5 bg-white border border-outline-variant rounded-lg font-body-sm text-on-surface"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Title Input */}
             <div className="space-y-1">
-              <label className="font-label-md text-on-surface">{t.LABEL_TITLE}</label>
+              <label htmlFor="tx-title-input" className="font-label-md text-on-surface">{t.LABEL_TITLE}</label>
               <input
+                id="tx-title-input"
                 {...register("title")}
                 className="w-full min-h-11 px-3 py-2.5 bg-white border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all"
                 type="text"
@@ -448,7 +683,11 @@ export function AddTransactionModal() {
               className="w-full min-h-11 py-3.5 bg-primary text-on-primary rounded-xl font-label-md shadow-sm hover:bg-primary-container transition-colors flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none"
             >
               <span className="material-symbols-outlined text-[20px]">check_circle</span>
-              {isSubmitting ? t.BTN_SAVING : t.BTN_SAVE}
+              {isSubmitting
+                ? t.BTN_SAVING
+                : isEditMode
+                  ? t.BTN_SAVE_EDIT
+                  : t.BTN_SAVE}
             </button>
           </div>
         </form>

@@ -1,6 +1,6 @@
 "use client";
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
-import { useQuery, useAction } from "convex/react";
+import { useQuery, useAction, useMutation } from "convex/react";
 import { api } from "@convex/_generated/api";
 import {
   ChatMessage,
@@ -51,11 +51,29 @@ export default function ChatPage() {
 
   const sendMessage = useAction(api.chat.sendMessage);
   const executeActionMutation = useAction(api.chat.executeAction);
+  const undoActionMutation = useMutation(api.chat.undoAction);
 
   const [localMessages, setLocalMessages] = useState<LocalMessage[]>([]);
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
+  const [lastExecutedAction, setLastExecutedAction] = useState<{
+    action: PendingAction;
+    message: string;
+    undoToken: {
+      actionType: "addTransaction" | "contributeToGoal" | "setBudgetLimit" | "createGoal";
+      recordId: string;
+      secondaryRecordId?: string;
+      expectedAmount?: number;
+      expectedTitle?: string;
+      previousLimit?: number;
+      previousSavedAmount?: number;
+      createdAt: number;
+    };
+    undone?: boolean;
+    undoError?: string | null;
+  } | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isExecuting, setIsExecuting] = useState(false);
+  const [isUndoing, setIsUndoing] = useState(false);
   const [error, setError] = useState<ErrorState | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -152,6 +170,15 @@ export default function ChatPage() {
         ...prev,
         { id: `confirm-${Date.now()}`, role: "assistant", content: result.message },
       ]);
+      if (result.undoToken) {
+        setLastExecutedAction({
+          action: pendingAction,
+          message: result.message.split("|||")[0].trim(),
+          undoToken: result.undoToken,
+          undone: false,
+          undoError: null,
+        });
+      }
       setPendingAction(null);
     } catch (err) {
       console.error("Action execution error:", err);
@@ -161,6 +188,29 @@ export default function ChatPage() {
       setIsExecuting(false);
     }
   }, [executeActionMutation, pendingAction]);
+
+  const handleUndoLastAction = useCallback(async () => {
+    if (!lastExecutedAction || lastExecutedAction.undone) return;
+    setIsUndoing(true);
+    try {
+      await undoActionMutation(lastExecutedAction.undoToken);
+      setLastExecutedAction((prev) =>
+        prev ? { ...prev, undone: true, undoError: null } : null
+      );
+    } catch (err) {
+      setLastExecutedAction((prev) =>
+        prev
+          ? {
+              ...prev,
+              undoError:
+                err instanceof Error ? err.message : "Could not undo action.",
+            }
+          : null
+      );
+    } finally {
+      setIsUndoing(false);
+    }
+  }, [lastExecutedAction, undoActionMutation]);
 
   const handleCancelAction = useCallback(() => {
     setPendingAction(null);
@@ -225,6 +275,24 @@ export default function ChatPage() {
               onConfirm={handleConfirmAction}
               onCancel={handleCancelAction}
               isExecuting={isExecuting}
+            />
+          )}
+
+          {/* Recently executed action undo card */}
+          {!pendingAction && lastExecutedAction && (
+            <ActionConfirmationCard
+              action={lastExecutedAction.action}
+              onConfirm={() => {}}
+              onCancel={() => {}}
+              isExecuting={false}
+              executedState={{
+                message: lastExecutedAction.message,
+                createdAt: lastExecutedAction.undoToken.createdAt,
+                undone: lastExecutedAction.undone,
+                undoError: lastExecutedAction.undoError,
+              }}
+              onUndo={() => void handleUndoLastAction()}
+              isUndoing={isUndoing}
             />
           )}
 

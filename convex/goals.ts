@@ -137,7 +137,7 @@ export const contributeToGoal = mutation({
       ...completionUpdate,
     });
 
-    await ctx.db.insert("transactions", {
+    const txId = await ctx.db.insert("transactions", {
       userId,
       type: "expense",
       title: `${goal.name} contribution`,
@@ -154,6 +154,14 @@ export const contributeToGoal = mutation({
       action: "contribute",
       summary: `Contributed ₱${args.amount.toLocaleString("en-PH")} to goal "${goal.name}"`,
     });
+
+    return {
+      transactionId: txId,
+      previousSavedAmount: goal.savedAmount,
+      previousIsCompleted: goal.isCompleted,
+      previousCompletedAt: goal.completedAt,
+      newSavedAmount,
+    };
   },
 });
 

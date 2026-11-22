@@ -110,4 +110,11 @@ export default defineSchema({
     })
         .index("by_user", ["userId"])
         .index("by_created_at", ["createdAt"]), // for cron cleanup
+    exchangeRates: defineTable({
+        base: v.string(),
+        rates: v.string(), // JSON map of currency code -> PHP per 1 unit
+        source: v.string(),
+        rateDate: v.string(), // YYYY-MM-DD
+        fetchedAt: v.string(), // ISO datetime
+    }).index("by_base", ["base"]),
 });

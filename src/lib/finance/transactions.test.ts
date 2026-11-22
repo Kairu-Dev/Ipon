@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { groupByDate } from "./transactions";
+import { groupByDate, calculateMonthlyTotals } from "./transactions";
 
 describe("groupByDate", () => {
   beforeEach(() => {
@@ -47,5 +47,23 @@ describe("groupByDate", () => {
     expect(result).toHaveLength(1);
     expect(result[0].dateLabel).toBe("Today, Oct 24");
     expect(result[0].transactions).toHaveLength(1);
+  });
+});
+
+describe("calculateMonthlyTotals", () => {
+  it("excludes Savings from totalExpenses and totalIncome while accounting for net saved in remainingBalance", () => {
+    const txs = [
+      { type: "income" as const, amount: 30000, category: "Salary" },
+      { type: "expense" as const, amount: 4000, category: "Food & Dining" },
+      { type: "expense" as const, amount: 5000, category: "Savings" }, // goal deposit
+      { type: "income" as const, amount: 1000, category: "Savings" }, // goal withdrawal
+    ];
+
+    const totals = calculateMonthlyTotals(txs);
+    expect(totals.totalIncome).toBe(30000);
+    expect(totals.totalExpenses).toBe(4000);
+    expect(totals.totalSaved).toBe(4000);
+    expect(totals.remainingBalance).toBe(22000);
+    expect(totals.spentByCategory).toEqual({ "Food & Dining": 4000 });
   });
 });

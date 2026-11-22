@@ -1,13 +1,15 @@
 // convex/chat.ts
 // Queries, mutations, and actions for the AI chat feature.
 // Uses chatMessages table defined in schema.ts.
-import { internalQuery, internalMutation, query, action } from "./_generated/server";
+import { internalQuery, internalMutation, query, mutation, action } from "./_generated/server";
 import { v, ConvexError } from "convex/values";
 import { internal, api } from "./_generated/api";
-import { getCurrentUserId, getUserIdFromAction } from "./lib/auth";
+import { Id } from "./_generated/dataModel";
+import { getCurrentUserId, getUserIdFromAction, requireUserId } from "./lib/auth";
 import { SAVINGS_CATEGORY } from "./constants";
 import { askGeminiChat } from "./lib/gemini/chat";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, PAYMENT_METHODS } from "@/constants/transactions";
+import { logActivity } from "./activityLogs";
 
 // ---------------------------------------------------------------------------
 // Public query — used by the UI to render chat history
@@ -505,11 +507,38 @@ export const executeAction = action({
       icon: v.optional(v.string()),
     }),
   },
-  handler: async (ctx, args) => {
+  handler: async (
+    ctx,
+    args
+  ): Promise<{
+    success: boolean;
+    message: string;
+    messageId: string;
+    undoToken: {
+      actionType: "addTransaction" | "contributeToGoal" | "setBudgetLimit" | "createGoal";
+      recordId: string;
+      secondaryRecordId?: string;
+      expectedAmount?: number;
+      expectedTitle?: string;
+      previousLimit?: number;
+      previousSavedAmount?: number;
+      createdAt: number;
+    };
+  }> => {
     const userId = await getUserIdFromAction(ctx);
     if (!userId) throw new ConvexError("Not authenticated");
 
     let successMsg: string;
+    let undoToken: {
+      actionType: "addTransaction" | "contributeToGoal" | "setBudgetLimit" | "createGoal";
+      recordId: string;
+      secondaryRecordId?: string;
+      expectedAmount?: number;
+      expectedTitle?: string;
+      previousLimit?: number;
+      previousSavedAmount?: number;
+      createdAt: number;
+    };
 
     if (args.actionType === "setBudgetLimit") {
       // Validate AI-supplied params before trusting them
@@ -532,14 +561,16 @@ export const executeAction = action({
         month,
       });
 
+      let budgetRecordId: string;
       if (existing) {
         await ctx.runMutation(internal.budgets.patchBudget, {
           id: existing._id,
           monthlyLimit: limit,
           description: args.params.description,
         });
+        budgetRecordId = existing._id;
       } else {
-        await ctx.runMutation(internal.budgets.insertBudget, {
+        budgetRecordId = await ctx.runMutation(internal.budgets.insertBudget, {
           userId,
           category,
           monthlyLimit: limit,
@@ -547,6 +578,14 @@ export const executeAction = action({
           description: args.params.description,
         });
       }
+
+      undoToken = {
+        actionType: "setBudgetLimit",
+        recordId: String(budgetRecordId),
+        expectedAmount: limit,
+        previousLimit: existing ? existing.monthlyLimit : undefined,
+        createdAt: Date.now(),
+      };
 
       // Derive action from DB lookup, not AI-supplied isNew
       const action = existing ? "updated" : "created";
@@ -565,7 +604,7 @@ export const executeAction = action({
         throw new ConvexError("Invalid amount");
       }
 
-      await ctx.runMutation(api.transactions.addTransaction, {
+      const txId = await ctx.runMutation(api.transactions.addTransaction, {
         title,
         amount,
         type,
@@ -574,6 +613,14 @@ export const executeAction = action({
         date,
         note: args.params.note,
       });
+
+      undoToken = {
+        actionType: "addTransaction",
+        recordId: String(txId),
+        expectedAmount: amount,
+        expectedTitle: title.trim(),
+        createdAt: Date.now(),
+      };
 
       successMsg = `Done! ₱${amount.toLocaleString()} logged for "${title}".`;
     } else if (args.actionType === "createGoal") {
@@ -598,6 +645,14 @@ export const executeAction = action({
         date
       });
 
+      undoToken = {
+        actionType: "createGoal",
+        recordId: String(newGoalId),
+        expectedAmount: targetAmount as number,
+        expectedTitle: (name as string).trim(),
+        createdAt: Date.now(),
+      };
+
       const successText = `Done! Savings goal "${name}" created with a target of ₱${(targetAmount as number).toLocaleString()}.`;
       successMsg = `${successText}\n\n|||GOAL_PROGRESS|||${JSON.stringify({ goalId: newGoalId })}|||END|||`;
     } else {
@@ -611,31 +666,193 @@ export const executeAction = action({
         throw new ConvexError("Contribution amount must be greater than 0");
       }
 
-      // Let the mutation's v.id("goals") validator handle ID format checking.
-      // Wrap in try/catch to surface a clear user-facing error if the ID is invalid.
+      let contribResult: {
+        transactionId: string;
+        previousSavedAmount: number;
+        newSavedAmount: number;
+      };
       try {
-        await ctx.runMutation(api.goals.contributeToGoal, {
+        contribResult = (await ctx.runMutation(api.goals.contributeToGoal, {
           goalId: goalId as unknown as import('./_generated/dataModel').Id<'goals'>,
           amount,
           date,
-        });
+        })) as unknown as {
+          transactionId: string;
+          previousSavedAmount: number;
+          newSavedAmount: number;
+        };
       } catch (err) {
         const message = err instanceof ConvexError ? (err.data as string) : "Goal not found or invalid.";
         throw new ConvexError(`Could not contribute to "${goalName}": ${message}`);
       }
+
+      undoToken = {
+        actionType: "contributeToGoal",
+        recordId: String(goalId),
+        secondaryRecordId: contribResult ? String(contribResult.transactionId) : undefined,
+        expectedAmount: contribResult ? contribResult.newSavedAmount : amount,
+        previousSavedAmount: contribResult ? contribResult.previousSavedAmount : undefined,
+        createdAt: Date.now(),
+      };
 
       const successText = `Done! ₱${amount.toLocaleString()} contributed to "${goalName}".`;
       successMsg = `${successText}\n\n|||GOAL_PROGRESS|||${JSON.stringify({ goalId })}|||END|||`;
     }
 
     // User message is already saved by sendMessage. Just save the execution confirmation.
-    await ctx.runMutation(internal.chat.saveMessage, {
+    const messageId = await ctx.runMutation(internal.chat.saveMessage, {
       userId,
       role: "assistant",
       content: successMsg,
     });
 
-    return { success: true, message: successMsg };
+    return {
+      success: true,
+      message: successMsg,
+      messageId: String(messageId),
+      undoToken,
+    };
+  },
+});
+
+export const UNDO_WINDOW_MS = 5 * 60 * 1000; // 5 minutes
+
+export const undoAction = mutation({
+  args: {
+    actionType: v.union(
+      v.literal("addTransaction"),
+      v.literal("contributeToGoal"),
+      v.literal("setBudgetLimit"),
+      v.literal("createGoal")
+    ),
+    recordId: v.string(),
+    secondaryRecordId: v.optional(v.string()),
+    expectedAmount: v.optional(v.number()),
+    expectedTitle: v.optional(v.string()),
+    previousLimit: v.optional(v.number()),
+    previousSavedAmount: v.optional(v.number()),
+    createdAt: v.number(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUserId(ctx);
+
+    if (Date.now() - args.createdAt > UNDO_WINDOW_MS) {
+      throw new ConvexError("Undo window has expired.");
+    }
+
+    if (args.actionType === "addTransaction") {
+      const tx = await ctx.db.get(args.recordId as Id<"transactions">);
+      if (!tx || tx.userId !== userId) {
+        throw new ConvexError("Cannot undo: transaction was already deleted.");
+      }
+      if (
+        (args.expectedAmount !== undefined && tx.amount !== args.expectedAmount) ||
+        (args.expectedTitle !== undefined && tx.title !== args.expectedTitle)
+      ) {
+        throw new ConvexError(
+          "Cannot undo: transaction was modified since it was logged."
+        );
+      }
+      await ctx.db.delete(tx._id);
+      await logActivity(ctx, {
+        userId,
+        entityType: "chat",
+        action: "undo",
+        summary: `Undid AI chat transaction "${tx.title}" (₱${tx.amount.toLocaleString("en-PH")})`,
+      });
+      return { undone: true };
+    }
+
+    if (args.actionType === "createGoal") {
+      const goal = await ctx.db.get(args.recordId as Id<"goals">);
+      if (!goal || goal.userId !== userId) {
+        throw new ConvexError("Cannot undo: goal was already deleted.");
+      }
+      if (
+        goal.savedAmount > 0 ||
+        (args.expectedAmount !== undefined && goal.targetAmount !== args.expectedAmount) ||
+        (args.expectedTitle !== undefined && goal.name !== args.expectedTitle)
+      ) {
+        throw new ConvexError(
+          "Cannot undo: goal was modified or funded since creation."
+        );
+      }
+      await ctx.db.delete(goal._id);
+      await logActivity(ctx, {
+        userId,
+        entityType: "chat",
+        action: "undo",
+        summary: `Undid AI chat goal creation "${goal.name}"`,
+      });
+      return { undone: true };
+    }
+
+    if (args.actionType === "setBudgetLimit") {
+      const budget = await ctx.db.get(args.recordId as Id<"budgets">);
+      if (!budget || budget.userId !== userId) {
+        throw new ConvexError("Cannot undo: budget was already removed.");
+      }
+      if (
+        args.expectedAmount !== undefined &&
+        budget.monthlyLimit !== args.expectedAmount
+      ) {
+        throw new ConvexError(
+          "Cannot undo: budget limit was changed since the action."
+        );
+      }
+      if (args.previousLimit !== undefined) {
+        await ctx.db.patch(budget._id, { monthlyLimit: args.previousLimit });
+      } else {
+        await ctx.db.delete(budget._id);
+      }
+      await logActivity(ctx, {
+        userId,
+        entityType: "chat",
+        action: "undo",
+        summary: `Undid AI chat budget limit change for "${budget.category}"`,
+      });
+      return { undone: true };
+    }
+
+    if (args.actionType === "contributeToGoal") {
+      const goal = await ctx.db.get(args.recordId as Id<"goals">);
+      if (!goal || goal.userId !== userId) {
+        throw new ConvexError("Cannot undo: goal was deleted.");
+      }
+      if (
+        args.expectedAmount !== undefined &&
+        goal.savedAmount !== args.expectedAmount
+      ) {
+        throw new ConvexError(
+          "Cannot undo: goal balance was modified after this contribution."
+        );
+      }
+      if (args.secondaryRecordId) {
+        const tx = await ctx.db.get(args.secondaryRecordId as Id<"transactions">);
+        if (!tx || tx.userId !== userId) {
+          throw new ConvexError(
+            "Cannot undo: contribution transaction was already removed."
+          );
+        }
+        await ctx.db.delete(tx._id);
+      }
+      const restoredSaved = args.previousSavedAmount ?? 0;
+      const isNowCompleted = restoredSaved >= goal.targetAmount;
+      await ctx.db.patch(goal._id, {
+        savedAmount: restoredSaved,
+        isCompleted: isNowCompleted,
+        completedAt: isNowCompleted ? goal.completedAt : undefined,
+      });
+      await logActivity(ctx, {
+        userId,
+        entityType: "chat",
+        action: "undo",
+        summary: `Undid AI chat contribution to goal "${goal.name}"`,
+      });
+      return { undone: true };
+    }
+
+    return { undone: false };
   },
 });
 
