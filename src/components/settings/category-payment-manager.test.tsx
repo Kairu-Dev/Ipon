@@ -68,4 +68,15 @@ describe("CategoryPaymentManager", () => {
       reassignTo: "Uncategorized",
     });
   });
+
+  it("clears open delete confirmation dialog when switching between expense and income tabs", () => {
+    render(<CategoryPaymentManager />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete Food & Dining" }));
+    expect(screen.getByText(/Remove "Food & Dining"\?/i)).toBeInTheDocument();
+
+    // Switch to income tab
+    fireEvent.click(screen.getByRole("button", { name: /^income$/i }));
+    expect(screen.queryByText(/Remove "Food & Dining"\?/i)).not.toBeInTheDocument();
+  });
 });

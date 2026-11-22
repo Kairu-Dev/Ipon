@@ -285,4 +285,30 @@ describe("convex/goals", () => {
     expect(history[2].date).toBe("2026-11-01");
     expect(history[2].kind).toBe("contribution");
   });
+
+  it("queries transactions using the by_goal index in getGoalHistory", async () => {
+    const goalId = await getHandler(createGoal)(ctx as any, {
+      name: "Indexed Goal",
+      icon: "star",
+      targetAmount: 5000,
+      initialDeposit: 1000,
+      deadline: "2027-05-01",
+      date: "2026-11-01",
+    });
+
+    const usedIndexes: string[] = [];
+    const origQuery = ctx.db.query;
+    ctx.db.query = ((table: string) => {
+      const chain = origQuery(table);
+      const origWithIndex = chain.withIndex;
+      chain.withIndex = (indexName: string, fn?: (q: any) => any) => {
+        usedIndexes.push(`${table}:${indexName}`);
+        return origWithIndex(indexName, fn);
+      };
+      return chain;
+    }) as any;
+
+    await getHandler(getGoalHistory)(ctx as any, { goalId });
+    expect(usedIndexes).toContain("transactions:by_goal");
+  });
 });

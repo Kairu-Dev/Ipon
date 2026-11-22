@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup, act } from "@testing-library/react";
 import { GoalCard } from "./goal-card";
 import { useUIStore } from "@/store/ui-store";
 import { Doc, Id } from "@convex/_generated/dataModel";
@@ -67,5 +67,21 @@ describe("GoalCard", () => {
     fireEvent.click(menuTrigger);
     fireEvent.click(screen.getByRole("menuitem", { name: /Delete Goal/i }));
     expect(useUIStore.getState().deletingGoalId).toBe("goal_1");
+  });
+
+  it("does not re-render GoalCard when unrelated AddTransactionModal state changes in UIStore", () => {
+    let renderCount = 0;
+    function TrackedGoalCard({ goal }: { goal: Doc<"goals"> }) {
+      renderCount++;
+      return <GoalCard goal={goal} />;
+    }
+
+    render(<TrackedGoalCard goal={sampleGoal} />);
+    expect(renderCount).toBe(1);
+
+    act(() => {
+      useUIStore.getState().setAddTransactionModalOpen(true);
+    });
+    expect(renderCount).toBe(1);
   });
 });

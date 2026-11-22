@@ -14,7 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Calendar } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { GOALS_STRINGS } from "@/locale/goals";
 
@@ -35,6 +35,7 @@ export function CreateGoalModal() {
   const [serverError, setServerError] = useState<string | null>(null);
 
   const isEditMode = Boolean(editingGoalId);
+  const hydratedGoalIdRef = useRef<string | null>(null);
 
   const {
     register,
@@ -56,16 +57,26 @@ export function CreateGoalModal() {
   });
 
   useEffect(() => {
+    if (!isCreateGoalModalOpen) {
+      hydratedGoalIdRef.current = null;
+      return;
+    }
+
     if (isEditMode && editingGoal) {
-      reset({
-        icon: editingGoal.icon || GOAL_ICONS[0].value,
-        name: editingGoal.name,
-        targetAmount: editingGoal.targetAmount,
-        initialDeposit: undefined,
-        deadline: editingGoal.deadline,
-        date: new Date().toLocaleDateString("en-CA"),
-      });
-    } else if (!isEditMode && isCreateGoalModalOpen) {
+      const targetId = String(editingGoal._id);
+      if (hydratedGoalIdRef.current !== targetId) {
+        hydratedGoalIdRef.current = targetId;
+        reset({
+          icon: editingGoal.icon || GOAL_ICONS[0].value,
+          name: editingGoal.name,
+          targetAmount: editingGoal.targetAmount,
+          initialDeposit: undefined,
+          deadline: editingGoal.deadline,
+          date: new Date().toLocaleDateString("en-CA"),
+        });
+      }
+    } else if (!isEditMode && hydratedGoalIdRef.current !== "__create__") {
+      hydratedGoalIdRef.current = "__create__";
       reset({
         icon: GOAL_ICONS[0].value,
         name: "",

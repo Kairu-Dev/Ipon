@@ -147,6 +147,8 @@ export function CategoryPaymentManager() {
                     setCatType(type);
                     setEditingCatId(null);
                     setIsAddingCat(false);
+                    setDeletingCat(null);
+                    setCatError(null);
                   }}
                   className={`min-h-9 px-3 py-1 rounded-md font-label-xs capitalize transition-colors ${
                     catType === type

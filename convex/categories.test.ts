@@ -277,4 +277,27 @@ describe("convex/categories", () => {
     expect(names).toContain("Gym & Fitness");
     expect(names).toContain("Supplements");
   });
+
+  it("does not query the transactions table when forPicker is true and enforces 50-char limit on update", async () => {
+    await getHandler(ensureDefaults)(ctx as any, {});
+    const food = ctx.db.tables.categories.find((c) => c.name === "Food & Dining");
+
+    let queriedTransactions = false;
+    const origQuery = ctx.db.query;
+    ctx.db.query = ((table: string) => {
+      if (table === "transactions") queriedTransactions = true;
+      return origQuery(table);
+    }) as any;
+
+    await getHandler(list)(ctx as any, { type: "expense", forPicker: true });
+    expect(queriedTransactions).toBe(false);
+
+    await expect(
+      getHandler(update)(ctx as any, {
+        id: food._id,
+        name: "X".repeat(51),
+        icon: "utensils",
+      })
+    ).rejects.toThrow(/50 characters/i);
+  });
 });

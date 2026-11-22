@@ -14,6 +14,12 @@ import { cn } from "@/lib/utils";
 import { TRANSACTIONS_STRINGS as t } from "@/locale/transactions";
 import { Plus, MoreHorizontal } from "lucide-react";
 
+const getLocalDateString = () => {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
 export function AddTransactionModal() {
   const isAddTransactionModalOpen = useUIStore((s) => s.isAddTransactionModalOpen);
   const setAddTransactionModalOpen = useUIStore((s) => s.setAddTransactionModalOpen);
@@ -31,7 +37,7 @@ export function AddTransactionModal() {
       title: "",
       category: "",
       paymentMethod: "",
-      date: new Date().toISOString().split("T")[0],
+      date: getLocalDateString(),
       note: "",
     },
   });
@@ -81,43 +87,44 @@ export function AddTransactionModal() {
     return PAYMENT_METHODS.filter((pm) => pm !== "Main Savings");
   }, [dbPaymentMethods]);
 
-  const availableCategoryNames = useMemo(
-    () => categories.map((c) => c.value),
+  const availableCategoriesKey = useMemo(
+    () => categories.map((c) => c.value).join("\0"),
     [categories]
   );
 
-  // Debounced AI Suggestion using user's own categories
+  const trimmedNote = note?.trim() ?? "";
+
+  // Debounced AI Suggestion using user's own categories — only schedules timer when modal is open and note > 5 chars
   useEffect(() => {
+    if (!isAddTransactionModalOpen || trimmedNote.length <= 5) {
+      return;
+    }
+
     let isMounted = true;
     const timer = setTimeout(async () => {
-      if (note && note.length > 5) {
-        try {
-          const suggestion = await suggestCategory({
-            note,
-            type,
-            availableCategories: availableCategoryNames,
-          });
-          if (!isMounted) return;
-          if (suggestion) {
-            setAiSuggestion(suggestion);
-          }
-        } catch (error) {
-          if (isMounted) {
-            console.error("AI Suggestion Error:", error);
-          }
+      try {
+        const suggestion = await suggestCategory({
+          note: trimmedNote,
+          type,
+          availableCategories: availableCategoriesKey ? availableCategoriesKey.split("\0") : [],
+        });
+        if (!isMounted) return;
+        if (suggestion) {
+          setAiSuggestion(suggestion);
         }
-      } else {
-        setAiSuggestion(null);
+      } catch (error) {
+        if (isMounted) {
+          console.error("AI Suggestion Error:", error);
+        }
       }
     }, 500);
     return () => {
       isMounted = false;
       clearTimeout(timer);
     };
-  }, [note, type, suggestCategory, availableCategoryNames]);
+  }, [isAddTransactionModalOpen, trimmedNote, type, suggestCategory, availableCategoriesKey]);
 
-  const currentDate = new Date();
-  const today = currentDate.toISOString().split("T")[0];
+  const today = getLocalDateString();
 
   const handleInlineAddCategory = async () => {
     setInlineCategoryError(null);
@@ -240,7 +247,7 @@ export function AddTransactionModal() {
             <div className="space-y-3">
               <div className="flex justify-between items-end">
                 <label className="font-label-md text-on-surface">{t.LABEL_CATEGORY}</label>
-                {aiSuggestion && aiSuggestion !== category && (
+                {trimmedNote.length > 5 && aiSuggestion && aiSuggestion !== category && (
                   <button
                     type="button"
                     onClick={() => setValue("category", aiSuggestion, { shouldValidate: true })}

@@ -15,13 +15,11 @@ import { cn } from "@/lib/utils";
 import { PlusCircle, ArrowDownLeft, Wallet, History } from "lucide-react";
 
 export function ContributeGoalSheet() {
-  const {
-    isContributeGoalPanelOpen,
-    setContributeGoalPanelOpen,
-    contributeGoalMode,
-    setContributeGoalMode,
-    selectedGoalId,
-  } = useUIStore();
+  const isContributeGoalPanelOpen = useUIStore((s) => s.isContributeGoalPanelOpen);
+  const setContributeGoalPanelOpen = useUIStore((s) => s.setContributeGoalPanelOpen);
+  const contributeGoalMode = useUIStore((s) => s.contributeGoalMode);
+  const setContributeGoalMode = useUIStore((s) => s.setContributeGoalMode);
+  const selectedGoalId = useUIStore((s) => s.selectedGoalId);
 
   const today = new Date();
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -52,6 +50,15 @@ export function ContributeGoalSheet() {
 
   const amountValue = useWatch({ control, name: "amount" });
   const isWithdraw = contributeGoalMode === "withdraw";
+
+  const handleOpenChange = (open: boolean) => {
+    setContributeGoalPanelOpen(open);
+    if (!open) {
+      reset({ amount: undefined, date: localDate });
+      setWithdrawNote("");
+      setServerError(null);
+    }
+  };
 
   const onSubmit = async (data: ContributeGoalInput) => {
     if (!selectedGoalId || !goal) return;
@@ -101,7 +108,7 @@ export function ContributeGoalSheet() {
 
   if (goal === undefined || totals === undefined) {
     return (
-      <Sheet open={isContributeGoalPanelOpen} onOpenChange={setContributeGoalPanelOpen}>
+      <Sheet open={isContributeGoalPanelOpen} onOpenChange={handleOpenChange}>
         <SheetContent className="w-full max-w-[440px] sm:max-w-[440px] p-0 bg-surface-container-lowest border-l border-outline-variant flex flex-col justify-center">
           <div className="p-8 text-center text-secondary font-body-base">Loading...</div>
         </SheetContent>
@@ -111,7 +118,7 @@ export function ContributeGoalSheet() {
 
   if (goal === null) {
     return (
-      <Sheet open={isContributeGoalPanelOpen} onOpenChange={setContributeGoalPanelOpen}>
+      <Sheet open={isContributeGoalPanelOpen} onOpenChange={handleOpenChange}>
         <SheetContent className="w-full max-w-[440px] sm:max-w-[440px] p-0 bg-surface-container-lowest border-l border-outline-variant flex flex-col justify-center">
           <div className="p-8 text-center text-on-surface-variant font-body-base">Goal not found or access revoked.</div>
         </SheetContent>
@@ -124,7 +131,7 @@ export function ContributeGoalSheet() {
   const isOverWithdraw = isWithdraw && Boolean(amountValue) && amountValue > goal.savedAmount;
 
   return (
-    <Sheet open={isContributeGoalPanelOpen} onOpenChange={setContributeGoalPanelOpen}>
+    <Sheet open={isContributeGoalPanelOpen} onOpenChange={handleOpenChange}>
       <SheetContent className="w-full max-w-[440px] sm:max-w-[440px] p-0 bg-surface-container-lowest border-l border-outline-variant flex flex-col">
         <SheetHeader className="px-6 py-4 border-b border-outline-variant bg-surface-container-lowest text-left space-y-3">
           <SheetTitle className="font-h2 text-h2 text-on-surface">

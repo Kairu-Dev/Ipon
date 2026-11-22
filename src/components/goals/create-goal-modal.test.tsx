@@ -147,4 +147,47 @@ describe("CreateGoalModal, DeleteGoalDialog, and ContributeGoalSheet", () => {
     const submitBtn = screen.getByRole("button", { name: /Withdraw Funds/i });
     expect(submitBtn).toBeDisabled();
   });
+
+  it("does not overwrite dirty user input in edit mode when editingGoal query re-emits a new object reference for the same goal", () => {
+    useUIStore.setState({
+      isCreateGoalModalOpen: true,
+      editingGoalId: "goal_1" as Id<"goals">,
+    });
+    const { rerender } = render(<CreateGoalModal />);
+
+    const nameInput = screen.getByLabelText("Goal Name") as HTMLInputElement;
+    expect(nameInput.value).toBe("Japan Trip");
+
+    // User types a new name
+    fireEvent.change(nameInput, { target: { value: "Tokyo Autumn Trip" } });
+    expect(nameInput.value).toBe("Tokyo Autumn Trip");
+
+    // Convex query re-emits a fresh object reference for the same goal _id
+    mockGoalData = { ...mockGoalData, _id: "goal_1" };
+    rerender(<CreateGoalModal />);
+
+    // User's in-progress typing must NOT be wiped out
+    expect(nameInput.value).toBe("Tokyo Autumn Trip");
+  });
+
+  it("clears withdrawNote and serverError when ContributeGoalSheet is closed", () => {
+    useUIStore.setState({
+      isContributeGoalPanelOpen: true,
+      selectedGoalId: "goal_1" as Id<"goals">,
+      contributeGoalMode: "withdraw",
+    });
+    const { rerender } = render(<ContributeGoalSheet />);
+
+    const noteInput = screen.getByLabelText(/Reason \/ Note/i) as HTMLInputElement;
+    fireEvent.change(noteInput, { target: { value: "Emergency expense" } });
+    expect(noteInput.value).toBe("Emergency expense");
+
+    // Close the sheet via its Close button (triggers Sheet onOpenChange(false)) and reopen
+    fireEvent.click(screen.getByRole("button", { name: /Close/i }));
+    useUIStore.getState().setContributeGoalPanelOpen(true);
+    rerender(<ContributeGoalSheet />);
+
+    const reopenedNote = screen.getByLabelText(/Reason \/ Note/i) as HTMLInputElement;
+    expect(reopenedNote.value).toBe("");
+  });
 });

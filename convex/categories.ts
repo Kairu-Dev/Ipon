@@ -222,8 +222,9 @@ export const list = query({
       rows = rows.filter((r) => !r.archivedAt);
     }
 
-    // Check if Uncategorized has transactions; hide Uncategorized when unused unless includeArchived is true
-    if (rows.some((r) => normalizeName(r.name) === "uncategorized")) {
+    if (args.forPicker) {
+      rows = rows.filter((r) => normalizeName(r.name) !== "uncategorized");
+    } else if (rows.some((r) => normalizeName(r.name) === "uncategorized")) {
       const txs = await ctx.db
         .query("transactions")
         .withIndex("by_user", (q) => q.eq("userId", userId))
@@ -236,7 +237,6 @@ export const list = query({
 
       rows = rows.filter((r) => {
         if (normalizeName(r.name) !== "uncategorized") return true;
-        if (args.forPicker) return false;
         return hasUncategorizedTx(r.type);
       });
     }
@@ -328,6 +328,9 @@ export const update = mutation({
     const trimmedName = args.name.trim();
     if (!trimmedName) {
       throw new ConvexError("Category name cannot be empty.");
+    }
+    if (trimmedName.length > 50) {
+      throw new ConvexError("Category name cannot exceed 50 characters.");
     }
 
     const existing = await ctx.db

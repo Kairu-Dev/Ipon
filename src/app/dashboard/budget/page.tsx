@@ -288,6 +288,13 @@ export default function BudgetPage() {
     catalog.map((c) => [c.value.toLowerCase(), c])
   );
 
+  // Build case-insensitive spent map lookup
+  const spentByLower = new Map<string, number>();
+  for (const [cat, amt] of Object.entries(spentMap)) {
+    const key = cat.toLowerCase();
+    spentByLower.set(key, (spentByLower.get(key) ?? 0) + amt);
+  }
+
   // 1. Active budgeted rows for this month
   const budgetedRows = budgets.map((b) => {
     const matchedCat = catalogByLower.get(b.category.toLowerCase());
@@ -457,7 +464,7 @@ export default function BudgetPage() {
                   key={row.category}
                   category={row.category}
                   icon={row.icon}
-                  spent={spentMap[row.category] || 0}
+                  spent={spentByLower.get(row.category.toLowerCase()) || 0}
                   limitValue={row.limitValue}
                   description={row.description}
                   isBudgeted={true}
@@ -516,7 +523,7 @@ export default function BudgetPage() {
                     key={row.category}
                     category={row.category}
                     icon={row.icon}
-                    spent={spentMap[row.category] || 0}
+                    spent={spentByLower.get(row.category.toLowerCase()) || 0}
                     limitValue={row.limitValue}
                     description={row.description}
                     isBudgeted={false}

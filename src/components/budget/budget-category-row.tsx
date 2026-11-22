@@ -127,8 +127,11 @@ export function BudgetCategoryRow({
             onBlur={(e) => onLimitCommit?.(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
-                e.currentTarget.blur();
-                onLimitCommit?.(e.currentTarget.value);
+                if (document.activeElement === e.currentTarget) {
+                  e.currentTarget.blur();
+                } else {
+                  onLimitCommit?.(e.currentTarget.value);
+                }
               }
             }}
             placeholder={t.INPUT_PLACEHOLDER}

@@ -187,6 +187,9 @@ export const update = mutation({
     if (!trimmedName) {
       throw new ConvexError("Payment method name cannot be empty.");
     }
+    if (trimmedName.length > 50) {
+      throw new ConvexError("Payment method name cannot exceed 50 characters.");
+    }
 
     const existing = await ctx.db
       .query("paymentMethods")

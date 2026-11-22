@@ -79,7 +79,7 @@ export type TransactionInput = z.infer<typeof transactionSchema>;
  * Schema for savings goals.
  */
 export const createGoalSchema = z.object({
-  name: z.string().min(1, "Goal name is required").max(40, "Goal name must be 40 characters or less"),
+  name: z.string().trim().min(1, "Goal name is required").max(40, "Goal name must be 40 characters or less"),
   icon: z.string().min(1, "Icon is required"),
   targetAmount: z.number().min(1, "Target amount must be greater than ₱0").max(9999999, "Target amount cannot exceed ₱9,999,999"),
   initialDeposit: z.number().min(0, "Initial deposit cannot be negative").optional(),

@@ -148,4 +148,34 @@ describe("BudgetPage", () => {
       expect(mockCopyBudgets).toHaveBeenCalledTimes(1);
     });
   });
+
+  it("calls setBudgetLimit exactly once when pressing Enter on a focused limit input", async () => {
+    render(<BudgetPage />);
+
+    const foodInput = screen.getByLabelText("Food & Dining monthly limit") as HTMLInputElement;
+    foodInput.focus();
+    fireEvent.change(foodInput, { target: { value: "7200" } });
+    fireEvent.keyDown(foodInput, { key: "Enter" });
+
+    await waitFor(() => {
+      expect(mockSetBudgetLimit).toHaveBeenCalled();
+    });
+    expect(mockSetBudgetLimit).toHaveBeenCalledTimes(1);
+  });
+
+  it("matches spentMap amounts case-insensitively when budget category casing differs from transaction category", () => {
+    mockBudgetsData = [
+      {
+        _id: "b_1",
+        category: "food & dining",
+        icon: "utensils",
+        monthlyLimit: 5000,
+        month: "2026-11",
+      },
+    ];
+    mockSpentMapData = { "Food & Dining": 1250 };
+
+    render(<BudgetPage />);
+    expect(screen.getAllByText(/Spent ₱1,250/i).length).toBeGreaterThan(0);
+  });
 });

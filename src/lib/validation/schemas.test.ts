@@ -2,7 +2,7 @@
 // Unit tests for shared Zod validation schemas.
 // Covers both signUpSchema and loginSchema with security edge cases.
 import { describe, it, expect } from "vitest";
-import { signUpSchema, loginSchema, transactionSchema } from "./schemas";
+import { signUpSchema, loginSchema, transactionSchema, createGoalSchema } from "./schemas";
 
 describe("signUpSchema", () => {
   // --- Happy path ---
@@ -229,6 +229,19 @@ describe("transactionSchema", () => {
     };
     
     const result = transactionSchema.safeParse(invalidData);
+    expect(result.success).toBe(false);
+  });
+});
+
+describe("createGoalSchema", () => {
+  it("rejects whitespace-only goal name", () => {
+    const result = createGoalSchema.safeParse({
+      name: "   ",
+      icon: "star",
+      targetAmount: 5000,
+      deadline: "2027-05-01",
+      date: "2026-11-22",
+    });
     expect(result.success).toBe(false);
   });
 });

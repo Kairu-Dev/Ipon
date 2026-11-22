@@ -284,6 +284,12 @@ export const deleteGoal = mutation({
       throw new ConvexError("Goal not found");
     }
 
+    // Query directly linked transactions via the by_goal index
+    const directLinked = await ctx.db
+      .query("transactions")
+      .withIndex("by_goal", (q) => q.eq("goalId", args.goalId))
+      .collect();
+
     const txs = await ctx.db
       .query("transactions")
       .withIndex("by_user", (q) => q.eq("userId", userId))
@@ -295,13 +301,15 @@ export const deleteGoal = mutation({
       `Goal Withdrawal: ${goal.name}`.toLowerCase(),
     ]);
 
-    const linkedTxs = txs.filter(
+    const directIds = new Set(directLinked.map((tx) => tx._id));
+    const legacyTxs = txs.filter(
       (tx) =>
-        tx.goalId === args.goalId ||
-        (!tx.goalId &&
-          tx.category === "Savings" &&
-          legacyTitles.has(tx.title.toLowerCase()))
+        !directIds.has(tx._id) &&
+        !tx.goalId &&
+        tx.category === "Savings" &&
+        legacyTitles.has(tx.title.toLowerCase())
     );
+    const linkedTxs = [...directLinked, ...legacyTxs];
 
     if (args.removeTransactions) {
       for (const tx of linkedTxs) {
@@ -337,6 +345,11 @@ export const getGoalHistory = query({
     const goal = await ctx.db.get(args.goalId);
     if (!goal || goal.userId !== userId) return [];
 
+    const directLinked = await ctx.db
+      .query("transactions")
+      .withIndex("by_goal", (q) => q.eq("goalId", args.goalId))
+      .collect();
+
     const txs = await ctx.db
       .query("transactions")
       .withIndex("by_user", (q) => q.eq("userId", userId))
@@ -348,13 +361,15 @@ export const getGoalHistory = query({
       `Goal Withdrawal: ${goal.name}`.toLowerCase(),
     ]);
 
-    const matching = txs.filter(
+    const directIds = new Set(directLinked.map((tx) => tx._id));
+    const legacyTxs = txs.filter(
       (tx) =>
-        tx.goalId === args.goalId ||
-        (!tx.goalId &&
-          tx.category === "Savings" &&
-          legacyTitles.has(tx.title.toLowerCase()))
+        !directIds.has(tx._id) &&
+        !tx.goalId &&
+        tx.category === "Savings" &&
+        legacyTitles.has(tx.title.toLowerCase())
     );
+    const matching = [...directLinked, ...legacyTxs];
 
     return matching
       .sort((a, b) => {

@@ -18,14 +18,12 @@ import {
 import { GOALS_STRINGS as t } from "@/locale/goals";
 
 export function GoalCard({ goal }: { goal: Doc<"goals"> }) {
-  const {
-    setContributeGoalPanelOpen,
-    setContributeGoalMode,
-    setSelectedGoalId,
-    setEditingGoalId,
-    setCreateGoalModalOpen,
-    setDeletingGoalId,
-  } = useUIStore();
+  const setContributeGoalPanelOpen = useUIStore((s) => s.setContributeGoalPanelOpen);
+  const setContributeGoalMode = useUIStore((s) => s.setContributeGoalMode);
+  const setSelectedGoalId = useUIStore((s) => s.setSelectedGoalId);
+  const setEditingGoalId = useUIStore((s) => s.setEditingGoalId);
+  const setCreateGoalModalOpen = useUIStore((s) => s.setCreateGoalModalOpen);
+  const setDeletingGoalId = useUIStore((s) => s.setDeletingGoalId);
 
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);

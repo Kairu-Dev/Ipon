@@ -169,4 +169,16 @@ describe("convex/paymentMethods", () => {
     await getHandler(remove)(ctx as any, { id: gcash._id, reassignTo: "Cash" });
     expect(ctx.db.tables.transactions[0].paymentMethod).toBe("Cash");
   });
+
+  it("enforces 50-character limit on paymentMethods.update", async () => {
+    await getHandler(ensureDefaults)(ctx as any, {});
+    const gcash = ctx.db.tables.paymentMethods.find((m) => m.name === "GCash");
+
+    await expect(
+      getHandler(update)(ctx as any, {
+        id: gcash._id,
+        name: "W".repeat(51),
+      })
+    ).rejects.toThrow(/50 characters/i);
+  });
 });
