@@ -4,14 +4,14 @@
 export const IMPORT_STRINGS = {
   // Entry bar in AddTransactionModal
   SECTION_LABEL: "Quick Scan & Import",
-  PRIVACY_BADGE: "Processed in memory only — files are never stored",
+  PRIVACY_BADGE: "100% local on your device — zero AI or server upload",
   BTN_SCAN_RECEIPT: "Scan Receipt",
   BTN_UPLOAD_SCREENSHOT: "Screenshot",
   BTN_IMPORT_STATEMENT: "CSV / PDF",
 
   // Progress & Loading states
-  STATUS_EXTRACTING_RECEIPT: "Reading receipt in memory...",
-  STATUS_EXTRACTING_STATEMENT: "Extracting transactions ({current}/{total})...",
+  STATUS_EXTRACTING_RECEIPT: "Reading receipt locally on device...",
+  STATUS_EXTRACTING_STATEMENT: "Parsing transactions locally ({current}/{total})...",
   STATUS_RECEIPT_PREFILLED:
     "Receipt fields pre-filled below. Highlighted fields need a quick check before saving.",
 

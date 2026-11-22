@@ -7,8 +7,8 @@ import { api } from "@convex/_generated/api";
 import { getFunctionName } from "convex/server";
 
 const mockAddTransaction = vi.fn().mockResolvedValue("tx_new");
-const mockExtractReceipt = vi.fn();
-const mockExtractStatementPage = vi.fn();
+const mockRecognizeImageTextLocally = vi.fn();
+const mockExtractPdfStatementRows = vi.fn();
 let mockDuplicateIndices: number[] = [];
 
 vi.mock("@/lib/import/compress-image", async () => {
@@ -35,6 +35,19 @@ vi.mock("@/lib/import/compress-image", async () => {
   };
 });
 
+vi.mock("@/lib/import/local-document-parser", async () => {
+  const actual = await vi.importActual<
+    typeof import("@/lib/import/local-document-parser")
+  >("@/lib/import/local-document-parser");
+  return {
+    ...actual,
+    recognizeImageTextLocally: (...args: unknown[]) =>
+      mockRecognizeImageTextLocally(...args),
+    extractPdfStatementRows: (...args: unknown[]) =>
+      mockExtractPdfStatementRows(...args),
+  };
+});
+
 vi.mock("convex/react", () => ({
   useQuery: (q: unknown) => {
     const name = getFunctionName(q as never);
@@ -57,19 +70,10 @@ vi.mock("convex/react", () => ({
     }
     return vi.fn().mockResolvedValue(undefined);
   },
-  useAction: (a: unknown) => {
-    const name = getFunctionName(a as never);
-    if (name === getFunctionName(api.importer.extractReceipt)) {
-      return mockExtractReceipt;
-    }
-    if (name === getFunctionName(api.importer.extractStatementPage)) {
-      return mockExtractStatementPage;
-    }
-    return vi.fn().mockResolvedValue(null);
-  },
+  useAction: () => vi.fn().mockResolvedValue(null),
 }));
 
-describe("Receipt Scan & Statement Import in AddTransactionModal", () => {
+describe("Receipt Scan & Statement Import in AddTransactionModal (100% Local, Zero AI)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockDuplicateIndices = [];
@@ -81,20 +85,13 @@ describe("Receipt Scan & Statement Import in AddTransactionModal", () => {
     cleanup();
   });
 
-  it("pre-fills transaction form from a single receipt scan and highlights uncertain fields without auto-saving", async () => {
-    mockExtractReceipt.mockResolvedValueOnce({
-      ok: true,
-      item: {
-        type: "expense",
-        title: "Jollibee Katipunan",
-        amount: 245.5,
-        date: "2026-11-20",
-        category: "",
-        paymentMethod: "GCash",
-        note: "Chickenjoy Solo",
-        uncertainFields: ["category"],
-      },
-    });
+  it("pre-fills transaction form from a single receipt scan using local OCR without any AI call or auto-save", async () => {
+    mockRecognizeImageTextLocally.mockResolvedValueOnce(`
+      Jollibee Katipunan
+      Date: 2026-11-20
+      TOTAL DUE PHP 245.50
+      Paid via GCash
+    `);
 
     render(<AddTransactionModal />);
 
@@ -103,7 +100,7 @@ describe("Receipt Scan & Statement Import in AddTransactionModal", () => {
     fireEvent.change(receiptInput, { target: { files: [file] } });
 
     await waitFor(() => {
-      expect(mockExtractReceipt).toHaveBeenCalledTimes(1);
+      expect(mockRecognizeImageTextLocally).toHaveBeenCalledTimes(1);
     });
 
     const titleInput = screen.getByLabelText("Title") as HTMLInputElement;
@@ -121,7 +118,6 @@ describe("Receipt Scan & Statement Import in AddTransactionModal", () => {
   });
 
   it("imports a GCash CSV statement into the staged review list with duplicates unchecked and saves only accepted rows", async () => {
-    // Mark index 1 as duplicate
     mockDuplicateIndices = [1];
 
     render(<AddTransactionModal />);
@@ -139,18 +135,15 @@ Date and Time,Description,Reference No.,Debit,Credit,Balance
       expect(screen.getByText("Review Imported Transactions")).toBeInTheDocument();
     });
 
-    // Row 0 is checked by default; Row 1 is flagged duplicate and unchecked
     const checkboxes = screen.getAllByRole("checkbox") as HTMLInputElement[];
     expect(checkboxes).toHaveLength(2);
     expect(checkboxes[0].checked).toBe(true);
     expect(checkboxes[1].checked).toBe(false);
     expect(screen.getByText(/Possible duplicate/i)).toBeInTheDocument();
 
-    // Edit row 0 title inline
     const rowTitleInputs = screen.getAllByLabelText(/Row title/i) as HTMLInputElement[];
     fireEvent.change(rowTitleInputs[0], { target: { value: "Foodpanda Dinner" } });
 
-    // Click Import Selected (1)
     const importBtn = screen.getByRole("button", { name: /Import Selected \(1\)/i });
     fireEvent.click(importBtn);
 
@@ -167,7 +160,7 @@ Date and Time,Description,Reference No.,Debit,Credit,Balance
     );
   });
 
-  it("handles unsupported file format, oversized file, AI rate limit, and unreadable receipt with manual entry fallback", async () => {
+  it("handles unsupported file format, oversized file, and unreadable receipt with manual entry fallback", async () => {
     render(<AddTransactionModal />);
 
     const statementInput = screen.getByTestId("statement-file-input") as HTMLInputElement;
@@ -191,26 +184,10 @@ Date and Time,Description,Reference No.,Debit,Credit,Balance
       expect(screen.getByText(/File is too large/i)).toBeInTheDocument();
     });
 
-    // 3. AI rate limit on receipt scan -> shows error & keeps manual form active
-    mockExtractReceipt.mockResolvedValueOnce({
-      ok: false,
-      reason: "rate_limited",
-    });
+    // 3. Unreadable receipt -> shows message & manual entry form remains usable
+    mockRecognizeImageTextLocally.mockResolvedValueOnce("");
     const receiptInput = screen.getByTestId("receipt-camera-input") as HTMLInputElement;
     const validImg = new File(["img"], "receipt.png", { type: "image/png" });
-    fireEvent.change(receiptInput, { target: { files: [validImg] } });
-
-    await waitFor(() => {
-      expect(
-        screen.getByText(/AI extraction is temporarily rate-limited/i)
-      ).toBeInTheDocument();
-    });
-
-    // 4. Unreadable receipt -> shows message & manual entry form remains usable
-    mockExtractReceipt.mockResolvedValueOnce({
-      ok: false,
-      reason: "unreadable",
-    });
     fireEvent.change(receiptInput, { target: { files: [validImg] } });
 
     await waitFor(() => {

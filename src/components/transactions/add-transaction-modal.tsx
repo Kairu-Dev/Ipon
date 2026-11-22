@@ -25,6 +25,12 @@ import {
   ParsedCsvTable,
   CsvColumnMapping,
 } from "@/lib/import/parse-statement-csv";
+import {
+  parseReceiptOcrText,
+  parseStatementLines,
+  extractPdfStatementRows,
+  recognizeImageTextLocally,
+} from "@/lib/import/local-document-parser";
 import { StagedImportReview } from "./staged-import-review";
 import {
   Plus,
@@ -60,10 +66,8 @@ export function AddTransactionModal() {
 
   const latestRates = useQuery(api.exchangeRates.getLatestRates, {});
   const ensureDailyRates = useAction(api.exchangeRates.ensureDailyRates);
-  const extractReceipt = useAction(api.importer.extractReceipt);
-  const extractStatementPage = useAction(api.importer.extractStatementPage);
 
-  // Ephemeral Scan / Import state (in-memory only)
+  // Ephemeral Scan / Import state (100% local on device, in-memory only)
   const receiptCameraInputRef = useRef<HTMLInputElement | null>(null);
   const screenshotInputRef = useRef<HTMLInputElement | null>(null);
   const statementFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -252,10 +256,10 @@ export function AddTransactionModal() {
   const parsedForeignAmount = parseFloat(foreignAmount);
   const convertedPhpAmount =
     !isNaN(parsedForeignAmount) &&
-    parsedForeignAmount > 0 &&
-    effectiveRate !== null &&
-    !isNaN(effectiveRate) &&
-    effectiveRate > 0
+      parsedForeignAmount > 0 &&
+      effectiveRate !== null &&
+      !isNaN(effectiveRate) &&
+      effectiveRate > 0
       ? Math.round(parsedForeignAmount * effectiveRate * 100) / 100
       : null;
 
@@ -339,18 +343,7 @@ export function AddTransactionModal() {
     }
   };
 
-  const readFileAsBase64 = async (file: File): Promise<string> => {
-    const buffer = await file.arrayBuffer();
-    const bytes = new Uint8Array(buffer);
-    let binary = "";
-    for (let i = 0; i < bytes.byteLength; i++) {
-      binary += String.fromCharCode(bytes[i]);
-    }
-    return btoa(binary);
-  };
-
-  const mapVisionReasonToMessage = (reason: string): string => {
-    if (reason === "rate_limited") return im.ERR_RATE_LIMITED;
+  const mapImportReasonToMessage = (reason: string): string => {
     if (reason === "unsupported_type") return im.ERR_UNSUPPORTED_TYPE;
     if (reason === "file_too_large") return im.ERR_FILE_TOO_LARGE;
     return im.ERR_UNREADABLE;
@@ -363,26 +356,24 @@ export function AddTransactionModal() {
 
     const compressed = await compressImageForImport(file);
     if (!compressed.ok) {
-      setImportErrorText(mapVisionReasonToMessage(compressed.reason));
+      setImportErrorText(mapImportReasonToMessage(compressed.reason));
       return;
     }
 
     setImportProgressText(im.STATUS_EXTRACTING_RECEIPT);
     try {
-      const res = await extractReceipt({
-        mimeType: compressed.mimeType,
-        base64Data: compressed.base64Data,
+      const ocrText = await recognizeImageTextLocally(file);
+      const item = parseReceiptOcrText(ocrText, {
         availableCategories: categories.map((c) => c.value),
         availablePaymentMethods: paymentMethods,
         defaultPaymentMethod: paymentMethods[0],
       });
 
-      if (!res || !res.ok) {
-        setImportErrorText(mapVisionReasonToMessage(res?.reason ?? "unreadable"));
+      if (!item.title && item.amount <= 0) {
+        setImportErrorText(im.ERR_UNREADABLE);
         return;
       }
 
-      const item = res.item;
       setValue("type", item.type, { shouldValidate: true });
       if (item.title) setValue("title", item.title, { shouldValidate: true });
       if (item.amount > 0) setValue("amount", item.amount, { shouldValidate: true });
@@ -410,7 +401,6 @@ export function AddTransactionModal() {
     setImportErrorText(null);
     setReceiptPrefillNotice(null);
 
-    // If a single image was chosen from gallery, check if user selected multiple or single
     if (files.length === 1 && files[0].type.startsWith("image/")) {
       await handleSingleReceiptScan(files[0]);
       return;
@@ -468,22 +458,27 @@ export function AddTransactionModal() {
           )
         );
         try {
-          const base64Data = await readFileAsBase64(f);
-          const res = await extractStatementPage({
-            mimeType: "application/pdf",
-            base64Data,
+          const pdfRows = await extractPdfStatementRows(f, {
             availableCategories: categories.map((c) => c.value),
             availablePaymentMethods: paymentMethods,
             defaultPaymentMethod: paymentMethods.includes("GCash")
               ? "GCash"
               : paymentMethods[0],
+            onPageProgress: (pageCur, pageTot) => {
+              setImportProgressText(
+                im.STATUS_EXTRACTING_STATEMENT.replace(
+                  "{current}",
+                  String(pageCur)
+                ).replace("{total}", String(pageTot))
+              );
+            },
           });
-          if (!res || !res.ok || res.rows.length === 0) {
-            setImportErrorText(mapVisionReasonToMessage(res && !res.ok ? res.reason : "unreadable"));
+          if (pdfRows.length === 0) {
+            setImportErrorText(im.ERR_UNREADABLE);
             setImportProgressText(null);
             return;
           }
-          collectedRows.push(...res.rows);
+          collectedRows.push(...pdfRows);
         } catch {
           setImportErrorText(im.ERR_UNREADABLE);
           setImportProgressText(null);
@@ -498,24 +493,32 @@ export function AddTransactionModal() {
         );
         const compressed = await compressImageForImport(f);
         if (!compressed.ok) {
-          setImportErrorText(mapVisionReasonToMessage(compressed.reason));
+          setImportErrorText(mapImportReasonToMessage(compressed.reason));
           setImportProgressText(null);
           return;
         }
         try {
-          const res = await extractStatementPage({
-            mimeType: compressed.mimeType,
-            base64Data: compressed.base64Data,
+          const ocrText = await recognizeImageTextLocally(f);
+          const stmtRows = parseStatementLines(ocrText.split(/\r?\n/), {
             availableCategories: categories.map((c) => c.value),
             availablePaymentMethods: paymentMethods,
             defaultPaymentMethod: paymentMethods[0],
           });
-          if (!res || !res.ok || res.rows.length === 0) {
-            setImportErrorText(mapVisionReasonToMessage(res && !res.ok ? res.reason : "unreadable"));
-            setImportProgressText(null);
-            return;
+          if (stmtRows.length > 0) {
+            collectedRows.push(...stmtRows);
+          } else {
+            const single = parseReceiptOcrText(ocrText, {
+              availableCategories: categories.map((c) => c.value),
+              availablePaymentMethods: paymentMethods,
+              defaultPaymentMethod: paymentMethods[0],
+            });
+            if (!single.title && single.amount <= 0) {
+              setImportErrorText(im.ERR_UNREADABLE);
+              setImportProgressText(null);
+              return;
+            }
+            collectedRows.push(single);
           }
-          collectedRows.push(...res.rows);
         } catch {
           setImportErrorText(im.ERR_UNREADABLE);
           setImportProgressText(null);
@@ -582,523 +585,523 @@ export function AddTransactionModal() {
             }}
           />
         ) : (
-        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col flex-1 overflow-hidden">
-          <div className="p-6 overflow-y-auto space-y-6 flex-1">
-            {/* Quick Scan & Import Bar (Create mode only) */}
-            {!isEditMode && (
-              <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant/60 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-label-xs text-on-surface uppercase tracking-wider">
-                    {im.SECTION_LABEL}
-                  </span>
-                  <span className="font-body-sm text-[11px] text-on-surface-variant">
-                    {im.PRIVACY_BADGE}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => receiptCameraInputRef.current?.click()}
-                    className="min-h-11 px-2.5 py-2 rounded-xl bg-white border border-outline-variant text-on-surface font-label-xs flex flex-col items-center justify-center gap-1 hover:border-primary/60 hover:bg-primary/5 transition-all"
-                  >
-                    <Camera className="w-4 h-4 text-primary" />
-                    <span>{im.BTN_SCAN_RECEIPT}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => screenshotInputRef.current?.click()}
-                    className="min-h-11 px-2.5 py-2 rounded-xl bg-white border border-outline-variant text-on-surface font-label-xs flex flex-col items-center justify-center gap-1 hover:border-primary/60 hover:bg-primary/5 transition-all"
-                  >
-                    <ImageIcon className="w-4 h-4 text-primary" />
-                    <span>{im.BTN_UPLOAD_SCREENSHOT}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => statementFileInputRef.current?.click()}
-                    className="min-h-11 px-2.5 py-2 rounded-xl bg-white border border-outline-variant text-on-surface font-label-xs flex flex-col items-center justify-center gap-1 hover:border-primary/60 hover:bg-primary/5 transition-all"
-                  >
-                    <FileSpreadsheet className="w-4 h-4 text-primary" />
-                    <span>{im.BTN_IMPORT_STATEMENT}</span>
-                  </button>
-                </div>
-
-                {/* Hidden File Inputs */}
-                <input
-                  ref={receiptCameraInputRef}
-                  data-testid="receipt-camera-input"
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    void handleSingleReceiptScan(f);
-                    e.target.value = "";
-                  }}
-                />
-                <input
-                  ref={screenshotInputRef}
-                  data-testid="screenshot-gallery-input"
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  className="hidden"
-                  onChange={(e) => {
-                    void handleMultiOrStatementImport(e.target.files);
-                    e.target.value = "";
-                  }}
-                />
-                <input
-                  ref={statementFileInputRef}
-                  data-testid="statement-file-input"
-                  type="file"
-                  accept=".csv,text/csv,application/pdf,.pdf,image/*"
-                  multiple
-                  className="hidden"
-                  onChange={(e) => {
-                    void handleMultiOrStatementImport(e.target.files);
-                    e.target.value = "";
-                  }}
-                />
-
-                {importProgressText && (
-                  <p
-                    role="status"
-                    className="font-label-xs text-xs text-primary bg-primary/10 border border-primary/20 rounded-lg p-2"
-                  >
-                    {importProgressText}
-                  </p>
-                )}
-
-                {importErrorText && (
-                  <p
-                    role="alert"
-                    className="font-body-sm text-xs text-error bg-error-container/40 border border-error/40 rounded-lg p-2.5"
-                  >
-                    {importErrorText}
-                  </p>
-                )}
-
-                {receiptPrefillNotice && (
-                  <p
-                    role="status"
-                    className="font-body-sm text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-2.5"
-                  >
-                    {receiptPrefillNotice}
-                  </p>
-                )}
-              </div>
-            )}
-
-            {/* Segmented Toggle */}
-            <div className="flex p-1 bg-surface-container rounded-lg border border-outline-variant/30">
-              <button
-                type="button"
-                onClick={() => { setValue("type", "expense"); setValue("category", ""); setAiSuggestion(null); }}
-                className={cn("flex-1 min-h-11 py-2 text-center rounded-md font-label-md transition-all", type === "expense" ? "bg-primary text-on-primary shadow-sm" : "text-secondary hover:text-on-surface")}
-              >
-                {t.TYPE_EXPENSE}
-              </button>
-              <button
-                type="button"
-                onClick={() => { setValue("type", "income"); setValue("category", ""); setAiSuggestion(null); }}
-                className={cn("flex-1 min-h-11 py-2 text-center rounded-md font-label-md transition-all", type === "income" ? "bg-primary text-on-primary shadow-sm" : "text-secondary hover:text-on-surface")}
-              >
-                {t.TYPE_INCOME}
-              </button>
-            </div>
-
-            {/* Amount Input (Peso) + Foreign Currency Converter Toggle */}
-            <div className="flex flex-col items-center justify-center py-2 space-y-2">
-              <p className="font-label-xs text-secondary uppercase tracking-wider">{t.LABEL_AMOUNT}</p>
-              <div className="flex items-center justify-center gap-1 text-on-surface relative">
-                <span className="font-currency text-display text-primary">{t.CURRENCY_SYMBOL}</span>
-                <input
-                  type="number"
-                  aria-label="Amount in PHP"
-                  {...register("amount", { valueAsNumber: true })}
-                  className="w-full text-center font-currency text-display text-on-surface bg-transparent border-none focus:outline-none focus:ring-0 rounded-lg max-w-[200px] caret-primary [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                  placeholder={t.PLACEHOLDER_AMOUNT}
-                  step="0.01"
-                  min="0"
-                />
-                <span className="font-currency text-display invisible pointer-events-none" aria-hidden="true">{t.CURRENCY_SYMBOL}</span>
-              </div>
-              {errors.amount && <span className="text-error font-body-sm">{errors.amount.message}</span>}
-
-              <button
-                type="button"
-                onClick={() => void handleToggleConverter()}
-                className="min-h-9 px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant/50 text-primary font-label-xs flex items-center gap-1.5 hover:bg-surface-container transition-colors"
-              >
-                <ArrowRightLeft className="w-3.5 h-3.5" />
-                {isConverterOpen ? t.BTN_HIDE_CONVERTER : t.BTN_CONVERT_CURRENCY}
-              </button>
-
-              {isConverterOpen && (
-                <div className="w-full mt-2 p-3.5 rounded-xl bg-surface-container-low border border-outline-variant/60 space-y-3 text-left">
-                  <div className="grid grid-cols-3 gap-2">
-                    <div>
-                      <label htmlFor="foreign-currency-select" className="font-label-xs text-on-surface-variant block mb-1">
-                        {t.LABEL_FOREIGN_CURRENCY}
-                      </label>
-                      <select
-                        id="foreign-currency-select"
-                        aria-label={t.LABEL_FOREIGN_CURRENCY}
-                        value={foreignCurrency}
-                        onChange={(e) => {
-                          const nextCode = e.target.value;
-                          setForeignCurrency(nextCode);
-                          setCustomRateOverride("");
-                          const nextRate = activeRatesMap?.[nextCode];
-                          const num = parseFloat(foreignAmount);
-                          if (nextRate && !isNaN(num) && num > 0) {
-                            setValue("amount", Math.round(num * nextRate * 100) / 100, {
-                              shouldValidate: true,
-                            });
-                          }
-                        }}
-                        className="w-full min-h-11 px-2.5 py-2 bg-white border border-outline-variant rounded-lg font-label-md text-on-surface"
-                      >
-                        {FOREIGN_CURRENCIES.map((code) => (
-                          <option key={code} value={code}>
-                            {code}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="col-span-2">
-                      <label htmlFor="foreign-amount-input" className="font-label-xs text-on-surface-variant block mb-1">
-                        {t.LABEL_FOREIGN_AMOUNT}
-                      </label>
-                      <input
-                        id="foreign-amount-input"
-                        aria-label={t.LABEL_FOREIGN_AMOUNT}
-                        type="number"
-                        step="any"
-                        min="0"
-                        value={foreignAmount}
-                        onChange={(e) => handleForeignAmountChange(e.target.value)}
-                        placeholder="e.g. 50"
-                        className="w-full min-h-11 px-3 py-2 bg-white border border-outline-variant rounded-lg font-body-sm text-on-surface"
-                      />
-                    </div>
+          <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col flex-1 overflow-hidden">
+            <div className="p-6 overflow-y-auto space-y-6 flex-1">
+              {/* Quick Scan & Import Bar (Create mode only) */}
+              {!isEditMode && (
+                <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant/60 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-label-xs text-on-surface uppercase tracking-wider">
+                      {im.SECTION_LABEL}
+                    </span>
+                    <span className="font-body-sm text-[11px] text-on-surface-variant">
+                      {im.PRIVACY_BADGE}
+                    </span>
                   </div>
 
-                  {defaultRateForCurrency !== null ? (
-                    <div className="flex items-center justify-between text-xs text-on-surface-variant">
-                      <span>
-                        {t.CONVERTER_RATE_INFO
-                          .replace("{code}", foreignCurrency)
-                          .replace("{rate}", String(effectiveRate ?? defaultRateForCurrency))
-                          .replace("{date}", activeRateDate)}
-                      </span>
-                      {convertedPhpAmount !== null && (
-                        <span className="font-label-md text-primary">
-                          = ₱{convertedPhpAmount.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </span>
-                      )}
-                    </div>
-                  ) : (
-                    <p role="status" className="font-body-sm text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
-                      {t.CONVERTER_OFFLINE_MSG}
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => receiptCameraInputRef.current?.click()}
+                      className="min-h-11 px-2.5 py-2 rounded-xl bg-white border border-outline-variant text-on-surface font-label-xs flex flex-col items-center justify-center gap-1 hover:border-primary/60 hover:bg-primary/5 transition-all"
+                    >
+                      <Camera className="w-4 h-4 text-primary" />
+                      <span>{im.BTN_SCAN_RECEIPT}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => screenshotInputRef.current?.click()}
+                      className="min-h-11 px-2.5 py-2 rounded-xl bg-white border border-outline-variant text-on-surface font-label-xs flex flex-col items-center justify-center gap-1 hover:border-primary/60 hover:bg-primary/5 transition-all"
+                    >
+                      <ImageIcon className="w-4 h-4 text-primary" />
+                      <span>{im.BTN_UPLOAD_SCREENSHOT}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => statementFileInputRef.current?.click()}
+                      className="min-h-11 px-2.5 py-2 rounded-xl bg-white border border-outline-variant text-on-surface font-label-xs flex flex-col items-center justify-center gap-1 hover:border-primary/60 hover:bg-primary/5 transition-all"
+                    >
+                      <FileSpreadsheet className="w-4 h-4 text-primary" />
+                      <span>{im.BTN_IMPORT_STATEMENT}</span>
+                    </button>
+                  </div>
+
+                  {/* Hidden File Inputs */}
+                  <input
+                    ref={receiptCameraInputRef}
+                    data-testid="receipt-camera-input"
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      void handleSingleReceiptScan(f);
+                      e.target.value = "";
+                    }}
+                  />
+                  <input
+                    ref={screenshotInputRef}
+                    data-testid="screenshot-gallery-input"
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => {
+                      void handleMultiOrStatementImport(e.target.files);
+                      e.target.value = "";
+                    }}
+                  />
+                  <input
+                    ref={statementFileInputRef}
+                    data-testid="statement-file-input"
+                    type="file"
+                    accept=".csv,text/csv,application/pdf,.pdf,image/*"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => {
+                      void handleMultiOrStatementImport(e.target.files);
+                      e.target.value = "";
+                    }}
+                  />
+
+                  {importProgressText && (
+                    <p
+                      role="status"
+                      className="font-label-xs text-xs text-primary bg-primary/10 border border-primary/20 rounded-lg p-2"
+                    >
+                      {importProgressText}
                     </p>
                   )}
 
-                  {(isRateOffline || defaultRateForCurrency === null || customRateOverride !== "") && (
-                    <div>
-                      <label htmlFor="custom-rate-input" className="font-label-xs text-on-surface-variant block mb-1">
-                        {t.LABEL_CUSTOM_RATE.replace("{code}", foreignCurrency)}
-                      </label>
-                      <input
-                        id="custom-rate-input"
-                        aria-label={t.LABEL_CUSTOM_RATE.replace("{code}", foreignCurrency)}
-                        type="number"
-                        step="any"
-                        min="0"
-                        value={customRateOverride}
-                        onChange={(e) => handleCustomRateChange(e.target.value)}
-                        placeholder="e.g. 58.50"
-                        className="w-full min-h-10 px-3 py-1.5 bg-white border border-outline-variant rounded-lg font-body-sm text-on-surface"
-                      />
-                    </div>
+                  {importErrorText && (
+                    <p
+                      role="alert"
+                      className="font-body-sm text-xs text-error bg-error-container/40 border border-error/40 rounded-lg p-2.5"
+                    >
+                      {importErrorText}
+                    </p>
+                  )}
+
+                  {receiptPrefillNotice && (
+                    <p
+                      role="status"
+                      className="font-body-sm text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-2.5"
+                    >
+                      {receiptPrefillNotice}
+                    </p>
                   )}
                 </div>
               )}
-            </div>
 
-            {/* Title Input */}
-            <div className="space-y-1">
-              <div className="flex items-center justify-between">
-                <label htmlFor="tx-title-input" className="font-label-md text-on-surface">{t.LABEL_TITLE}</label>
-                {receiptUncertainFields.includes("title") && (
-                  <span className="font-label-xs text-xs text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">
-                    {im.FIELD_UNCERTAIN_HINT}
-                  </span>
+              {/* Segmented Toggle */}
+              <div className="flex p-1 bg-surface-container rounded-lg border border-outline-variant/30">
+                <button
+                  type="button"
+                  onClick={() => { setValue("type", "expense"); setValue("category", ""); setAiSuggestion(null); }}
+                  className={cn("flex-1 min-h-11 py-2 text-center rounded-md font-label-md transition-all", type === "expense" ? "bg-primary text-on-primary shadow-sm" : "text-secondary hover:text-on-surface")}
+                >
+                  {t.TYPE_EXPENSE}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setValue("type", "income"); setValue("category", ""); setAiSuggestion(null); }}
+                  className={cn("flex-1 min-h-11 py-2 text-center rounded-md font-label-md transition-all", type === "income" ? "bg-primary text-on-primary shadow-sm" : "text-secondary hover:text-on-surface")}
+                >
+                  {t.TYPE_INCOME}
+                </button>
+              </div>
+
+              {/* Amount Input (Peso) + Foreign Currency Converter Toggle */}
+              <div className="flex flex-col items-center justify-center py-2 space-y-2">
+                <p className="font-label-xs text-secondary uppercase tracking-wider">{t.LABEL_AMOUNT}</p>
+                <div className="flex items-center justify-center gap-1 text-on-surface relative">
+                  <span className="font-currency text-display text-primary">{t.CURRENCY_SYMBOL}</span>
+                  <input
+                    type="number"
+                    aria-label="Amount in PHP"
+                    {...register("amount", { valueAsNumber: true })}
+                    className="w-full text-center font-currency text-display text-on-surface bg-transparent border-none focus:outline-none focus:ring-0 rounded-lg max-w-[200px] caret-primary [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                    placeholder={t.PLACEHOLDER_AMOUNT}
+                    step="0.01"
+                    min="0"
+                  />
+                  <span className="font-currency text-display invisible pointer-events-none" aria-hidden="true">{t.CURRENCY_SYMBOL}</span>
+                </div>
+                {errors.amount && <span className="text-error font-body-sm">{errors.amount.message}</span>}
+
+                <button
+                  type="button"
+                  onClick={() => void handleToggleConverter()}
+                  className="min-h-9 px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant/50 text-primary font-label-xs flex items-center gap-1.5 hover:bg-surface-container transition-colors"
+                >
+                  <ArrowRightLeft className="w-3.5 h-3.5" />
+                  {isConverterOpen ? t.BTN_HIDE_CONVERTER : t.BTN_CONVERT_CURRENCY}
+                </button>
+
+                {isConverterOpen && (
+                  <div className="w-full mt-2 p-3.5 rounded-xl bg-surface-container-low border border-outline-variant/60 space-y-3 text-left">
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <label htmlFor="foreign-currency-select" className="font-label-xs text-on-surface-variant block mb-1">
+                          {t.LABEL_FOREIGN_CURRENCY}
+                        </label>
+                        <select
+                          id="foreign-currency-select"
+                          aria-label={t.LABEL_FOREIGN_CURRENCY}
+                          value={foreignCurrency}
+                          onChange={(e) => {
+                            const nextCode = e.target.value;
+                            setForeignCurrency(nextCode);
+                            setCustomRateOverride("");
+                            const nextRate = activeRatesMap?.[nextCode];
+                            const num = parseFloat(foreignAmount);
+                            if (nextRate && !isNaN(num) && num > 0) {
+                              setValue("amount", Math.round(num * nextRate * 100) / 100, {
+                                shouldValidate: true,
+                              });
+                            }
+                          }}
+                          className="w-full min-h-11 px-2.5 py-2 bg-white border border-outline-variant rounded-lg font-label-md text-on-surface"
+                        >
+                          {FOREIGN_CURRENCIES.map((code) => (
+                            <option key={code} value={code}>
+                              {code}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="col-span-2">
+                        <label htmlFor="foreign-amount-input" className="font-label-xs text-on-surface-variant block mb-1">
+                          {t.LABEL_FOREIGN_AMOUNT}
+                        </label>
+                        <input
+                          id="foreign-amount-input"
+                          aria-label={t.LABEL_FOREIGN_AMOUNT}
+                          type="number"
+                          step="any"
+                          min="0"
+                          value={foreignAmount}
+                          onChange={(e) => handleForeignAmountChange(e.target.value)}
+                          placeholder="e.g. 50"
+                          className="w-full min-h-11 px-3 py-2 bg-white border border-outline-variant rounded-lg font-body-sm text-on-surface"
+                        />
+                      </div>
+                    </div>
+
+                    {defaultRateForCurrency !== null ? (
+                      <div className="flex items-center justify-between text-xs text-on-surface-variant">
+                        <span>
+                          {t.CONVERTER_RATE_INFO
+                            .replace("{code}", foreignCurrency)
+                            .replace("{rate}", String(effectiveRate ?? defaultRateForCurrency))
+                            .replace("{date}", activeRateDate)}
+                        </span>
+                        {convertedPhpAmount !== null && (
+                          <span className="font-label-md text-primary">
+                            = ₱{convertedPhpAmount.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <p role="status" className="font-body-sm text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
+                        {t.CONVERTER_OFFLINE_MSG}
+                      </p>
+                    )}
+
+                    {(isRateOffline || defaultRateForCurrency === null || customRateOverride !== "") && (
+                      <div>
+                        <label htmlFor="custom-rate-input" className="font-label-xs text-on-surface-variant block mb-1">
+                          {t.LABEL_CUSTOM_RATE.replace("{code}", foreignCurrency)}
+                        </label>
+                        <input
+                          id="custom-rate-input"
+                          aria-label={t.LABEL_CUSTOM_RATE.replace("{code}", foreignCurrency)}
+                          type="number"
+                          step="any"
+                          min="0"
+                          value={customRateOverride}
+                          onChange={(e) => handleCustomRateChange(e.target.value)}
+                          placeholder="e.g. 58.50"
+                          className="w-full min-h-10 px-3 py-1.5 bg-white border border-outline-variant rounded-lg font-body-sm text-on-surface"
+                        />
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
-              <input
-                id="tx-title-input"
-                {...register("title")}
-                className={cn(
-                  "w-full min-h-11 px-3 py-2.5 bg-white border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all",
-                  receiptUncertainFields.includes("title")
-                    ? "border-amber-500 bg-amber-50/40"
-                    : "border-outline-variant"
-                )}
-                type="text"
-                placeholder={type === "expense" ? t.PLACEHOLDER_TITLE_EXPENSE : t.PLACEHOLDER_TITLE_INCOME}
-              />
-              {errors.title && <span className="text-error font-body-sm block">{errors.title.message}</span>}
-            </div>
 
-            {/* Category Grid */}
-            <div className="space-y-3">
-              <div className="flex justify-between items-end">
-                <div className="flex items-center gap-2">
-                  <label className="font-label-md text-on-surface">{t.LABEL_CATEGORY}</label>
-                  {receiptUncertainFields.includes("category") && (
+              {/* Title Input */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <label htmlFor="tx-title-input" className="font-label-md text-on-surface">{t.LABEL_TITLE}</label>
+                  {receiptUncertainFields.includes("title") && (
                     <span className="font-label-xs text-xs text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">
                       {im.FIELD_UNCERTAIN_HINT}
                     </span>
                   )}
                 </div>
-                {trimmedNote.length > 5 && aiSuggestion && aiSuggestion !== category && (
+                <input
+                  id="tx-title-input"
+                  {...register("title")}
+                  className={cn(
+                    "w-full min-h-11 px-3 py-2.5 bg-white border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all",
+                    receiptUncertainFields.includes("title")
+                      ? "border-amber-500 bg-amber-50/40"
+                      : "border-outline-variant"
+                  )}
+                  type="text"
+                  placeholder={type === "expense" ? t.PLACEHOLDER_TITLE_EXPENSE : t.PLACEHOLDER_TITLE_INCOME}
+                />
+                {errors.title && <span className="text-error font-body-sm block">{errors.title.message}</span>}
+              </div>
+
+              {/* Category Grid */}
+              <div className="space-y-3">
+                <div className="flex justify-between items-end">
+                  <div className="flex items-center gap-2">
+                    <label className="font-label-md text-on-surface">{t.LABEL_CATEGORY}</label>
+                    {receiptUncertainFields.includes("category") && (
+                      <span className="font-label-xs text-xs text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">
+                        {im.FIELD_UNCERTAIN_HINT}
+                      </span>
+                    )}
+                  </div>
+                  {trimmedNote.length > 5 && aiSuggestion && aiSuggestion !== category && (
+                    <button
+                      type="button"
+                      onClick={() => setValue("category", aiSuggestion, { shouldValidate: true })}
+                      className="bg-primary-container/20 text-primary-container px-3 py-1 rounded-full flex items-center gap-1.5 border border-primary-container/30 hover:bg-primary-container/40 active:scale-95 transition-all cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-[14px]">auto_awesome</span>
+                      <span className="font-label-xs">{t.AI_SUGGESTION_LABEL} {categories.find(c => c.value === aiSuggestion)?.label || aiSuggestion} ({t.AI_SUGGESTION_ACTION})</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className={cn("grid gap-2", type === "expense" ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2")}>
+                  {categories.map((cat) => {
+                    const Icon = ICON_MAP[cat.icon as keyof typeof ICON_MAP] ?? MoreHorizontal;
+                    const isSelected = category === cat.value;
+                    return (
+                      <button
+                        key={cat.value}
+                        type="button"
+                        onClick={() => setValue("category", cat.value, { shouldValidate: true })}
+                        className={cn(
+                          "flex flex-col items-center justify-center min-h-11 p-2.5 sm:p-3 rounded-xl border transition-all min-w-0",
+                          isSelected
+                            ? "border-2 border-primary bg-primary/5 text-primary shadow-sm"
+                            : "border-outline-variant bg-white text-secondary hover:border-primary/50 hover:bg-primary/5"
+                        )}
+                      >
+                        <Icon className="mb-1 w-5 h-5 shrink-0" />
+                        <span className="font-label-xs truncate max-w-full">{cat.label}</span>
+                      </button>
+                    );
+                  })}
                   <button
                     type="button"
-                    onClick={() => setValue("category", aiSuggestion, { shouldValidate: true })}
-                    className="bg-primary-container/20 text-primary-container px-3 py-1 rounded-full flex items-center gap-1.5 border border-primary-container/30 hover:bg-primary-container/40 active:scale-95 transition-all cursor-pointer"
+                    onClick={() => {
+                      setIsAddingCategory((prev) => !prev);
+                      setInlineCategoryError(null);
+                    }}
+                    className="flex flex-col items-center justify-center min-h-11 p-3 rounded-xl border border-dashed border-primary/60 bg-primary/5 text-primary hover:bg-primary/10 transition-all"
                   >
-                    <span className="material-symbols-outlined text-[14px]">auto_awesome</span>
-                    <span className="font-label-xs">{t.AI_SUGGESTION_LABEL} {categories.find(c => c.value === aiSuggestion)?.label || aiSuggestion} ({t.AI_SUGGESTION_ACTION})</span>
+                    <Plus className="mb-1 w-5 h-5" />
+                    <span className="font-label-xs">{t.BTN_NEW_CATEGORY}</span>
                   </button>
-                )}
-              </div>
+                </div>
 
-              <div className={cn("grid gap-2", type === "expense" ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2")}>
-                {categories.map((cat) => {
-                  const Icon = ICON_MAP[cat.icon as keyof typeof ICON_MAP] ?? MoreHorizontal;
-                  const isSelected = category === cat.value;
-                  return (
-                    <button
-                      key={cat.value}
-                      type="button"
-                      onClick={() => setValue("category", cat.value, { shouldValidate: true })}
-                      className={cn(
-                        "flex flex-col items-center justify-center min-h-11 p-2.5 sm:p-3 rounded-xl border transition-all min-w-0",
-                        isSelected
-                          ? "border-2 border-primary bg-primary/5 text-primary shadow-sm"
-                          : "border-outline-variant bg-white text-secondary hover:border-primary/50 hover:bg-primary/5"
-                      )}
-                    >
-                      <Icon className="mb-1 w-5 h-5 shrink-0" />
-                      <span className="font-label-xs truncate max-w-full">{cat.label}</span>
-                    </button>
-                  );
-                })}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsAddingCategory((prev) => !prev);
-                    setInlineCategoryError(null);
-                  }}
-                  className="flex flex-col items-center justify-center min-h-11 p-3 rounded-xl border border-dashed border-primary/60 bg-primary/5 text-primary hover:bg-primary/10 transition-all"
-                >
-                  <Plus className="mb-1 w-5 h-5" />
-                  <span className="font-label-xs">{t.BTN_NEW_CATEGORY}</span>
-                </button>
-              </div>
-
-              {isAddingCategory && (
-                <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant/50 space-y-3">
-                  <input
-                    type="text"
-                    value={newCategoryName}
-                    onChange={(e) => setNewCategoryName(e.target.value)}
-                    placeholder={t.INLINE_CATEGORY_NAME_PLACEHOLDER}
-                    maxLength={50}
-                    className="w-full min-h-11 px-3 py-2 bg-white border border-outline-variant rounded-lg font-body-sm text-on-surface"
-                  />
-                  <div className="flex flex-wrap gap-1.5">
-                    {CATEGORY_ICON_OPTIONS.slice(0, 12).map((opt) => {
-                      const OptIcon = ICON_MAP[opt.value];
-                      const selected = newCategoryIcon === opt.value;
-                      return (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          onClick={() => setNewCategoryIcon(opt.value)}
-                          aria-label={opt.label}
-                          className={cn(
-                            "w-9 h-9 rounded-lg flex items-center justify-center border transition-all",
-                            selected
-                              ? "border-primary bg-primary/15 text-primary"
-                              : "border-transparent bg-white text-on-surface-variant hover:border-outline-variant"
-                          )}
-                        >
-                          <OptIcon className="w-4 h-4" />
-                        </button>
-                      );
-                    })}
+                {isAddingCategory && (
+                  <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant/50 space-y-3">
+                    <input
+                      type="text"
+                      value={newCategoryName}
+                      onChange={(e) => setNewCategoryName(e.target.value)}
+                      placeholder={t.INLINE_CATEGORY_NAME_PLACEHOLDER}
+                      maxLength={50}
+                      className="w-full min-h-11 px-3 py-2 bg-white border border-outline-variant rounded-lg font-body-sm text-on-surface"
+                    />
+                    <div className="flex flex-wrap gap-1.5">
+                      {CATEGORY_ICON_OPTIONS.slice(0, 12).map((opt) => {
+                        const OptIcon = ICON_MAP[opt.value];
+                        const selected = newCategoryIcon === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => setNewCategoryIcon(opt.value)}
+                            aria-label={opt.label}
+                            className={cn(
+                              "w-9 h-9 rounded-lg flex items-center justify-center border transition-all",
+                              selected
+                                ? "border-primary bg-primary/15 text-primary"
+                                : "border-transparent bg-white text-on-surface-variant hover:border-outline-variant"
+                            )}
+                          >
+                            <OptIcon className="w-4 h-4" />
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {inlineCategoryError && (
+                      <p className="text-error font-label-xs">{inlineCategoryError}</p>
+                    )}
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsAddingCategory(false);
+                          setInlineCategoryError(null);
+                        }}
+                        className="px-3 py-1.5 rounded-lg font-label-xs text-on-surface-variant hover:bg-surface-container"
+                      >
+                        {t.INLINE_BTN_CANCEL}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleInlineAddCategory}
+                        className="px-3 py-1.5 rounded-lg font-label-xs bg-primary text-on-primary hover:bg-primary-container"
+                      >
+                        {t.INLINE_BTN_ADD}
+                      </button>
+                    </div>
                   </div>
-                  {inlineCategoryError && (
-                    <p className="text-error font-label-xs">{inlineCategoryError}</p>
-                  )}
-                  <div className="flex justify-end gap-2">
+                )}
+
+                {errors.category && <span className="text-error font-body-sm block">{errors.category.message}</span>}
+              </div>
+
+              {/* Payment Method & Date */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <div className="flex justify-between items-center">
+                    <div className="flex items-center gap-1.5">
+                      <label htmlFor="paymentMethod" className="font-label-md text-on-surface">{t.LABEL_PAYMENT_METHOD}</label>
+                      {receiptUncertainFields.includes("paymentMethod") && (
+                        <span className="font-label-xs text-[11px] text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded-full">
+                          {im.FIELD_UNCERTAIN_HINT}
+                        </span>
+                      )}
+                    </div>
                     <button
                       type="button"
                       onClick={() => {
-                        setIsAddingCategory(false);
-                        setInlineCategoryError(null);
+                        setIsAddingPayment((prev) => !prev);
+                        setInlinePaymentError(null);
                       }}
-                      className="px-3 py-1.5 rounded-lg font-label-xs text-on-surface-variant hover:bg-surface-container"
+                      className="font-label-xs text-primary hover:underline"
                     >
-                      {t.INLINE_BTN_CANCEL}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleInlineAddCategory}
-                      className="px-3 py-1.5 rounded-lg font-label-xs bg-primary text-on-primary hover:bg-primary-container"
-                    >
-                      {t.INLINE_BTN_ADD}
+                      {t.BTN_NEW_PAYMENT_METHOD}
                     </button>
                   </div>
+                  <select
+                    id="paymentMethod"
+                    {...register("paymentMethod")}
+                    className={cn(
+                      "w-full min-h-11 px-3 py-2.5 bg-white border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface appearance-none",
+                      receiptUncertainFields.includes("paymentMethod")
+                        ? "border-amber-500 bg-amber-50/40"
+                        : "border-outline-variant"
+                    )}
+                  >
+                    <option value="" disabled>{t.PLACEHOLDER_SELECT}</option>
+                    {paymentMethods.map((pm) => (
+                      <option key={pm} value={pm}>{pm}</option>
+                    ))}
+                  </select>
+                  {errors.paymentMethod && <span className="text-error font-body-sm block">{errors.paymentMethod.message}</span>}
                 </div>
-              )}
 
-              {errors.category && <span className="text-error font-body-sm block">{errors.category.message}</span>}
-            </div>
-
-            {/* Payment Method & Date */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <div className="flex justify-between items-center">
-                  <div className="flex items-center gap-1.5">
-                    <label htmlFor="paymentMethod" className="font-label-md text-on-surface">{t.LABEL_PAYMENT_METHOD}</label>
-                    {receiptUncertainFields.includes("paymentMethod") && (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <label className="font-label-md text-on-surface">{t.LABEL_DATE}</label>
+                    {receiptUncertainFields.includes("date") && (
                       <span className="font-label-xs text-[11px] text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded-full">
                         {im.FIELD_UNCERTAIN_HINT}
                       </span>
                     )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsAddingPayment((prev) => !prev);
-                      setInlinePaymentError(null);
-                    }}
-                    className="font-label-xs text-primary hover:underline"
-                  >
-                    {t.BTN_NEW_PAYMENT_METHOD}
-                  </button>
-                </div>
-                <select
-                  id="paymentMethod"
-                  {...register("paymentMethod")}
-                  className={cn(
-                    "w-full min-h-11 px-3 py-2.5 bg-white border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface appearance-none",
-                    receiptUncertainFields.includes("paymentMethod")
-                      ? "border-amber-500 bg-amber-50/40"
-                      : "border-outline-variant"
-                  )}
-                >
-                  <option value="" disabled>{t.PLACEHOLDER_SELECT}</option>
-                  {paymentMethods.map((pm) => (
-                    <option key={pm} value={pm}>{pm}</option>
-                  ))}
-                </select>
-                {errors.paymentMethod && <span className="text-error font-body-sm block">{errors.paymentMethod.message}</span>}
-              </div>
-
-              <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <label className="font-label-md text-on-surface">{t.LABEL_DATE}</label>
-                  {receiptUncertainFields.includes("date") && (
-                    <span className="font-label-xs text-[11px] text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded-full">
-                      {im.FIELD_UNCERTAIN_HINT}
-                    </span>
-                  )}
-                </div>
-                <input
-                  {...register("date")}
-                  type="date"
-                  max={today}
-                  className={cn(
-                    "w-full min-h-11 px-3 py-2.5 bg-white border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all",
-                    receiptUncertainFields.includes("date")
-                      ? "border-amber-500 bg-amber-50/40"
-                      : "border-outline-variant"
-                  )}
-                />
-                {errors.date && <span className="text-error font-body-sm block">{errors.date.message}</span>}
-              </div>
-            </div>
-
-            {isAddingPayment && (
-              <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant/50 space-y-2">
-                <div className="flex gap-2">
                   <input
-                    type="text"
-                    value={newPaymentName}
-                    onChange={(e) => setNewPaymentName(e.target.value)}
-                    placeholder={t.INLINE_PAYMENT_NAME_PLACEHOLDER}
-                    maxLength={50}
-                    className="flex-1 min-h-11 px-3 py-2 bg-white border border-outline-variant rounded-lg font-body-sm text-on-surface"
+                    {...register("date")}
+                    type="date"
+                    max={today}
+                    className={cn(
+                      "w-full min-h-11 px-3 py-2.5 bg-white border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all",
+                      receiptUncertainFields.includes("date")
+                        ? "border-amber-500 bg-amber-50/40"
+                        : "border-outline-variant"
+                    )}
                   />
-                  <button
-                    type="button"
-                    onClick={handleInlineAddPayment}
-                    className="px-4 rounded-lg font-label-xs bg-primary text-on-primary hover:bg-primary-container"
-                  >
-                    {t.INLINE_BTN_ADD}
-                  </button>
+                  {errors.date && <span className="text-error font-body-sm block">{errors.date.message}</span>}
                 </div>
-                {inlinePaymentError && (
-                  <p className="text-error font-label-xs">{inlinePaymentError}</p>
-                )}
               </div>
-            )}
 
-            {/* Note Textarea */}
-            <div className="space-y-1">
-              <label className="font-label-md text-on-surface flex justify-between">
-                {t.LABEL_NOTE.split(' ')[0]} <span className="text-outline font-normal">Optional</span>
-              </label>
-              <textarea
-                {...register("note")}
-                className="w-full px-3 py-2.5 bg-white border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface placeholder-outline-variant transition-all resize-none"
-                placeholder={t.PLACEHOLDER_NOTE}
-                rows={2}
-                maxLength={150}
-              ></textarea>
-              <div className="flex justify-end">
-                <span className={cn("font-label-xs", (note?.length || 0) >= 150 ? "text-error" : "text-outline")}>
-                  {note?.length || 0}/150
-                </span>
+              {isAddingPayment && (
+                <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant/50 space-y-2">
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={newPaymentName}
+                      onChange={(e) => setNewPaymentName(e.target.value)}
+                      placeholder={t.INLINE_PAYMENT_NAME_PLACEHOLDER}
+                      maxLength={50}
+                      className="flex-1 min-h-11 px-3 py-2 bg-white border border-outline-variant rounded-lg font-body-sm text-on-surface"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleInlineAddPayment}
+                      className="px-4 rounded-lg font-label-xs bg-primary text-on-primary hover:bg-primary-container"
+                    >
+                      {t.INLINE_BTN_ADD}
+                    </button>
+                  </div>
+                  {inlinePaymentError && (
+                    <p className="text-error font-label-xs">{inlinePaymentError}</p>
+                  )}
+                </div>
+              )}
+
+              {/* Note Textarea */}
+              <div className="space-y-1">
+                <label className="font-label-md text-on-surface flex justify-between">
+                  {t.LABEL_NOTE.split(' ')[0]} <span className="text-outline font-normal">Optional</span>
+                </label>
+                <textarea
+                  {...register("note")}
+                  className="w-full px-3 py-2.5 bg-white border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface placeholder-outline-variant transition-all resize-none"
+                  placeholder={t.PLACEHOLDER_NOTE}
+                  rows={2}
+                  maxLength={150}
+                ></textarea>
+                <div className="flex justify-end">
+                  <span className={cn("font-label-xs", (note?.length || 0) >= 150 ? "text-error" : "text-outline")}>
+                    {note?.length || 0}/150
+                  </span>
+                </div>
+                {errors.note && <span className="text-error font-body-sm block">{errors.note.message}</span>}
               </div>
-              {errors.note && <span className="text-error font-body-sm block">{errors.note.message}</span>}
             </div>
-          </div>
 
-          {/* Submit */}
-          <div className="p-6 border-t border-outline-variant/50 bg-white/50 rounded-b-2xl mt-auto">
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full min-h-11 py-3.5 bg-primary text-on-primary rounded-xl font-label-md shadow-sm hover:bg-primary-container transition-colors flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none"
-            >
-              <span className="material-symbols-outlined text-[20px]">check_circle</span>
-              {isSubmitting
-                ? t.BTN_SAVING
-                : isEditMode
-                  ? t.BTN_SAVE_EDIT
-                  : t.BTN_SAVE}
-            </button>
-          </div>
-        </form>
+            {/* Submit */}
+            <div className="p-6 border-t border-outline-variant/50 bg-white/50 rounded-b-2xl mt-auto">
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="w-full min-h-11 py-3.5 bg-primary text-on-primary rounded-xl font-label-md shadow-sm hover:bg-primary-container transition-colors flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none"
+              >
+                <span className="material-symbols-outlined text-[20px]">check_circle</span>
+                {isSubmitting
+                  ? t.BTN_SAVING
+                  : isEditMode
+                    ? t.BTN_SAVE_EDIT
+                    : t.BTN_SAVE}
+              </button>
+            </div>
+          </form>
         )}
       </DialogContent>
     </Dialog>

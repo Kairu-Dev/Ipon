@@ -77,84 +77,84 @@ export function AddCategoryModal({ open, onOpenChange, existingCategories, onAdd
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
           <div className="p-6 space-y-5 overflow-y-auto flex-1">
-          {/* Icon Selector Grid (full ICON_MAP options) */}
-          <div className="space-y-3">
-            <label className="font-label-md text-on-surface block">{t.ADD_MODAL_ICON_LABEL}</label>
-            <div className="grid grid-cols-5 sm:grid-cols-6 gap-2">
-              {CATEGORY_ICON_OPTIONS.map((item) => {
-                const Icon = ICON_MAP[item.value];
-                const isSelected = selectedIcon === item.value;
-                return (
-                  <button
-                    key={item.value}
-                    type="button"
-                    onClick={() => setSelectedIcon(item.value)}
-                    aria-label={item.label}
-                    className={cn(
-                      "w-11 h-11 rounded-full flex items-center justify-center border-2 transition-all focus:outline-none",
-                      isSelected
-                        ? "bg-primary-container text-on-primary-container border-primary ring-2 ring-primary/20"
-                        : "bg-surface-variant/50 text-on-surface-variant border-transparent hover:border-outline-variant"
-                    )}
-                  >
-                    <Icon className="w-5 h-5" />
-                  </button>
-                );
-              })}
+            {/* Icon Selector Grid (full ICON_MAP options) */}
+            <div className="space-y-3">
+              <label className="font-label-md text-on-surface block">{t.ADD_MODAL_ICON_LABEL}</label>
+              <div className="grid grid-cols-5 sm:grid-cols-6 gap-2">
+                {CATEGORY_ICON_OPTIONS.map((item) => {
+                  const Icon = ICON_MAP[item.value];
+                  const isSelected = selectedIcon === item.value;
+                  return (
+                    <button
+                      key={item.value}
+                      type="button"
+                      onClick={() => setSelectedIcon(item.value)}
+                      aria-label={item.label}
+                      className={cn(
+                        "w-11 h-11 rounded-full flex items-center justify-center border-2 transition-all focus:outline-none",
+                        isSelected
+                          ? "bg-primary-container text-on-primary-container border-primary ring-2 ring-primary/20"
+                          : "bg-surface-variant/50 text-on-surface-variant border-transparent hover:border-outline-variant"
+                      )}
+                    >
+                      <Icon className="w-5 h-5" />
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
 
-          {/* Category Name */}
-          <div className="space-y-1">
-            <label className="font-label-md text-on-surface">{t.ADD_MODAL_NAME_LABEL}</label>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={t.ADD_MODAL_NAME_PLACEHOLDER}
-              className="w-full px-3 py-2.5 bg-white border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all"
-              maxLength={50}
-            />
-          </div>
-
-          {/* Description */}
-          <div className="space-y-1">
-            <div className="flex justify-between items-center">
-              <label className="font-label-md text-on-surface">{t.ADD_MODAL_DESCRIPTION_LABEL}</label>
-              <span className="text-label-xs font-label-xs text-outline">Optional</span>
-            </div>
-            <input
-              type="text"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder={t.ADD_MODAL_DESCRIPTION_PLACEHOLDER}
-              className="w-full px-3 py-2.5 bg-white border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all"
-              maxLength={100}
-            />
-          </div>
-
-          {/* Monthly Limit */}
-          <div className="space-y-1">
-            <label className="font-label-md text-on-surface">{t.ADD_MODAL_LIMIT_LABEL}</label>
-            <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 font-body-sm text-on-surface-variant">
-                {t.CURRENCY_SYMBOL}
-              </span>
+            {/* Category Name */}
+            <div className="space-y-1">
+              <label className="font-label-md text-on-surface">{t.ADD_MODAL_NAME_LABEL}</label>
               <input
-                type="number"
-                value={limit}
-                onChange={(e) => setLimit(e.target.value)}
-                placeholder={t.ADD_MODAL_LIMIT_PLACEHOLDER}
-                className="w-full pl-7 pr-3 py-2.5 bg-white border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all text-right [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                min="0"
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder={t.ADD_MODAL_NAME_PLACEHOLDER}
+                className="w-full px-3 py-2.5 bg-white border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all"
+                maxLength={50}
               />
             </div>
-          </div>
 
-          {/* Error */}
-          {error && (
-            <p className="text-error font-body-sm">{error}</p>
-          )}
+            {/* Description */}
+            <div className="space-y-1">
+              <div className="flex justify-between items-center">
+                <label className="font-label-md text-on-surface">{t.ADD_MODAL_DESCRIPTION_LABEL}</label>
+                <span className="text-label-xs font-label-xs text-outline">Optional</span>
+              </div>
+              <input
+                type="text"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder={t.ADD_MODAL_DESCRIPTION_PLACEHOLDER}
+                className="w-full px-3 py-2.5 bg-white border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all"
+                maxLength={100}
+              />
+            </div>
+
+            {/* Monthly Limit */}
+            <div className="space-y-1">
+              <label className="font-label-md text-on-surface">{t.ADD_MODAL_LIMIT_LABEL}</label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 font-body-sm text-on-surface-variant">
+                  {t.CURRENCY_SYMBOL}
+                </span>
+                <input
+                  type="number"
+                  value={limit}
+                  onChange={(e) => setLimit(e.target.value)}
+                  placeholder={t.ADD_MODAL_LIMIT_PLACEHOLDER}
+                  className="w-full pl-7 pr-3 py-2.5 bg-white border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all text-right [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  min="0"
+                />
+              </div>
+            </div>
+
+            {/* Error */}
+            {error && (
+              <p className="text-error font-body-sm">{error}</p>
+            )}
           </div>
 
           {/* Sticky Footer Actions */}

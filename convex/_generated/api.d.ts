@@ -23,7 +23,6 @@ import type * as lib_gemini_chat from "../lib/gemini/chat.js";
 import type * as lib_gemini_client from "../lib/gemini/client.js";
 import type * as lib_gemini_index from "../lib/gemini/index.js";
 import type * as lib_gemini_prompts from "../lib/gemini/prompts.js";
-import type * as lib_gemini_vision from "../lib/gemini/vision.js";
 import type * as paymentMethods from "../paymentMethods.js";
 import type * as reports from "../reports.js";
 import type * as transactions from "../transactions.js";
@@ -51,7 +50,6 @@ declare const fullApi: ApiFromModules<{
   "lib/gemini/client": typeof lib_gemini_client;
   "lib/gemini/index": typeof lib_gemini_index;
   "lib/gemini/prompts": typeof lib_gemini_prompts;
-  "lib/gemini/vision": typeof lib_gemini_vision;
   paymentMethods: typeof paymentMethods;
   reports: typeof reports;
   transactions: typeof transactions;
