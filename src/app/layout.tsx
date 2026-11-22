@@ -22,14 +22,14 @@ export default function RootLayout({
 }>) {
   return (
     <ClerkProvider>
-      <html lang="en" className={`${manrope.variable} h-full antialiased`}>
+      <html lang="en" suppressHydrationWarning className={`${manrope.variable} h-full antialiased`}>
         <head>
           <link rel="preconnect" href="https://fonts.googleapis.com" />
           <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
           {/* eslint-disable-next-line @next/next/no-page-custom-font */}
           <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
         </head>
-        <body className="bg-background text-on-background min-h-full flex flex-col font-body-base">
+        <body suppressHydrationWarning className="bg-background text-on-background min-h-full flex flex-col font-body-base">
           <ConvexClientProvider>
             <SessionWatcher />
             {children}
