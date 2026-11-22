@@ -12,7 +12,28 @@ import { ICON_MAP, CATEGORY_ICON_OPTIONS, IconKey } from "@/constants/icons";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { TRANSACTIONS_STRINGS as t } from "@/locale/transactions";
-import { Plus, MoreHorizontal, ArrowRightLeft } from "lucide-react";
+import { IMPORT_STRINGS as im } from "@/locale/import";
+import {
+  compressImageForImport,
+  MAX_RAW_IMAGE_BYTES,
+} from "@/lib/import/compress-image";
+import {
+  parseStatementCsv,
+  detectColumnMapping,
+  applyColumnMappingToRows,
+  ParsedStatementRow,
+  ParsedCsvTable,
+  CsvColumnMapping,
+} from "@/lib/import/parse-statement-csv";
+import { StagedImportReview } from "./staged-import-review";
+import {
+  Plus,
+  MoreHorizontal,
+  ArrowRightLeft,
+  Camera,
+  Image as ImageIcon,
+  FileSpreadsheet,
+} from "lucide-react";
 
 const FOREIGN_CURRENCIES = ["USD", "EUR", "GBP", "JPY", "AUD", "SGD", "CAD"] as const;
 
@@ -39,6 +60,23 @@ export function AddTransactionModal() {
 
   const latestRates = useQuery(api.exchangeRates.getLatestRates, {});
   const ensureDailyRates = useAction(api.exchangeRates.ensureDailyRates);
+  const extractReceipt = useAction(api.importer.extractReceipt);
+  const extractStatementPage = useAction(api.importer.extractStatementPage);
+
+  // Ephemeral Scan / Import state (in-memory only)
+  const receiptCameraInputRef = useRef<HTMLInputElement | null>(null);
+  const screenshotInputRef = useRef<HTMLInputElement | null>(null);
+  const statementFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const [importProgressText, setImportProgressText] = useState<string | null>(null);
+  const [importErrorText, setImportErrorText] = useState<string | null>(null);
+  const [receiptPrefillNotice, setReceiptPrefillNotice] = useState<string | null>(null);
+  const [receiptUncertainFields, setReceiptUncertainFields] = useState<string[]>([]);
+  const [stagedRows, setStagedRows] = useState<ParsedStatementRow[] | null>(null);
+  const [csvSourceState, setCsvSourceState] = useState<{
+    table: ParsedCsvTable;
+    mapping: CsvColumnMapping;
+  } | null>(null);
 
   const {
     register,
@@ -301,6 +339,198 @@ export function AddTransactionModal() {
     }
   };
 
+  const readFileAsBase64 = async (file: File): Promise<string> => {
+    const buffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    let binary = "";
+    for (let i = 0; i < bytes.byteLength; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    return btoa(binary);
+  };
+
+  const mapVisionReasonToMessage = (reason: string): string => {
+    if (reason === "rate_limited") return im.ERR_RATE_LIMITED;
+    if (reason === "unsupported_type") return im.ERR_UNSUPPORTED_TYPE;
+    if (reason === "file_too_large") return im.ERR_FILE_TOO_LARGE;
+    return im.ERR_UNREADABLE;
+  };
+
+  const handleSingleReceiptScan = async (file: File | undefined) => {
+    if (!file) return;
+    setImportErrorText(null);
+    setReceiptPrefillNotice(null);
+
+    const compressed = await compressImageForImport(file);
+    if (!compressed.ok) {
+      setImportErrorText(mapVisionReasonToMessage(compressed.reason));
+      return;
+    }
+
+    setImportProgressText(im.STATUS_EXTRACTING_RECEIPT);
+    try {
+      const res = await extractReceipt({
+        mimeType: compressed.mimeType,
+        base64Data: compressed.base64Data,
+        availableCategories: categories.map((c) => c.value),
+        availablePaymentMethods: paymentMethods,
+        defaultPaymentMethod: paymentMethods[0],
+      });
+
+      if (!res || !res.ok) {
+        setImportErrorText(mapVisionReasonToMessage(res?.reason ?? "unreadable"));
+        return;
+      }
+
+      const item = res.item;
+      setValue("type", item.type, { shouldValidate: true });
+      if (item.title) setValue("title", item.title, { shouldValidate: true });
+      if (item.amount > 0) setValue("amount", item.amount, { shouldValidate: true });
+      if (item.date) setValue("date", item.date, { shouldValidate: true });
+      setValue("category", item.category || "", { shouldValidate: false });
+      if (item.paymentMethod) {
+        setValue("paymentMethod", item.paymentMethod, { shouldValidate: true });
+      }
+      if (item.note) {
+        setValue("note", item.note, { shouldValidate: true });
+      }
+
+      setReceiptUncertainFields(item.uncertainFields ?? []);
+      setReceiptPrefillNotice(im.STATUS_RECEIPT_PREFILLED);
+    } catch {
+      setImportErrorText(im.ERR_UNREADABLE);
+    } finally {
+      setImportProgressText(null);
+    }
+  };
+
+  const handleMultiOrStatementImport = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    const files = Array.from(fileList);
+    setImportErrorText(null);
+    setReceiptPrefillNotice(null);
+
+    // If a single image was chosen from gallery, check if user selected multiple or single
+    if (files.length === 1 && files[0].type.startsWith("image/")) {
+      await handleSingleReceiptScan(files[0]);
+      return;
+    }
+
+    const collectedRows: ParsedStatementRow[] = [];
+    let detectedCsvSource: {
+      table: ParsedCsvTable;
+      mapping: CsvColumnMapping;
+    } | null = null;
+
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      const lowerName = f.name.toLowerCase();
+      const mime = (f.type || "").toLowerCase();
+
+      const isCsv = mime === "text/csv" || lowerName.endsWith(".csv");
+      const isPdf = mime === "application/pdf" || lowerName.endsWith(".pdf");
+      const isImg = mime.startsWith("image/");
+
+      if (!isCsv && !isPdf && !isImg) {
+        setImportErrorText(im.ERR_UNSUPPORTED_TYPE);
+        setImportProgressText(null);
+        return;
+      }
+
+      if (f.size > MAX_RAW_IMAGE_BYTES) {
+        setImportErrorText(im.ERR_FILE_TOO_LARGE);
+        setImportProgressText(null);
+        return;
+      }
+
+      if (isCsv) {
+        const text = await f.text();
+        const table = parseStatementCsv(text);
+        const mapping = detectColumnMapping(table.headers);
+        const defaultPm = paymentMethods.includes("GCash")
+          ? "GCash"
+          : paymentMethods[0] ?? "";
+        const parsedRows = applyColumnMappingToRows(table.rows, mapping, {
+          defaultPaymentMethod: defaultPm,
+          availableCategories: categories.map((c) => c.value),
+        });
+        if (parsedRows.length === 0) {
+          setImportErrorText(im.ERR_UNREADABLE);
+          return;
+        }
+        detectedCsvSource = { table, mapping };
+        collectedRows.push(...parsedRows);
+      } else if (isPdf) {
+        setImportProgressText(
+          im.STATUS_EXTRACTING_STATEMENT.replace("{current}", String(i + 1)).replace(
+            "{total}",
+            String(files.length)
+          )
+        );
+        try {
+          const base64Data = await readFileAsBase64(f);
+          const res = await extractStatementPage({
+            mimeType: "application/pdf",
+            base64Data,
+            availableCategories: categories.map((c) => c.value),
+            availablePaymentMethods: paymentMethods,
+            defaultPaymentMethod: paymentMethods.includes("GCash")
+              ? "GCash"
+              : paymentMethods[0],
+          });
+          if (!res || !res.ok || res.rows.length === 0) {
+            setImportErrorText(mapVisionReasonToMessage(res && !res.ok ? res.reason : "unreadable"));
+            setImportProgressText(null);
+            return;
+          }
+          collectedRows.push(...res.rows);
+        } catch {
+          setImportErrorText(im.ERR_UNREADABLE);
+          setImportProgressText(null);
+          return;
+        }
+      } else if (isImg) {
+        setImportProgressText(
+          im.STATUS_EXTRACTING_STATEMENT.replace("{current}", String(i + 1)).replace(
+            "{total}",
+            String(files.length)
+          )
+        );
+        const compressed = await compressImageForImport(f);
+        if (!compressed.ok) {
+          setImportErrorText(mapVisionReasonToMessage(compressed.reason));
+          setImportProgressText(null);
+          return;
+        }
+        try {
+          const res = await extractStatementPage({
+            mimeType: compressed.mimeType,
+            base64Data: compressed.base64Data,
+            availableCategories: categories.map((c) => c.value),
+            availablePaymentMethods: paymentMethods,
+            defaultPaymentMethod: paymentMethods[0],
+          });
+          if (!res || !res.ok || res.rows.length === 0) {
+            setImportErrorText(mapVisionReasonToMessage(res && !res.ok ? res.reason : "unreadable"));
+            setImportProgressText(null);
+            return;
+          }
+          collectedRows.push(...res.rows);
+        } catch {
+          setImportErrorText(im.ERR_UNREADABLE);
+          setImportProgressText(null);
+          return;
+        }
+      }
+    }
+
+    setImportProgressText(null);
+    if (collectedRows.length > 0) {
+      setCsvSourceState(detectedCsvSource);
+      setStagedRows(collectedRows);
+    }
+  };
+
   const handleOpenChange = (open: boolean) => {
     setAddTransactionModalOpen(open);
     if (!open) {
@@ -314,6 +544,12 @@ export function AddTransactionModal() {
       setIsAddingPayment(false);
       setInlineCategoryError(null);
       setInlinePaymentError(null);
+      setImportProgressText(null);
+      setImportErrorText(null);
+      setReceiptPrefillNotice(null);
+      setReceiptUncertainFields([]);
+      setStagedRows(null);
+      setCsvSourceState(null);
     }
   };
 
@@ -322,12 +558,141 @@ export function AddTransactionModal() {
       <DialogContent className="sm:max-w-md bg-surface p-0 overflow-hidden border-outline-variant/30 flex flex-col max-h-[90vh] rounded-2xl gap-0">
         <DialogHeader className="px-6 py-4 border-b border-outline-variant/50 flex justify-between items-center bg-white/50 rounded-t-2xl">
           <DialogTitle className="font-h3 text-h3 text-on-surface">
-            {isEditMode ? t.MODAL_TITLE_EDIT : t.MODAL_TITLE}
+            {stagedRows
+              ? im.REVIEW_TITLE
+              : isEditMode
+                ? t.MODAL_TITLE_EDIT
+                : t.MODAL_TITLE}
           </DialogTitle>
         </DialogHeader>
 
+        {stagedRows ? (
+          <StagedImportReview
+            initialRows={stagedRows}
+            csvSource={csvSourceState}
+            progressText={importProgressText}
+            categories={categories}
+            paymentMethods={paymentMethods}
+            onBackToManual={() => {
+              setStagedRows(null);
+              setCsvSourceState(null);
+            }}
+            onImportSuccess={() => {
+              handleOpenChange(false);
+            }}
+          />
+        ) : (
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col flex-1 overflow-hidden">
           <div className="p-6 overflow-y-auto space-y-6 flex-1">
+            {/* Quick Scan & Import Bar (Create mode only) */}
+            {!isEditMode && (
+              <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant/60 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-label-xs text-on-surface uppercase tracking-wider">
+                    {im.SECTION_LABEL}
+                  </span>
+                  <span className="font-body-sm text-[11px] text-on-surface-variant">
+                    {im.PRIVACY_BADGE}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => receiptCameraInputRef.current?.click()}
+                    className="min-h-11 px-2.5 py-2 rounded-xl bg-white border border-outline-variant text-on-surface font-label-xs flex flex-col items-center justify-center gap-1 hover:border-primary/60 hover:bg-primary/5 transition-all"
+                  >
+                    <Camera className="w-4 h-4 text-primary" />
+                    <span>{im.BTN_SCAN_RECEIPT}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => screenshotInputRef.current?.click()}
+                    className="min-h-11 px-2.5 py-2 rounded-xl bg-white border border-outline-variant text-on-surface font-label-xs flex flex-col items-center justify-center gap-1 hover:border-primary/60 hover:bg-primary/5 transition-all"
+                  >
+                    <ImageIcon className="w-4 h-4 text-primary" />
+                    <span>{im.BTN_UPLOAD_SCREENSHOT}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => statementFileInputRef.current?.click()}
+                    className="min-h-11 px-2.5 py-2 rounded-xl bg-white border border-outline-variant text-on-surface font-label-xs flex flex-col items-center justify-center gap-1 hover:border-primary/60 hover:bg-primary/5 transition-all"
+                  >
+                    <FileSpreadsheet className="w-4 h-4 text-primary" />
+                    <span>{im.BTN_IMPORT_STATEMENT}</span>
+                  </button>
+                </div>
+
+                {/* Hidden File Inputs */}
+                <input
+                  ref={receiptCameraInputRef}
+                  data-testid="receipt-camera-input"
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    void handleSingleReceiptScan(f);
+                    e.target.value = "";
+                  }}
+                />
+                <input
+                  ref={screenshotInputRef}
+                  data-testid="screenshot-gallery-input"
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => {
+                    void handleMultiOrStatementImport(e.target.files);
+                    e.target.value = "";
+                  }}
+                />
+                <input
+                  ref={statementFileInputRef}
+                  data-testid="statement-file-input"
+                  type="file"
+                  accept=".csv,text/csv,application/pdf,.pdf,image/*"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => {
+                    void handleMultiOrStatementImport(e.target.files);
+                    e.target.value = "";
+                  }}
+                />
+
+                {importProgressText && (
+                  <p
+                    role="status"
+                    className="font-label-xs text-xs text-primary bg-primary/10 border border-primary/20 rounded-lg p-2"
+                  >
+                    {importProgressText}
+                  </p>
+                )}
+
+                {importErrorText && (
+                  <p
+                    role="alert"
+                    className="font-body-sm text-xs text-error bg-error-container/40 border border-error/40 rounded-lg p-2.5"
+                  >
+                    {importErrorText}
+                  </p>
+                )}
+
+                {receiptPrefillNotice && (
+                  <p
+                    role="status"
+                    className="font-body-sm text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-2.5"
+                  >
+                    {receiptPrefillNotice}
+                  </p>
+                )}
+              </div>
+            )}
+
             {/* Segmented Toggle */}
             <div className="flex p-1 bg-surface-container rounded-lg border border-outline-variant/30">
               <button
@@ -467,11 +832,23 @@ export function AddTransactionModal() {
 
             {/* Title Input */}
             <div className="space-y-1">
-              <label htmlFor="tx-title-input" className="font-label-md text-on-surface">{t.LABEL_TITLE}</label>
+              <div className="flex items-center justify-between">
+                <label htmlFor="tx-title-input" className="font-label-md text-on-surface">{t.LABEL_TITLE}</label>
+                {receiptUncertainFields.includes("title") && (
+                  <span className="font-label-xs text-xs text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">
+                    {im.FIELD_UNCERTAIN_HINT}
+                  </span>
+                )}
+              </div>
               <input
                 id="tx-title-input"
                 {...register("title")}
-                className="w-full min-h-11 px-3 py-2.5 bg-white border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all"
+                className={cn(
+                  "w-full min-h-11 px-3 py-2.5 bg-white border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all",
+                  receiptUncertainFields.includes("title")
+                    ? "border-amber-500 bg-amber-50/40"
+                    : "border-outline-variant"
+                )}
                 type="text"
                 placeholder={type === "expense" ? t.PLACEHOLDER_TITLE_EXPENSE : t.PLACEHOLDER_TITLE_INCOME}
               />
@@ -481,7 +858,14 @@ export function AddTransactionModal() {
             {/* Category Grid */}
             <div className="space-y-3">
               <div className="flex justify-between items-end">
-                <label className="font-label-md text-on-surface">{t.LABEL_CATEGORY}</label>
+                <div className="flex items-center gap-2">
+                  <label className="font-label-md text-on-surface">{t.LABEL_CATEGORY}</label>
+                  {receiptUncertainFields.includes("category") && (
+                    <span className="font-label-xs text-xs text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">
+                      {im.FIELD_UNCERTAIN_HINT}
+                    </span>
+                  )}
+                </div>
                 {trimmedNote.length > 5 && aiSuggestion && aiSuggestion !== category && (
                   <button
                     type="button"
@@ -691,6 +1075,7 @@ export function AddTransactionModal() {
             </button>
           </div>
         </form>
+        )}
       </DialogContent>
     </Dialog>
   );
