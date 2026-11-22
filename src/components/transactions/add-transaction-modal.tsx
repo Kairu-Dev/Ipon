@@ -720,13 +720,20 @@ export function AddTransactionModal() {
                 <div className="flex items-center justify-center gap-1 text-on-surface relative">
                   <span className="font-currency text-display text-primary">{t.CURRENCY_SYMBOL}</span>
                   <input
-                    type="number"
+                    type="text"
+                    inputMode="decimal"
                     aria-label="Amount in PHP"
-                    {...register("amount", { valueAsNumber: true })}
-                    className="w-full text-center font-currency text-display text-on-surface bg-transparent border-none focus:outline-none focus:ring-0 rounded-lg max-w-[200px] caret-primary [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                    {...register("amount", {
+                      setValueAs: (v) => {
+                        if (typeof v === "number") return v;
+                        if (!v) return undefined;
+                        const cleaned = String(v).replace(/,/g, "").trim();
+                        const parsed = parseFloat(cleaned);
+                        return isNaN(parsed) ? undefined : parsed;
+                      },
+                    })}
+                    className="w-full text-center font-currency text-display text-on-surface bg-transparent border-none focus:outline-none focus:ring-0 rounded-lg max-w-[200px] caret-primary"
                     placeholder={t.PLACEHOLDER_AMOUNT}
-                    step="0.01"
-                    min="0"
                   />
                   <span className="font-currency text-display invisible pointer-events-none" aria-hidden="true">{t.CURRENCY_SYMBOL}</span>
                 </div>
