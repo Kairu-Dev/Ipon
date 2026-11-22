@@ -94,21 +94,47 @@ export function DashboardSummary() {
       </div>
 
       {/* Remaining Balance */}
-      <div className="bg-primary rounded-xl p-[24px] shadow-md flex flex-col justify-between text-on-primary">
+      <div
+        className={`rounded-xl p-[24px] flex flex-col justify-between transition-colors ${
+          remaining < 0
+            ? "bg-error-container/40 border border-error/30 shadow-sm text-on-surface"
+            : "bg-primary shadow-md text-on-primary"
+        }`}
+      >
         <div className="flex items-center justify-between mb-4">
           <InfoTooltip content={dashboardLocale.tooltips.remainingBalance} side="top">
-            <h3 className="font-label-md text-label-md text-primary-fixed-dim opacity-90">{dashboardLocale.summary.remainingBalance}</h3>
+            <h3
+              className={`font-label-md text-label-md ${
+                remaining < 0 ? "text-error font-medium" : "text-primary-fixed-dim opacity-90"
+              }`}
+            >
+              {dashboardLocale.summary.remainingBalance}
+            </h3>
           </InfoTooltip>
-          <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center text-on-primary backdrop-blur-sm">
+          <div
+            className={`w-8 h-8 rounded-full flex items-center justify-center ${
+              remaining < 0
+                ? "bg-error-container text-error"
+                : "bg-white/20 text-on-primary backdrop-blur-sm"
+            }`}
+          >
             <span className="material-symbols-outlined text-sm">account_balance_wallet</span>
           </div>
         </div>
         <div>
-          <div className={`font-display text-display mb-1 ${remaining < 0 ? "text-error" : "text-on-primary"}`}>
+          <div
+            className={`font-display text-display mb-1 ${
+              remaining < 0 ? "text-error" : "text-on-primary"
+            }`}
+          >
             {formatCurrency(remaining)}
           </div>
           <InfoTooltip content={dashboardLocale.tooltips.safeToSpend} side="bottom">
-            <span className="font-body-sm text-body-sm text-primary-fixed-dim opacity-90">
+            <span
+              className={`font-body-sm text-body-sm ${
+                remaining < 0 ? "text-secondary" : "text-primary-fixed-dim opacity-90"
+              }`}
+            >
               {dashboardLocale.summary.safeToSpend}: {formatCurrency(safeToSpend)}
             </span>
           </InfoTooltip>
