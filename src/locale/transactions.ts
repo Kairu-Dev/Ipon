@@ -1,5 +1,5 @@
 // src/locale/transactions.ts
-// Temporary location for all transaction-related strings (i18n ready)
+// Centralized location for all transaction-related strings (i18n ready)
 
 export const TRANSACTIONS_STRINGS = {
   // Modal Headings
@@ -23,6 +23,14 @@ export const TRANSACTIONS_STRINGS = {
   PLACEHOLDER_TITLE_INCOME: "e.g. Freelance project",
   PLACEHOLDER_NOTE: "e.g. Lunch with coworkers",
   PLACEHOLDER_SELECT: "Select...",
+
+  // Inline creation
+  BTN_NEW_CATEGORY: "New Category",
+  BTN_NEW_PAYMENT_METHOD: "+ Add payment method",
+  INLINE_CATEGORY_NAME_PLACEHOLDER: "Category name (e.g. Pet Care)",
+  INLINE_PAYMENT_NAME_PLACEHOLDER: "Method name (e.g. SeaBank)",
+  INLINE_BTN_ADD: "Add",
+  INLINE_BTN_CANCEL: "Cancel",
 
   // Buttons
   BTN_SAVE: "Save Entry",

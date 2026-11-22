@@ -10,6 +10,7 @@ import { AddTransactionModal } from "@/components/transactions";
 import { useEnsureUser } from "@/hooks/use-ensure-user";
 import { UserProfileMenu } from "@/components/dashboard/user-profile-menu";
 import { NotificationCenter } from "@/components/dashboard/notification-center";
+import { OnboardingSheet } from "@/components/onboarding/onboarding-sheet";
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const { isLoaded: isClerkLoaded = true, isSignedIn = false } = useAuth();
@@ -200,6 +201,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
       {/* Global Modals */}
       <AddTransactionModal />
+      <OnboardingSheet />
     </div>
   );
 }

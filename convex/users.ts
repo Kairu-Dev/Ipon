@@ -1,6 +1,7 @@
 import { mutation, query, internalQuery } from "./_generated/server";
 import { v, ConvexError } from "convex/values";
 import { getCurrentUserId } from "./lib/auth";
+import { logActivity } from "./activityLogs";
 
 /**
  * Returns the current authenticated user's document, or null if not logged in.
@@ -51,7 +52,64 @@ export const ensureUser = mutation({
       clerkId,
       name,
       email,
+      onboardingStatus: "pending",
     });
+  },
+});
+
+/**
+ * Marks onboarding as done for a new user, optionally saving their initial preferences.
+ */
+export const completeOnboarding = mutation({
+  args: {
+    defaultPaymentMethod: v.optional(v.string()),
+    paydayCycle: v.optional(v.string()),
+    currency: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) {
+      throw new ConvexError("Not authenticated");
+    }
+
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_clerk_id", (q) => q.eq("clerkId", identity.subject))
+      .unique();
+
+    if (!user) {
+      throw new ConvexError("User not found");
+    }
+
+    const updates: {
+      onboardingStatus: "done";
+      defaultPaymentMethod?: string;
+      paydayCycle?: string;
+      currency?: string;
+    } = {
+      onboardingStatus: "done",
+    };
+
+    if (args.defaultPaymentMethod !== undefined) {
+      updates.defaultPaymentMethod = args.defaultPaymentMethod;
+    }
+    if (args.paydayCycle !== undefined) {
+      updates.paydayCycle = args.paydayCycle;
+    }
+    if (args.currency !== undefined) {
+      updates.currency = args.currency;
+    }
+
+    await ctx.db.patch(user._id, updates);
+
+    await logActivity(ctx, {
+      userId: user._id,
+      entityType: "settings",
+      action: "update",
+      summary: "Completed initial account onboarding",
+    });
+
+    return user._id;
   },
 });
 
@@ -109,6 +167,12 @@ export const updatePreferences = mutation({
 
     if (Object.keys(updates).length > 0) {
       await ctx.db.patch(user._id, updates);
+      await logActivity(ctx, {
+        userId: user._id,
+        entityType: "settings",
+        action: "update",
+        summary: `Updated financial preferences (${Object.keys(updates).join(", ")})`,
+      });
     }
 
     return user._id;

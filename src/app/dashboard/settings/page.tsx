@@ -4,6 +4,9 @@ import { UserProfile } from "@clerk/nextjs";
 import { useState } from "react";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "@convex/_generated/api";
+import { CategoryPaymentManager } from "@/components/settings/category-payment-manager";
+import { ActivityHistoryTab } from "@/components/settings/activity-history-tab";
+import { SETTINGS_STRINGS as t } from "@/locale/settings";
 
 interface UserPreferences {
   currency?: string;
@@ -124,7 +127,7 @@ function FinancialPreferencesForm({
 export default function SettingsPage() {
   const currentUser = useQuery(api.users.getCurrentUser);
   const updatePreferences = useMutation(api.users.updatePreferences);
-  const [activeTab, setActiveTab] = useState<"account" | "preferences" | "ai">("account");
+  const [activeTab, setActiveTab] = useState<"account" | "preferences" | "categories" | "ai" | "history">("account");
 
   const aiSuggestions = currentUser?.aiSuggestions ?? true;
 
@@ -134,44 +137,66 @@ export default function SettingsPage() {
       <section className="space-y-1">
         <h1 className="font-h1 text-h1 text-on-surface">Settings</h1>
         <p className="font-body-base text-body-base text-secondary">
-          Manage your account credentials, security, and app preferences.
+          Manage your account credentials, categories, wallets, preferences, and activity history.
         </p>
       </section>
 
       {/* Tabs */}
-      <div className="flex border-b border-outline-variant/30 gap-6">
+      <div className="flex border-b border-outline-variant/30 gap-6 overflow-x-auto">
         <button
           onClick={() => setActiveTab("account")}
-          className={`pb-3 font-label-md text-label-md transition-colors border-b-2 cursor-pointer flex items-center gap-2 ${
+          className={`pb-3 font-label-md text-label-md whitespace-nowrap transition-colors border-b-2 cursor-pointer flex items-center gap-2 ${
             activeTab === "account"
               ? "border-primary text-primary font-bold"
               : "border-transparent text-secondary hover:text-on-surface"
           }`}
         >
           <span className="material-symbols-outlined text-lg">person</span>
-          Account & Security
+          {t.TAB_ACCOUNT}
         </button>
         <button
           onClick={() => setActiveTab("preferences")}
-          className={`pb-3 font-label-md text-label-md transition-colors border-b-2 cursor-pointer flex items-center gap-2 ${
+          className={`pb-3 font-label-md text-label-md whitespace-nowrap transition-colors border-b-2 cursor-pointer flex items-center gap-2 ${
             activeTab === "preferences"
               ? "border-primary text-primary font-bold"
               : "border-transparent text-secondary hover:text-on-surface"
           }`}
         >
           <span className="material-symbols-outlined text-lg">tune</span>
-          Financial Preferences
+          {t.TAB_PREFERENCES}
+        </button>
+        <button
+          onClick={() => setActiveTab("categories")}
+          className={`pb-3 font-label-md text-label-md whitespace-nowrap transition-colors border-b-2 cursor-pointer flex items-center gap-2 ${
+            activeTab === "categories"
+              ? "border-primary text-primary font-bold"
+              : "border-transparent text-secondary hover:text-on-surface"
+          }`}
+        >
+          <span className="material-symbols-outlined text-lg">category</span>
+          {t.TAB_CATEGORIES}
         </button>
         <button
           onClick={() => setActiveTab("ai")}
-          className={`pb-3 font-label-md text-label-md transition-colors border-b-2 cursor-pointer flex items-center gap-2 ${
+          className={`pb-3 font-label-md text-label-md whitespace-nowrap transition-colors border-b-2 cursor-pointer flex items-center gap-2 ${
             activeTab === "ai"
               ? "border-primary text-primary font-bold"
               : "border-transparent text-secondary hover:text-on-surface"
           }`}
         >
           <span className="material-symbols-outlined text-lg">smart_toy</span>
-          AI Advisor
+          {t.TAB_AI}
+        </button>
+        <button
+          onClick={() => setActiveTab("history")}
+          className={`pb-3 font-label-md text-label-md whitespace-nowrap transition-colors border-b-2 cursor-pointer flex items-center gap-2 ${
+            activeTab === "history"
+              ? "border-primary text-primary font-bold"
+              : "border-transparent text-secondary hover:text-on-surface"
+          }`}
+        >
+          <span className="material-symbols-outlined text-lg">history</span>
+          {t.TAB_HISTORY}
         </button>
       </div>
 
@@ -205,6 +230,12 @@ export default function SettingsPage() {
           initialPreferences={currentUser ?? undefined}
         />
       )}
+
+      {/* Tab: Categories & Wallets */}
+      {activeTab === "categories" && <CategoryPaymentManager />}
+
+      {/* Tab: Activity History */}
+      {activeTab === "history" && <ActivityHistoryTab />}
 
       {/* Tab: AI Advisor (Direct reactive state, zero useEffect) */}
       {activeTab === "ai" && (

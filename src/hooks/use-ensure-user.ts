@@ -12,6 +12,8 @@ import { Id } from "../../convex/_generated/dataModel";
 export function useEnsureUser() {
   const { isAuthenticated, isLoading: isAuthLoading } = useConvexAuth();
   const ensureUserMutation = useMutation(api.users.ensureUser);
+  const ensureCategoriesMutation = useMutation(api.categories.ensureDefaults);
+  const ensurePaymentMethodsMutation = useMutation(api.paymentMethods.ensureDefaults);
   const [userId, setUserId] = useState<Id<"users"> | null>(null);
   const [isEnsuring, setIsEnsuring] = useState(false);
   const [error, setError] = useState<Error | null>(null);
@@ -27,7 +29,12 @@ export function useEnsureUser() {
     setIsEnsuring(true);
 
     ensureUserMutation()
-      .then((id) => {
+      .then(async (id) => {
+        // Seed & migrate categories and payment methods once in the background
+        await Promise.allSettled([
+          ensureCategoriesMutation?.(),
+          ensurePaymentMethodsMutation?.(),
+        ]);
         if (isMounted) {
           setUserId(id);
           setIsEnsuring(false);
@@ -44,7 +51,7 @@ export function useEnsureUser() {
     return () => {
       isMounted = false;
     };
-  }, [isAuthenticated, isAuthLoading, ensureUserMutation]);
+  }, [isAuthenticated, isAuthLoading, ensureUserMutation, ensureCategoriesMutation, ensurePaymentMethodsMutation]);
 
   const isReady = isAuthenticated && !isAuthLoading && userId !== null;
 

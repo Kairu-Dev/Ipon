@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useUIStore } from "@/store/ui-store";
@@ -8,10 +8,11 @@ import { useMutation, useAction, useQuery } from "convex/react";
 import { api } from "@convex/_generated/api";
 import { transactionSchema, TransactionInput } from "@/lib/validation";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, PAYMENT_METHODS } from "@/constants/transactions";
-import { ICON_MAP } from "@/constants/icons";
+import { ICON_MAP, CATEGORY_ICON_OPTIONS, IconKey } from "@/constants/icons";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { TRANSACTIONS_STRINGS as t } from "@/locale/transactions";
+import { Plus, MoreHorizontal } from "lucide-react";
 
 export function AddTransactionModal() {
   const isAddTransactionModalOpen = useUIStore((s) => s.isAddTransactionModalOpen);
@@ -19,6 +20,8 @@ export function AddTransactionModal() {
 
   const addTransaction = useMutation(api.transactions.addTransaction);
   const suggestCategory = useAction(api.transactions.suggestCategory);
+  const createCategory = useMutation(api.categories.create);
+  const createPaymentMethod = useMutation(api.paymentMethods.create);
 
   const { register, handleSubmit, control, setValue, reset, formState: { errors, isSubmitting } } = useForm<TransactionInput>({
     resolver: zodResolver(transactionSchema),
@@ -39,13 +42,61 @@ export function AddTransactionModal() {
 
   const [aiSuggestion, setAiSuggestion] = useState<string | null>(null);
 
-  // Debounced AI Suggestion
+  // Inline category creation state
+  const [isAddingCategory, setIsAddingCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [newCategoryIcon, setNewCategoryIcon] = useState<IconKey>("utensils");
+  const [inlineCategoryError, setInlineCategoryError] = useState<string | null>(null);
+
+  // Inline payment method creation state
+  const [isAddingPayment, setIsAddingPayment] = useState(false);
+  const [newPaymentName, setNewPaymentName] = useState("");
+  const [inlinePaymentError, setInlinePaymentError] = useState<string | null>(null);
+
+  // Fetch user categories & payment methods from the unified tables (independent of budgets!)
+  const dbCategories = useQuery(api.categories.list, { type, forPicker: true });
+  const dbPaymentMethods = useQuery(api.paymentMethods.list, {});
+
+  const categories = useMemo(() => {
+    if (dbCategories && dbCategories.length > 0) {
+      return dbCategories
+        .filter((c) => c.value !== "Savings")
+        .map((c) => ({
+          value: c.value,
+          label: c.label || c.name,
+          icon: c.icon,
+        }));
+    }
+    return type === "expense"
+      ? EXPENSE_CATEGORIES.filter((c) => c.value !== "Savings")
+      : INCOME_CATEGORIES;
+  }, [dbCategories, type]);
+
+  const paymentMethods = useMemo(() => {
+    if (dbPaymentMethods && dbPaymentMethods.length > 0) {
+      return dbPaymentMethods
+        .filter((m) => m.name !== "Main Savings")
+        .map((m) => m.name);
+    }
+    return PAYMENT_METHODS.filter((pm) => pm !== "Main Savings");
+  }, [dbPaymentMethods]);
+
+  const availableCategoryNames = useMemo(
+    () => categories.map((c) => c.value),
+    [categories]
+  );
+
+  // Debounced AI Suggestion using user's own categories
   useEffect(() => {
     let isMounted = true;
     const timer = setTimeout(async () => {
       if (note && note.length > 5) {
         try {
-          const suggestion = await suggestCategory({ note, type });
+          const suggestion = await suggestCategory({
+            note,
+            type,
+            availableCategories: availableCategoryNames,
+          });
           if (!isMounted) return;
           if (suggestion) {
             setAiSuggestion(suggestion);
@@ -63,21 +114,48 @@ export function AddTransactionModal() {
       isMounted = false;
       clearTimeout(timer);
     };
-  }, [note, type, suggestCategory]);
+  }, [note, type, suggestCategory, availableCategoryNames]);
 
-  const pad = (n: number) => String(n).padStart(2, "0");
   const currentDate = new Date();
-  const currentMonth = `${currentDate.getFullYear()}-${pad(currentDate.getMonth() + 1)}`;
-  const customCategories = useQuery(api.budgets.getCustomCategories, { month: currentMonth });
-
-  const categories = type === "expense" 
-    ? [
-        ...EXPENSE_CATEGORIES.filter(c => c.value !== "Savings"),
-        ...(customCategories ?? []),
-      ]
-    : INCOME_CATEGORIES;
-  
   const today = currentDate.toISOString().split("T")[0];
+
+  const handleInlineAddCategory = async () => {
+    setInlineCategoryError(null);
+    const trimmed = newCategoryName.trim();
+    if (!trimmed) {
+      setInlineCategoryError("Enter a category name.");
+      return;
+    }
+    try {
+      await createCategory({
+        name: trimmed,
+        type,
+        icon: newCategoryIcon,
+      });
+      setValue("category", trimmed, { shouldValidate: true });
+      setNewCategoryName("");
+      setIsAddingCategory(false);
+    } catch (err) {
+      setInlineCategoryError(err instanceof Error ? err.message : "Failed to create category.");
+    }
+  };
+
+  const handleInlineAddPayment = async () => {
+    setInlinePaymentError(null);
+    const trimmed = newPaymentName.trim();
+    if (!trimmed) {
+      setInlinePaymentError("Enter a payment method name.");
+      return;
+    }
+    try {
+      await createPaymentMethod({ name: trimmed, icon: "wallet" });
+      setValue("paymentMethod", trimmed, { shouldValidate: true });
+      setNewPaymentName("");
+      setIsAddingPayment(false);
+    } catch (err) {
+      setInlinePaymentError(err instanceof Error ? err.message : "Failed to add payment method.");
+    }
+  };
 
   const onSubmit = async (data: TransactionInput) => {
     try {
@@ -94,6 +172,10 @@ export function AddTransactionModal() {
     if (!open) {
       reset();
       setAiSuggestion(null);
+      setIsAddingCategory(false);
+      setIsAddingPayment(false);
+      setInlineCategoryError(null);
+      setInlinePaymentError(null);
     }
   };
 
@@ -105,32 +187,31 @@ export function AddTransactionModal() {
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col flex-1 overflow-hidden">
-          <div className="p-6 overflow-y-auto space-y-8 flex-1">
-            
+          <div className="p-6 overflow-y-auto space-y-6 flex-1">
             {/* Segmented Toggle */}
             <div className="flex p-1 bg-surface-container rounded-lg border border-outline-variant/30">
-              <button 
+              <button
                 type="button"
                 onClick={() => { setValue("type", "expense"); setValue("category", ""); setAiSuggestion(null); }}
-                className={cn("flex-1 py-2 text-center rounded-md font-label-md transition-all", type === "expense" ? "bg-primary text-on-primary shadow-sm" : "text-secondary hover:text-on-surface")}
+                className={cn("flex-1 min-h-11 py-2 text-center rounded-md font-label-md transition-all", type === "expense" ? "bg-primary text-on-primary shadow-sm" : "text-secondary hover:text-on-surface")}
               >
                 {t.TYPE_EXPENSE}
               </button>
-              <button 
+              <button
                 type="button"
                 onClick={() => { setValue("type", "income"); setValue("category", ""); setAiSuggestion(null); }}
-                className={cn("flex-1 py-2 text-center rounded-md font-label-md transition-all", type === "income" ? "bg-primary text-on-primary shadow-sm" : "text-secondary hover:text-on-surface")}
+                className={cn("flex-1 min-h-11 py-2 text-center rounded-md font-label-md transition-all", type === "income" ? "bg-primary text-on-primary shadow-sm" : "text-secondary hover:text-on-surface")}
               >
                 {t.TYPE_INCOME}
               </button>
             </div>
 
             {/* Amount Input */}
-            <div className="flex flex-col items-center justify-center py-4 space-y-2">
+            <div className="flex flex-col items-center justify-center py-3 space-y-2">
               <p className="font-label-xs text-secondary uppercase tracking-wider">{t.LABEL_AMOUNT}</p>
               <div className="flex items-center justify-center gap-1 text-on-surface relative">
                 <span className="font-currency text-display text-primary">{t.CURRENCY_SYMBOL}</span>
-                <input 
+                <input
                   type="number"
                   {...register("amount", { valueAsNumber: true })}
                   className="w-full text-center font-currency text-display text-on-surface bg-transparent border-none focus:outline-none focus:ring-0 rounded-lg max-w-[200px] caret-primary [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
@@ -138,7 +219,6 @@ export function AddTransactionModal() {
                   step="0.01"
                   min="0"
                 />
-                {/* Invisible spacer to perfectly center the input text relative to the AMOUNT label */}
                 <span className="font-currency text-display invisible pointer-events-none" aria-hidden="true">{t.CURRENCY_SYMBOL}</span>
               </div>
               {errors.amount && <span className="text-error font-body-sm">{errors.amount.message}</span>}
@@ -147,63 +227,148 @@ export function AddTransactionModal() {
             {/* Title Input */}
             <div className="space-y-1">
               <label className="font-label-md text-on-surface">{t.LABEL_TITLE}</label>
-              <input 
+              <input
                 {...register("title")}
-                className="w-full px-3 py-2.5 bg-white border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all" 
-                type="text" 
+                className="w-full min-h-11 px-3 py-2.5 bg-white border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all"
+                type="text"
                 placeholder={type === "expense" ? t.PLACEHOLDER_TITLE_EXPENSE : t.PLACEHOLDER_TITLE_INCOME}
               />
               {errors.title && <span className="text-error font-body-sm block">{errors.title.message}</span>}
             </div>
 
             {/* Category Grid */}
-            {/* Category Grid */}
-            <div className="space-y-4">
+            <div className="space-y-3">
               <div className="flex justify-between items-end">
                 <label className="font-label-md text-on-surface">{t.LABEL_CATEGORY}</label>
                 {aiSuggestion && aiSuggestion !== category && (
-                  <button 
+                  <button
                     type="button"
                     onClick={() => setValue("category", aiSuggestion, { shouldValidate: true })}
                     className="bg-primary-container/20 text-primary-container px-3 py-1 rounded-full flex items-center gap-1.5 border border-primary-container/30 hover:bg-primary-container/40 active:scale-95 transition-all cursor-pointer"
                   >
                     <span className="material-symbols-outlined text-[14px]">auto_awesome</span>
-                    <span className="font-label-xs">{t.AI_SUGGESTION_LABEL} {categories.find(c => c.value === aiSuggestion)?.label || "..."} ({t.AI_SUGGESTION_ACTION})</span>
+                    <span className="font-label-xs">{t.AI_SUGGESTION_LABEL} {categories.find(c => c.value === aiSuggestion)?.label || aiSuggestion} ({t.AI_SUGGESTION_ACTION})</span>
                   </button>
                 )}
               </div>
-              
-              <div className={cn("grid gap-3", type === "expense" ? "grid-cols-3" : "grid-cols-2")}>
+
+              <div className={cn("grid gap-2.5", type === "expense" ? "grid-cols-3" : "grid-cols-2")}>
                 {categories.map((cat) => {
-                  const Icon = ICON_MAP[cat.icon as keyof typeof ICON_MAP];
+                  const Icon = ICON_MAP[cat.icon as keyof typeof ICON_MAP] ?? MoreHorizontal;
                   const isSelected = category === cat.value;
                   return (
-                    <button 
+                    <button
                       key={cat.value}
                       type="button"
                       onClick={() => setValue("category", cat.value, { shouldValidate: true })}
-                      className={cn("flex flex-col items-center justify-center p-3 rounded-xl border transition-all", isSelected ? "border-2 border-primary bg-primary/5 text-primary shadow-sm" : "border-outline-variant bg-white text-secondary hover:border-primary/50 hover:bg-primary/5")}
+                      className={cn(
+                        "flex flex-col items-center justify-center min-h-11 p-3 rounded-xl border transition-all",
+                        isSelected
+                          ? "border-2 border-primary bg-primary/5 text-primary shadow-sm"
+                          : "border-outline-variant bg-white text-secondary hover:border-primary/50 hover:bg-primary/5"
+                      )}
                     >
-                      <Icon className="mb-1 w-6 h-6" />
-                      <span className="font-label-xs">{cat.label}</span>
+                      <Icon className="mb-1 w-5 h-5" />
+                      <span className="font-label-xs truncate max-w-full">{cat.label}</span>
                     </button>
                   );
                 })}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsAddingCategory((prev) => !prev);
+                    setInlineCategoryError(null);
+                  }}
+                  className="flex flex-col items-center justify-center min-h-11 p-3 rounded-xl border border-dashed border-primary/60 bg-primary/5 text-primary hover:bg-primary/10 transition-all"
+                >
+                  <Plus className="mb-1 w-5 h-5" />
+                  <span className="font-label-xs">{t.BTN_NEW_CATEGORY}</span>
+                </button>
               </div>
+
+              {isAddingCategory && (
+                <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant/50 space-y-3">
+                  <input
+                    type="text"
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                    placeholder={t.INLINE_CATEGORY_NAME_PLACEHOLDER}
+                    maxLength={50}
+                    className="w-full min-h-11 px-3 py-2 bg-white border border-outline-variant rounded-lg font-body-sm text-on-surface"
+                  />
+                  <div className="flex flex-wrap gap-1.5">
+                    {CATEGORY_ICON_OPTIONS.slice(0, 12).map((opt) => {
+                      const OptIcon = ICON_MAP[opt.value];
+                      const selected = newCategoryIcon === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => setNewCategoryIcon(opt.value)}
+                          aria-label={opt.label}
+                          className={cn(
+                            "w-9 h-9 rounded-lg flex items-center justify-center border transition-all",
+                            selected
+                              ? "border-primary bg-primary/15 text-primary"
+                              : "border-transparent bg-white text-on-surface-variant hover:border-outline-variant"
+                          )}
+                        >
+                          <OptIcon className="w-4 h-4" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {inlineCategoryError && (
+                    <p className="text-error font-label-xs">{inlineCategoryError}</p>
+                  )}
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsAddingCategory(false);
+                        setInlineCategoryError(null);
+                      }}
+                      className="px-3 py-1.5 rounded-lg font-label-xs text-on-surface-variant hover:bg-surface-container"
+                    >
+                      {t.INLINE_BTN_CANCEL}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleInlineAddCategory}
+                      className="px-3 py-1.5 rounded-lg font-label-xs bg-primary text-on-primary hover:bg-primary-container"
+                    >
+                      {t.INLINE_BTN_ADD}
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {errors.category && <span className="text-error font-body-sm block">{errors.category.message}</span>}
             </div>
 
             {/* Payment Method & Date */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
-                <label htmlFor="paymentMethod" className="font-label-md text-on-surface">{t.LABEL_PAYMENT_METHOD}</label>
-                <select 
+                <div className="flex justify-between items-center">
+                  <label htmlFor="paymentMethod" className="font-label-md text-on-surface">{t.LABEL_PAYMENT_METHOD}</label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsAddingPayment((prev) => !prev);
+                      setInlinePaymentError(null);
+                    }}
+                    className="font-label-xs text-primary hover:underline"
+                  >
+                    {t.BTN_NEW_PAYMENT_METHOD}
+                  </button>
+                </div>
+                <select
                   id="paymentMethod"
                   {...register("paymentMethod")}
-                  className="w-full px-3 py-2.5 bg-white border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface appearance-none"
+                  className="w-full min-h-11 px-3 py-2.5 bg-white border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface appearance-none"
                 >
                   <option value="" disabled>{t.PLACEHOLDER_SELECT}</option>
-                  {PAYMENT_METHODS.map((pm) => (
+                  {paymentMethods.map((pm) => (
                     <option key={pm} value={pm}>{pm}</option>
                   ))}
                 </select>
@@ -212,24 +377,49 @@ export function AddTransactionModal() {
 
               <div className="space-y-1">
                 <label className="font-label-md text-on-surface">{t.LABEL_DATE}</label>
-                <input 
+                <input
                   {...register("date")}
                   type="date"
                   max={today}
-                  className="w-full px-3 py-2.5 bg-white border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all"
+                  className="w-full min-h-11 px-3 py-2.5 bg-white border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all"
                 />
                 {errors.date && <span className="text-error font-body-sm block">{errors.date.message}</span>}
               </div>
             </div>
+
+            {isAddingPayment && (
+              <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant/50 space-y-2">
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={newPaymentName}
+                    onChange={(e) => setNewPaymentName(e.target.value)}
+                    placeholder={t.INLINE_PAYMENT_NAME_PLACEHOLDER}
+                    maxLength={50}
+                    className="flex-1 min-h-11 px-3 py-2 bg-white border border-outline-variant rounded-lg font-body-sm text-on-surface"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleInlineAddPayment}
+                    className="px-4 rounded-lg font-label-xs bg-primary text-on-primary hover:bg-primary-container"
+                  >
+                    {t.INLINE_BTN_ADD}
+                  </button>
+                </div>
+                {inlinePaymentError && (
+                  <p className="text-error font-label-xs">{inlinePaymentError}</p>
+                )}
+              </div>
+            )}
 
             {/* Note Textarea */}
             <div className="space-y-1">
               <label className="font-label-md text-on-surface flex justify-between">
                 {t.LABEL_NOTE.split(' ')[0]} <span className="text-outline font-normal">Optional</span>
               </label>
-              <textarea 
+              <textarea
                 {...register("note")}
-                className="w-full px-3 py-2.5 bg-white border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface placeholder-outline-variant transition-all resize-none" 
+                className="w-full px-3 py-2.5 bg-white border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface placeholder-outline-variant transition-all resize-none"
                 placeholder={t.PLACEHOLDER_NOTE}
                 rows={2}
                 maxLength={150}
@@ -241,15 +431,14 @@ export function AddTransactionModal() {
               </div>
               {errors.note && <span className="text-error font-body-sm block">{errors.note.message}</span>}
             </div>
-
           </div>
 
           {/* Submit */}
           <div className="p-6 border-t border-outline-variant/50 bg-white/50 rounded-b-2xl mt-auto">
-            <button 
+            <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-3.5 bg-primary text-on-primary rounded-xl font-label-md shadow-sm hover:bg-primary-container transition-colors flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none"
+              className="w-full min-h-11 py-3.5 bg-primary text-on-primary rounded-xl font-label-md shadow-sm hover:bg-primary-container transition-colors flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none"
             >
               <span className="material-symbols-outlined text-[20px]">check_circle</span>
               {isSubmitting ? t.BTN_SAVING : t.BTN_SAVE}

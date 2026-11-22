@@ -6,6 +6,7 @@ import { SAVINGS_CATEGORY } from "./constants";
 import { parseGeminiCategorySuggestion } from "@/lib/gemini-parser";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/constants/transactions";
 import { askGemini } from "./lib/gemini/client";
+import { logActivity } from "./activityLogs";
 
 export const addTransaction = mutation({
   args: {
@@ -37,7 +38,7 @@ export const addTransaction = mutation({
       throw new ConvexError("Title, category, and payment method cannot be empty or just whitespace");
     }
 
-    return await ctx.db.insert("transactions", {
+    const txId = await ctx.db.insert("transactions", {
       userId,
       type: args.type,
       title: trimmedTitle,
@@ -47,6 +48,15 @@ export const addTransaction = mutation({
       date: args.date,
       note: trimmedNote,
     });
+
+    await logActivity(ctx, {
+      userId,
+      entityType: "transaction",
+      action: "create",
+      summary: `Logged ${args.type} "${trimmedTitle}" (₱${args.amount.toLocaleString("en-PH")}) in ${trimmedCategory}`,
+    });
+
+    return txId;
   },
 });
 
@@ -54,13 +64,21 @@ export const suggestCategory = action({
   args: {
     note: v.string(),
     type: v.union(v.literal("income"), v.literal("expense")),
+    availableCategories: v.optional(v.array(v.string())),
   },
   handler: async (ctx, args) => {
     if (!args.note.trim()) return null;
 
-    const categories = args.type === "expense" 
-      ? EXPENSE_CATEGORIES.map(c => c.value).join(", ") 
-      : INCOME_CATEGORIES.map(c => c.value).join(", ");
+    const customList =
+      args.availableCategories && args.availableCategories.length > 0
+        ? args.availableCategories.map((name) => ({ value: name, label: name }))
+        : undefined;
+
+    const categories = customList
+      ? customList.map((c) => c.value).join(", ")
+      : args.type === "expense"
+        ? EXPENSE_CATEGORIES.map((c) => c.value).join(", ")
+        : INCOME_CATEGORIES.map((c) => c.value).join(", ");
 
     const prompt = `You are a finance categorization assistant. Based on this transaction note: "${args.note}", suggest the most appropriate category from this exact list: [${categories}]. Respond with ONLY the exact category name from the list, nothing else. If none fit perfectly, return "Others".`;
 
@@ -68,7 +86,7 @@ export const suggestCategory = action({
     if (!text) return null;
 
     const cleanText = text.replace(/["']/g, "").trim();
-    return parseGeminiCategorySuggestion(cleanText, args.type);
+    return parseGeminiCategorySuggestion(cleanText, args.type, customList);
   },
 });
 

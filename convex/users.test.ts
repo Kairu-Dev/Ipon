@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi } from "vitest";
-import { updatePreferences } from "./users";
+import { updatePreferences, ensureUser, completeOnboarding } from "./users";
 
 describe("convex/users updatePreferences", () => {
   it("throws ConvexError when unauthenticated", async () => {
@@ -64,6 +64,106 @@ describe("convex/users updatePreferences", () => {
       defaultPaymentMethod: "Maya",
       paydayCycle: "Monthly",
       aiSuggestions: false,
+    });
+  });
+
+  it("sets onboardingStatus to pending ONLY on brand new user creation, leaving existing users untouched", async () => {
+    const insertMock = vi.fn().mockResolvedValue("users_new");
+    const patchMock = vi.fn().mockResolvedValue(undefined);
+
+    // 1. New user sign-up
+    const newCtx = {
+      auth: {
+        getUserIdentity: vi.fn().mockResolvedValue({
+          subject: "clerk_new",
+          name: "Newbie",
+          email: "new@example.com",
+        }),
+      },
+      db: {
+        query: vi.fn().mockReturnValue({
+          withIndex: vi.fn().mockReturnValue({
+            unique: vi.fn().mockResolvedValue(null),
+          }),
+        }),
+        insert: insertMock,
+        patch: patchMock,
+      },
+    };
+
+    // @ts-expect-error handler property test
+    const ensureHandler = ensureUser._handler || ensureUser;
+    await ensureHandler(newCtx as any, {});
+
+    expect(insertMock).toHaveBeenCalledWith("users", {
+      clerkId: "clerk_new",
+      name: "Newbie",
+      email: "new@example.com",
+      onboardingStatus: "pending",
+    });
+
+    // 2. Existing user login (no onboardingStatus field on their record)
+    const existingCtx = {
+      auth: {
+        getUserIdentity: vi.fn().mockResolvedValue({
+          subject: "clerk_old",
+          name: "Veteran",
+          email: "vet@example.com",
+        }),
+      },
+      db: {
+        query: vi.fn().mockReturnValue({
+          withIndex: vi.fn().mockReturnValue({
+            unique: vi.fn().mockResolvedValue({
+              _id: "users_old",
+              clerkId: "clerk_old",
+              name: "Veteran",
+              email: "vet@example.com",
+            }),
+          }),
+        }),
+        insert: insertMock,
+        patch: patchMock,
+      },
+    };
+
+    const existingId = await ensureHandler(existingCtx as any, {});
+    expect(existingId).toBe("users_old");
+    expect(patchMock).not.toHaveBeenCalled();
+  });
+
+  it("completeOnboarding marks onboardingStatus as done and saves initial preferences", async () => {
+    const patchMock = vi.fn().mockResolvedValue(undefined);
+    const ctx = {
+      auth: {
+        getUserIdentity: vi.fn().mockResolvedValue({ subject: "clerk_new" }),
+      },
+      db: {
+        query: vi.fn().mockReturnValue({
+          withIndex: vi.fn().mockReturnValue({
+            unique: vi.fn().mockResolvedValue({
+              _id: "users_new",
+              clerkId: "clerk_new",
+              onboardingStatus: "pending",
+            }),
+          }),
+        }),
+        patch: patchMock,
+        insert: vi.fn().mockResolvedValue("log_1"),
+      },
+    };
+
+    // @ts-expect-error handler property test
+    const completeHandler = completeOnboarding._handler || completeOnboarding;
+    await completeHandler(ctx as any, {
+      defaultPaymentMethod: "GCash",
+      paydayCycle: "1st & 15th",
+    });
+
+    expect(patchMock).toHaveBeenCalledWith("users_new", {
+      onboardingStatus: "done",
+      defaultPaymentMethod: "GCash",
+      paydayCycle: "1st & 15th",
     });
   });
 });
