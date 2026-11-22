@@ -135,7 +135,7 @@ export function CreateGoalModal() {
   return (
     <Dialog open={isCreateGoalModalOpen} onOpenChange={(open) => !open && handleClose()}>
       <DialogContent className="sm:max-w-md bg-surface-container-lowest p-0 overflow-hidden border-slate-200 flex flex-col max-h-[90dvh] rounded-t-2xl sm:rounded-2xl gap-0">
-        <DialogHeader className="px-6 py-4 border-b border-slate-100 bg-surface-bright shrink-0">
+        <DialogHeader className="px-6 pr-12 py-4 border-b border-slate-100 bg-surface-bright shrink-0">
           <DialogTitle className="font-h3 text-h3 text-on-surface">
             {isEditMode ? GOALS_STRINGS.MODAL_TITLE_EDIT : GOALS_STRINGS.MODAL_TITLE}
           </DialogTitle>

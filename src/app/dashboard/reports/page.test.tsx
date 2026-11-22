@@ -151,7 +151,7 @@ describe("ReportsPage (/dashboard/reports)", () => {
     render(<ReportsPage />);
 
     // Switch to Trends tab
-    fireEvent.click(screen.getByRole("button", { name: "Trends" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Trends" }));
     expect(screen.getByText("Income vs Spending Over Time")).toBeInTheDocument();
     expect(screen.getByText("Spending by Weekday")).toBeInTheDocument();
     expect(screen.getByText("Payment Method Split")).toBeInTheDocument();
@@ -159,7 +159,7 @@ describe("ReportsPage (/dashboard/reports)", () => {
     expect(screen.getByText("Jollibee")).toBeInTheDocument();
 
     // Switch to Goals tab
-    fireEvent.click(screen.getByRole("button", { name: "Goals" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Goals" }));
     expect(screen.getByText("Savings Goal Pace")).toBeInTheDocument();
     expect(screen.getByText("Emergency Fund")).toBeInTheDocument();
     expect(screen.getByText(/Need ₱5,000\/mo to hit 2027-02-28/i)).toBeInTheDocument();

@@ -194,7 +194,7 @@ export default function ReportsPage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-3 sm:col-span-2">
             <div className="p-3.5 rounded-xl bg-surface-container-low/70 border border-outline-variant/40">
               <p className="font-label-xs text-xs text-on-surface-variant uppercase tracking-wider">
                 {r.SUMMARY_SAVINGS_RATE}
@@ -273,6 +273,8 @@ export default function ReportsPage() {
             <button
               key={tab.key}
               type="button"
+              role="tab"
+              aria-selected={active}
               onClick={() => setActiveTab(tab.key)}
               className={cn(
                 "flex-1 min-h-11 py-2 rounded-lg font-label-md text-sm transition-all",

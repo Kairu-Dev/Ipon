@@ -69,7 +69,7 @@ export function AddCategoryModal({ open, onOpenChange, existingCategories, onAdd
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-sm bg-surface p-0 overflow-hidden border-outline-variant/30 flex flex-col max-h-[90dvh] rounded-t-2xl sm:rounded-2xl gap-0">
-        <DialogHeader className="px-6 py-4 border-b border-outline-variant/50 bg-white/50 rounded-t-2xl shrink-0">
+        <DialogHeader className="px-6 pr-12 py-4 border-b border-outline-variant/50 bg-white/50 rounded-t-2xl shrink-0">
           <DialogTitle className="font-h3 text-h3 text-on-surface">
             {t.ADD_MODAL_TITLE}
           </DialogTitle>

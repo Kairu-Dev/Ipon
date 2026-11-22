@@ -41,13 +41,19 @@ describe("convex/exchangeRates", () => {
     global.fetch = fetchSpy as any;
 
     const mockCtx = {
-      runQuery: vi.fn().mockResolvedValue({
-        _id: "er_1",
-        base: "PHP",
-        rates: JSON.stringify({ PHP: 1, USD: 58.25 }),
-        source: "open.er-api.com",
-        rateDate: todayIso.slice(0, 10),
-        fetchedAt: todayIso,
+      auth: {
+        getUserIdentity: async () => ({ subject: "clerk_user_1" }),
+      },
+      runQuery: vi.fn().mockImplementation(async (_q: any, args: any) => {
+        if (args && "clerkId" in args) return "users_1";
+        return {
+          _id: "er_1",
+          base: "PHP",
+          rates: JSON.stringify({ PHP: 1, USD: 58.25 }),
+          source: "open.er-api.com",
+          rateDate: todayIso.slice(0, 10),
+          fetchedAt: todayIso,
+        };
       }),
       runMutation: vi.fn(),
     };
@@ -72,7 +78,13 @@ describe("convex/exchangeRates", () => {
     global.fetch = fetchMock as any;
 
     const mockCtx = {
-      runQuery: vi.fn().mockResolvedValue(null),
+      auth: {
+        getUserIdentity: async () => ({ subject: "clerk_user_1" }),
+      },
+      runQuery: vi.fn().mockImplementation(async (_q: any, args: any) => {
+        if (args && "clerkId" in args) return "users_1";
+        return null;
+      }),
       runMutation: vi.fn().mockResolvedValue("er_1"),
     };
 
@@ -109,5 +121,17 @@ describe("convex/exchangeRates", () => {
     const latest = await getHandler(getLatestRates)(mockDbCtx as any, {});
     expect(latest?.ratesToPhp.USD).toBe(58.5);
     expect(latest?.source).toBe("open.er-api.com");
+  });
+
+  it("rejects unauthenticated calls to ensureDailyRates", async () => {
+    const unauthCtx = {
+      auth: { getUserIdentity: async () => null },
+      runQuery: vi.fn().mockResolvedValue(null),
+      runMutation: vi.fn(),
+    };
+
+    await expect(
+      getHandler(ensureDailyRates)(unauthCtx as any, {})
+    ).rejects.toThrow(/Not authenticated/i);
   });
 });

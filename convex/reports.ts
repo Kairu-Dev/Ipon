@@ -18,6 +18,28 @@ function parseIsoDate(dateStr: string): Date {
   return new Date(y, m - 1, d);
 }
 
+function enumerateMonthsInRange(from: string, to: string): string[] {
+  const startMonth = from.slice(0, 7);
+  const endMonth = to.slice(0, 7);
+  const [sy, sm] = startMonth.split("-").map((n) => parseInt(n, 10));
+  const [ey, em] = endMonth.split("-").map((n) => parseInt(n, 10));
+
+  const months: string[] = [];
+  let y = sy;
+  let m = sm;
+  const pad = (n: number) => String(n).padStart(2, "0");
+
+  while ((y < ey || (y === ey && m <= em)) && months.length < 24) {
+    months.push(`${y}-${pad(m)}`);
+    m++;
+    if (m > 12) {
+      m = 1;
+      y++;
+    }
+  }
+  return months;
+}
+
 function formatIsoDate(dateObj: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}`;
@@ -173,12 +195,30 @@ export const getReport = query({
           )
         : 0;
 
-    const { safeToSpendPerDay, daysLeft } = calculateSafeToSpendPerDay({
-      totalIncome: currentTotals.totalIncome,
-      totalExpenses: currentTotals.totalExpenses,
-      totalSaved: currentTotals.totalSaved,
-      paydayCycle: userDoc?.paydayCycle,
-    });
+    const phtToday = new Date(Date.now() + 8 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    const isCurrentSingleMonth =
+      args.from.slice(0, 7) === args.to.slice(0, 7) &&
+      args.from.slice(0, 7) === phtToday.slice(0, 7);
+
+    const { safeToSpendPerDay, daysLeft } = isCurrentSingleMonth
+      ? calculateSafeToSpendPerDay({
+          totalIncome: currentTotals.totalIncome,
+          totalExpenses: currentTotals.totalExpenses,
+          totalSaved: currentTotals.totalSaved,
+          paydayCycle: userDoc?.paydayCycle,
+          referenceDate: phtToday,
+        })
+      : {
+          daysLeft: daySpan,
+          safeToSpendPerDay:
+            Math.round(
+              (Math.max(0, currentTotals.remainingBalance) /
+                Math.max(1, daySpan)) *
+                100
+            ) / 100,
+        };
 
     // Category breakdown + delta vs previous period
     const categories: ReportCategorySummary[] = Object.entries(
@@ -204,25 +244,45 @@ export const getReport = query({
         };
       });
 
-    // Budget vs Actual for the end month of the period
-    const targetMonth = args.to.slice(0, 7);
-    const monthFactor = Math.max(1, Math.round(daySpan / 30));
-    const budgetsForMonth = await ctx.db
-      .query("budgets")
-      .withIndex("by_user_and_month", (q) =>
-        q.eq("userId", userId).eq("month", targetMonth)
+    // Budget vs Actual across all months in the selected period
+    const monthsInRange = enumerateMonthsInRange(args.from, args.to);
+    const allMonthBudgets = await Promise.all(
+      monthsInRange.map((mKey) =>
+        ctx.db
+          .query("budgets")
+          .withIndex("by_user_and_month", (q) =>
+            q.eq("userId", userId).eq("month", mKey)
+          )
+          .collect()
       )
-      .collect();
+    );
 
-    const budgetComparison: ReportBudgetComparisonRow[] = budgetsForMonth
-      .filter((b) => b.monthlyLimit > 0)
+    const aggregatedBudgets = new Map<
+      string,
+      { category: string; totalLimit: number }
+    >();
+    for (const monthRows of allMonthBudgets) {
+      for (const b of monthRows) {
+        if (b.monthlyLimit <= 0) continue;
+        const key = b.category.toLowerCase();
+        const prev = aggregatedBudgets.get(key);
+        aggregatedBudgets.set(key, {
+          category: prev?.category ?? b.category,
+          totalLimit: (prev?.totalLimit ?? 0) + b.monthlyLimit,
+        });
+      }
+    }
+
+    const budgetComparison: ReportBudgetComparisonRow[] = Array.from(
+      aggregatedBudgets.values()
+    )
       .map((b) => {
         // Case-insensitive match against spentByCategory
         const matchingEntry = Object.entries(currentTotals.spentByCategory).find(
           ([cat]) => cat.toLowerCase() === b.category.toLowerCase()
         );
         const spent = matchingEntry ? matchingEntry[1] : 0;
-        const periodLimit = b.monthlyLimit * monthFactor;
+        const periodLimit = b.totalLimit;
         const pct = periodLimit > 0 ? Math.round((spent / periodLimit) * 100) : 0;
         const status: "normal" | "warning" | "exceeded" =
           pct > 100 ? "exceeded" : pct >= 80 ? "warning" : "normal";

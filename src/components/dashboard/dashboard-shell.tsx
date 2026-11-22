@@ -45,6 +45,17 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     }
   }, [isClerkLoaded, isSignedIn, isConvexLoading, isAuthenticated, router]);
 
+  useEffect(() => {
+    if (!isMoreOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsMoreOpen(false);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [isMoreOpen]);
+
   // Show a modern, non-blocking shell skeleton while auth state resolves
   if (isResolving) {
     return (
@@ -248,6 +259,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         >
           <div
             role="dialog"
+            aria-modal="true"
             aria-label={dashboardLocale.nav.moreSheetTitle}
             onClick={(e) => e.stopPropagation()}
             className="w-full rounded-t-2xl bg-surface p-4 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] border-t border-outline-variant/40 shadow-xl space-y-2"

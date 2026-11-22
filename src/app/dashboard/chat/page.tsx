@@ -166,10 +166,6 @@ export default function ChatPage() {
         params: { ...pendingAction.params, ...overrides },
       });
 
-      setLocalMessages((prev) => [
-        ...prev,
-        { id: `confirm-${Date.now()}`, role: "assistant", content: result.message },
-      ]);
       if (result.undoToken) {
         setLastExecutedAction({
           action: pendingAction,
@@ -178,6 +174,11 @@ export default function ChatPage() {
           undone: false,
           undoError: null,
         });
+      } else {
+        setLocalMessages((prev) => [
+          ...prev,
+          { id: `confirm-${Date.now()}`, role: "assistant", content: result.message },
+        ]);
       }
       setPendingAction(null);
     } catch (err) {

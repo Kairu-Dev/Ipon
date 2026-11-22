@@ -4,7 +4,6 @@
 import { internalQuery, internalMutation, query, mutation, action } from "./_generated/server";
 import { v, ConvexError } from "convex/values";
 import { internal, api } from "./_generated/api";
-import { Id } from "./_generated/dataModel";
 import { getCurrentUserId, getUserIdFromAction, requireUserId } from "./lib/auth";
 import { SAVINGS_CATEGORY } from "./constants";
 import { askGeminiChat } from "./lib/gemini/chat";
@@ -566,6 +565,7 @@ export const executeAction = action({
         await ctx.runMutation(internal.budgets.patchBudget, {
           id: existing._id,
           monthlyLimit: limit,
+          icon: args.params.icon,
           description: args.params.description,
         });
         budgetRecordId = existing._id;
@@ -575,6 +575,7 @@ export const executeAction = action({
           category,
           monthlyLimit: limit,
           month,
+          icon: args.params.icon,
           description: args.params.description,
         });
       }
@@ -633,8 +634,9 @@ export const executeAction = action({
         throw new ConvexError("Target amount must be a positive number.");
       }
 
-      // Automatically set the creation date to today in the local timezone (approximate)
-      const date = new Date().toISOString().split("T")[0];
+      // Automatically set the creation date to today in Philippine Time (UTC+8)
+      const phtMs = Date.now() + 8 * 60 * 60 * 1000;
+      const date = new Date(phtMs).toISOString().split("T")[0];
 
       const newGoalId = await ctx.runMutation(api.goals.createGoal, {
         name: name as string,
@@ -741,7 +743,8 @@ export const undoAction = mutation({
     }
 
     if (args.actionType === "addTransaction") {
-      const tx = await ctx.db.get(args.recordId as Id<"transactions">);
+      const normalizedTxId = ctx.db.normalizeId("transactions", args.recordId);
+      const tx = normalizedTxId ? await ctx.db.get(normalizedTxId) : null;
       if (!tx || tx.userId !== userId) {
         throw new ConvexError("Cannot undo: transaction was already deleted.");
       }
@@ -764,7 +767,8 @@ export const undoAction = mutation({
     }
 
     if (args.actionType === "createGoal") {
-      const goal = await ctx.db.get(args.recordId as Id<"goals">);
+      const normalizedGoalId = ctx.db.normalizeId("goals", args.recordId);
+      const goal = normalizedGoalId ? await ctx.db.get(normalizedGoalId) : null;
       if (!goal || goal.userId !== userId) {
         throw new ConvexError("Cannot undo: goal was already deleted.");
       }
@@ -788,7 +792,8 @@ export const undoAction = mutation({
     }
 
     if (args.actionType === "setBudgetLimit") {
-      const budget = await ctx.db.get(args.recordId as Id<"budgets">);
+      const normalizedBudgetId = ctx.db.normalizeId("budgets", args.recordId);
+      const budget = normalizedBudgetId ? await ctx.db.get(normalizedBudgetId) : null;
       if (!budget || budget.userId !== userId) {
         throw new ConvexError("Cannot undo: budget was already removed.");
       }
@@ -815,7 +820,8 @@ export const undoAction = mutation({
     }
 
     if (args.actionType === "contributeToGoal") {
-      const goal = await ctx.db.get(args.recordId as Id<"goals">);
+      const normalizedGoalId = ctx.db.normalizeId("goals", args.recordId);
+      const goal = normalizedGoalId ? await ctx.db.get(normalizedGoalId) : null;
       if (!goal || goal.userId !== userId) {
         throw new ConvexError("Cannot undo: goal was deleted.");
       }
@@ -828,7 +834,8 @@ export const undoAction = mutation({
         );
       }
       if (args.secondaryRecordId) {
-        const tx = await ctx.db.get(args.secondaryRecordId as Id<"transactions">);
+        const normalizedTxId = ctx.db.normalizeId("transactions", args.secondaryRecordId);
+        const tx = normalizedTxId ? await ctx.db.get(normalizedTxId) : null;
         if (!tx || tx.userId !== userId) {
           throw new ConvexError(
             "Cannot undo: contribution transaction was already removed."

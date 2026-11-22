@@ -313,6 +313,30 @@ export function StagedImportReview({
                     ))}
                   </select>
                 </div>
+
+                <div>
+                  <label className="font-label-xs text-on-surface-variant block mb-1">
+                    {im.MAPPER_AMOUNT_COL}
+                  </label>
+                  <select
+                    aria-label={im.MAPPER_AMOUNT_COL}
+                    value={mapping.amountCol ?? ""}
+                    onChange={(e) =>
+                      handleRemapCsv({
+                        ...mapping,
+                        amountCol: e.target.value || undefined,
+                      })
+                    }
+                    className="w-full min-h-11 px-2.5 py-1.5 bg-white border border-outline-variant rounded-lg text-on-surface"
+                  >
+                    <option value="">{im.MAPPER_NONE_OPTION}</option>
+                    {csvSource.table.headers.map((h) => (
+                      <option key={h} value={h}>
+                        {h}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
             )}
           </div>

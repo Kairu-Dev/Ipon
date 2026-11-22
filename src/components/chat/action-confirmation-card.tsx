@@ -104,7 +104,10 @@ export function ActionConfirmationCard({
   useEffect(() => {
     if (!executedState || executedState.undone) return;
     const remaining = executedState.createdAt + UNDO_EXPIRY_MS - Date.now();
-    if (remaining <= 0) return;
+    if (remaining <= 0) {
+      const immediate = setTimeout(() => setNowTs(Date.now()), 0);
+      return () => clearTimeout(immediate);
+    }
 
     const timer = setTimeout(() => {
       setNowTs(Date.now());

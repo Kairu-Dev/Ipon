@@ -280,13 +280,24 @@ export const patchBudget = internalMutation({
   args: {
     id: v.id("budgets"),
     monthlyLimit: v.number(),
+    icon: v.optional(v.string()),
     description: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    const existing = await ctx.db.get(args.id);
     await ctx.db.patch(args.id, {
       monthlyLimit: args.monthlyLimit,
+      ...(args.icon !== undefined ? { icon: args.icon } : {}),
       ...(args.description !== undefined ? { description: args.description } : {}),
     });
+    if (existing) {
+      await logActivity(ctx, {
+        userId: existing.userId,
+        entityType: "budget",
+        action: "update",
+        summary: `Updated "${existing.category}" budget to ₱${args.monthlyLimit.toLocaleString()} for ${existing.month}`,
+      });
+    }
   },
 });
 
@@ -296,15 +307,24 @@ export const insertBudget = internalMutation({
     category: v.string(),
     monthlyLimit: v.number(),
     month: v.string(),
+    icon: v.optional(v.string()),
     description: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    return await ctx.db.insert("budgets", {
+    const id = await ctx.db.insert("budgets", {
       userId: args.userId,
       category: args.category,
       monthlyLimit: args.monthlyLimit,
       month: args.month,
+      icon: args.icon,
       description: args.description,
     });
+    await logActivity(ctx, {
+      userId: args.userId,
+      entityType: "budget",
+      action: "create",
+      summary: `Set "${args.category}" budget to ₱${args.monthlyLimit.toLocaleString()} for ${args.month}`,
+    });
+    return id;
   },
 });

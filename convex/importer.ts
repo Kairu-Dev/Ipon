@@ -1,8 +1,8 @@
 import { action, query } from "./_generated/server";
-import { v } from "convex/values";
+import { v, ConvexError } from "convex/values";
 import { z } from "zod";
 import { askGeminiVision } from "./lib/gemini/vision";
-import { getCurrentUserId } from "./lib/auth";
+import { getCurrentUserId, getUserIdFromAction } from "./lib/auth";
 
 export const UNCERTAIN_FIELD_VALUES = [
   "title",
@@ -119,7 +119,11 @@ export const extractReceipt = action({
     availablePaymentMethods: v.array(v.string()),
     defaultPaymentMethod: v.optional(v.string()),
   },
-  handler: async (_ctx, args) => {
+  handler: async (ctx, args) => {
+    const userId = await getUserIdFromAction(ctx);
+    if (!userId) {
+      throw new ConvexError("Not authenticated");
+    }
     const categoriesList = args.availableCategories.join(", ");
     const paymentsList = args.availablePaymentMethods.join(", ");
 
@@ -181,7 +185,11 @@ export const extractStatementPage = action({
     availablePaymentMethods: v.array(v.string()),
     defaultPaymentMethod: v.optional(v.string()),
   },
-  handler: async (_ctx, args) => {
+  handler: async (ctx, args) => {
+    const userId = await getUserIdFromAction(ctx);
+    if (!userId) {
+      throw new ConvexError("Not authenticated");
+    }
     const categoriesList = args.availableCategories.join(", ");
     const paymentsList = args.availablePaymentMethods.join(", ");
 

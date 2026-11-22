@@ -233,4 +233,63 @@ describe("convex/reports", () => {
     expect(report.categories).toEqual([]);
     expect(report.insights).toEqual([]);
   });
+
+  it("sums persisted monthly budgets across multi-month ranges and divides past-period safeToSpendPerDay across the period span", async () => {
+    const txs = [
+      {
+        _id: "tx_oct_in",
+        userId: "users_1",
+        type: "income",
+        title: "Oct Salary",
+        amount: 30000,
+        category: "Salary",
+        paymentMethod: "Bank Transfer",
+        date: "2026-10-05",
+      },
+      {
+        _id: "tx_oct_exp",
+        userId: "users_1",
+        type: "expense",
+        title: "Oct Food",
+        amount: 6000,
+        category: "Food & Dining",
+        paymentMethod: "Cash",
+        date: "2026-10-12",
+      },
+    ];
+    const budgets = [
+      {
+        _id: "b_oct",
+        userId: "users_1",
+        category: "Food & Dining",
+        monthlyLimit: 5000,
+        month: "2026-10",
+      },
+      {
+        _id: "b_nov",
+        userId: "users_1",
+        category: "Food & Dining",
+        monthlyLimit: 7000,
+        month: "2026-11",
+      },
+    ];
+
+    const ctx = createMockReportCtx({ transactions: txs, budgets, goals: [] });
+    // Multi-month query spanning 2026-10-01 to 2026-11-30
+    const multiMonth = await getHandler(getReport)(ctx as any, {
+      from: "2026-10-01",
+      to: "2026-11-30",
+    });
+
+    // Food & Dining budget across Oct (5000) + Nov (7000) = 12000
+    expect(multiMonth.budgetComparison[0].limit).toBe(12000);
+
+    // Past period (2026-10-01 to 2026-10-31 = 31 days): net 24000 / 31 days = 774.19
+    const pastMonth = await getHandler(getReport)(ctx as any, {
+      from: "2026-10-01",
+      to: "2026-10-31",
+    });
+    expect(pastMonth.summary.daysLeft).toBe(31);
+    expect(pastMonth.summary.safeToSpendPerDay).toBeCloseTo(774.19, 2);
+  });
 });

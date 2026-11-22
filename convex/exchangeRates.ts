@@ -2,8 +2,14 @@
 // Daily-cached foreign exchange rates to PHP (Philippine Peso).
 // Primary source: open.er-api.com (no key), Fallback: api.frankfurter.app (no key).
 import { query, action, internalQuery, internalMutation } from "./_generated/server";
-import { v } from "convex/values";
+import { v, ConvexError } from "convex/values";
 import { internal } from "./_generated/api";
+import { getUserIdFromAction } from "./lib/auth";
+
+function getPhtDateString(date = new Date()): string {
+  const phtMs = date.getTime() + 8 * 60 * 60 * 1000;
+  return new Date(phtMs).toISOString().slice(0, 10);
+}
 
 export const SUPPORTED_CURRENCIES = ["PHP", "USD", "EUR", "GBP", "JPY", "AUD", "SGD", "CAD"] as const;
 export type SupportedCurrency = (typeof SUPPORTED_CURRENCIES)[number];
@@ -33,7 +39,7 @@ export function parsePhpRatesPayload(
 
   if (Object.keys(ratesToPhp).length <= 1) return null;
 
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = getPhtDateString();
   const rawDate =
     source === "api.frankfurter.app" && typeof data.date === "string"
       ? data.date
@@ -122,10 +128,13 @@ export const ensureDailyRates = action({
     cached: boolean;
     offline: boolean;
   }> => {
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const userId = await getUserIdFromAction(ctx);
+    if (!userId) {
+      throw new ConvexError("Not authenticated");
+    }
     const cached = await ctx.runQuery(internal.exchangeRates.getCachedRateRecord, {});
 
-    if (cached && !args.forceRefresh && cached.fetchedAt.slice(0, 10) === todayStr) {
+    if (cached && !args.forceRefresh && cached.fetchedAt.slice(0, 10) === new Date().toISOString().slice(0, 10)) {
       try {
         return {
           ratesToPhp: JSON.parse(cached.rates) as Record<string, number>,

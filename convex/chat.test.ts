@@ -20,6 +20,8 @@ function createMockCtx(clerkId = "clerk_user_1") {
 
   const db = {
     tables,
+    normalizeId: (table: string, id: string) =>
+      typeof id === "string" && id.startsWith(`${table}_`) ? id : null,
     get: async (id: string) => {
       for (const rows of Object.values(tables)) {
         const found = rows.find((r) => r._id === id);
@@ -177,5 +179,15 @@ describe("convex/chat undoAction", () => {
     expect(res.undone).toBe(true);
     expect(ctx.db.tables.transactions).toHaveLength(0);
     expect(ctx.db.tables.goals[0].savedAmount).toBe(3000);
+  });
+
+  it("throws a clean ConvexError instead of crashing when recordId belongs to a different table or is malformed", async () => {
+    await expect(
+      getHandler(undoAction)(ctx as any, {
+        actionType: "addTransaction",
+        recordId: "goals_999",
+        createdAt: Date.now() - 1000,
+      })
+    ).rejects.toThrow(/already deleted/i);
   });
 });

@@ -556,7 +556,7 @@ export function AddTransactionModal() {
   return (
     <Dialog open={isAddTransactionModalOpen} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-md bg-surface p-0 overflow-hidden border-outline-variant/30 flex flex-col max-h-[90vh] rounded-2xl gap-0">
-        <DialogHeader className="px-6 py-4 border-b border-outline-variant/50 flex justify-between items-center bg-white/50 rounded-t-2xl">
+        <DialogHeader className="px-6 pr-12 py-4 border-b border-outline-variant/50 flex justify-between items-center bg-white/50 rounded-t-2xl">
           <DialogTitle className="font-h3 text-h3 text-on-surface">
             {stagedRows
               ? im.REVIEW_TITLE
@@ -976,7 +976,14 @@ export function AddTransactionModal() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
                 <div className="flex justify-between items-center">
-                  <label htmlFor="paymentMethod" className="font-label-md text-on-surface">{t.LABEL_PAYMENT_METHOD}</label>
+                  <div className="flex items-center gap-1.5">
+                    <label htmlFor="paymentMethod" className="font-label-md text-on-surface">{t.LABEL_PAYMENT_METHOD}</label>
+                    {receiptUncertainFields.includes("paymentMethod") && (
+                      <span className="font-label-xs text-[11px] text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded-full">
+                        {im.FIELD_UNCERTAIN_HINT}
+                      </span>
+                    )}
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
@@ -991,7 +998,12 @@ export function AddTransactionModal() {
                 <select
                   id="paymentMethod"
                   {...register("paymentMethod")}
-                  className="w-full min-h-11 px-3 py-2.5 bg-white border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface appearance-none"
+                  className={cn(
+                    "w-full min-h-11 px-3 py-2.5 bg-white border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface appearance-none",
+                    receiptUncertainFields.includes("paymentMethod")
+                      ? "border-amber-500 bg-amber-50/40"
+                      : "border-outline-variant"
+                  )}
                 >
                   <option value="" disabled>{t.PLACEHOLDER_SELECT}</option>
                   {paymentMethods.map((pm) => (
@@ -1002,12 +1014,24 @@ export function AddTransactionModal() {
               </div>
 
               <div className="space-y-1">
-                <label className="font-label-md text-on-surface">{t.LABEL_DATE}</label>
+                <div className="flex items-center justify-between">
+                  <label className="font-label-md text-on-surface">{t.LABEL_DATE}</label>
+                  {receiptUncertainFields.includes("date") && (
+                    <span className="font-label-xs text-[11px] text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded-full">
+                      {im.FIELD_UNCERTAIN_HINT}
+                    </span>
+                  )}
+                </div>
                 <input
                   {...register("date")}
                   type="date"
                   max={today}
-                  className="w-full min-h-11 px-3 py-2.5 bg-white border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all"
+                  className={cn(
+                    "w-full min-h-11 px-3 py-2.5 bg-white border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all",
+                    receiptUncertainFields.includes("date")
+                      ? "border-amber-500 bg-amber-50/40"
+                      : "border-outline-variant"
+                  )}
                 />
                 {errors.date && <span className="text-error font-body-sm block">{errors.date.message}</span>}
               </div>

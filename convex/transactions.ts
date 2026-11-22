@@ -1,7 +1,7 @@
 import { mutation, action, query } from "./_generated/server";
 import { paginationOptsValidator } from "convex/server";
 import { v, ConvexError } from "convex/values";
-import { getCurrentUserId, requireUserId } from "./lib/auth";
+import { getCurrentUserId, requireUserId, getUserIdFromAction } from "./lib/auth";
 import { parseGeminiCategorySuggestion } from "@/lib/gemini-parser";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/constants/transactions";
 import { askGemini } from "./lib/gemini/client";
@@ -188,7 +188,11 @@ export const suggestCategory = action({
     type: v.union(v.literal("income"), v.literal("expense")),
     availableCategories: v.optional(v.array(v.string())),
   },
-  handler: async (_ctx, args) => {
+  handler: async (ctx, args) => {
+    const userId = await getUserIdFromAction(ctx);
+    if (!userId) {
+      throw new ConvexError("Not authenticated");
+    }
     if (!args.note.trim()) return null;
 
     const customList =

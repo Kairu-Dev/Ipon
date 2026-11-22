@@ -26,8 +26,11 @@ function createMockDbCtx(transactions: any[] = [], clerkId = "clerk_user_1") {
 
   return {
     auth: {
-      getUserIdentity: async () => ({ subject: clerkId }),
+      getUserIdentity: async () => (clerkId ? { subject: clerkId } : null),
     },
+    runQuery: vi.fn(async (_q: unknown, args: { clerkId?: string }) =>
+      args?.clerkId ? "users_1" : null
+    ),
     storage: storageSpy,
     db: {
       insert: vi.fn(),
@@ -336,5 +339,26 @@ describe("convex/importer", () => {
       expect(src).not.toMatch(/generateUploadUrl/);
       expect(src).not.toMatch(/console\.(log|info|warn|error)/);
     }
+  });
+
+  it("rejects unauthenticated calls to extractReceipt and extractStatementPage", async () => {
+    const unauthCtx = createMockDbCtx([], "");
+    await expect(
+      getHandler(extractReceipt)(unauthCtx as any, {
+        mimeType: "image/webp",
+        base64Data: "YWJj",
+        availableCategories: ["Food & Dining"],
+        availablePaymentMethods: ["Cash"],
+      })
+    ).rejects.toThrow(/Not authenticated/i);
+
+    await expect(
+      getHandler(extractStatementPage)(unauthCtx as any, {
+        mimeType: "application/pdf",
+        base64Data: "YWJj",
+        availableCategories: ["Food & Dining"],
+        availablePaymentMethods: ["Cash"],
+      })
+    ).rejects.toThrow(/Not authenticated/i);
   });
 });
