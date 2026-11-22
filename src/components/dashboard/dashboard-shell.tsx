@@ -149,6 +149,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             <span className="material-symbols-outlined" style={{ fontVariationSettings: pathname === '/dashboard/budget' ? "'FILL' 1" : "" }} aria-hidden="true">account_balance_wallet</span>
             Budget
           </Link>
+          <Link href="/dashboard/reports" className={`${pathname === '/dashboard/reports' ? 'bg-green-600 text-white' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'} rounded-lg px-4 py-2 flex items-center gap-3 transition-all active:scale-95 duration-150 ease-in-out`}>
+            <span className="material-symbols-outlined" style={{ fontVariationSettings: pathname === '/dashboard/reports' ? "'FILL' 1" : "" }} aria-hidden="true">bar_chart</span>
+            Reports
+          </Link>
           <Link href="/dashboard/chat" className={`${pathname === '/dashboard/chat' ? 'bg-green-600 text-white' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'} rounded-lg px-4 py-2 flex items-center gap-3 transition-all active:scale-95 duration-150 ease-in-out`}>
             <span className="material-symbols-outlined" style={{ fontVariationSettings: pathname === '/dashboard/chat' ? "'FILL' 1" : "" }} aria-hidden="true">chat</span>
             Chat
