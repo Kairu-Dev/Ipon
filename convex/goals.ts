@@ -1,6 +1,7 @@
 import { mutation, query } from "./_generated/server";
 import { v, ConvexError } from "convex/values";
 import { getCurrentUserId, requireUserId } from "./lib/auth";
+import { logActivity } from "./activityLogs";
 
 export const getGoals = query({
   args: {},
@@ -73,8 +74,16 @@ export const createGoal = mutation({
         category: "Savings",
         paymentMethod: "Main Savings",
         date: args.date,
+        goalId,
       });
     }
+
+    await logActivity(ctx, {
+      userId,
+      entityType: "goal",
+      action: "create",
+      summary: `Created savings goal "${trimmedName}" (target ₱${args.targetAmount.toLocaleString("en-PH")})`,
+    });
 
     return goalId;
   },
@@ -136,6 +145,229 @@ export const contributeToGoal = mutation({
       category: "Savings",
       paymentMethod: "Main Savings",
       date: args.date,
+      goalId: args.goalId,
     });
+
+    await logActivity(ctx, {
+      userId,
+      entityType: "goal",
+      action: "contribute",
+      summary: `Contributed ₱${args.amount.toLocaleString("en-PH")} to goal "${goal.name}"`,
+    });
+  },
+});
+
+export const updateGoal = mutation({
+  args: {
+    goalId: v.id("goals"),
+    name: v.string(),
+    icon: v.string(),
+    targetAmount: v.number(),
+    deadline: v.string(),
+    date: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUserId(ctx);
+    const goal = await ctx.db.get(args.goalId);
+    if (!goal || goal.userId !== userId) {
+      throw new ConvexError("Goal not found");
+    }
+
+    const trimmedName = args.name.trim();
+    if (trimmedName.length === 0) {
+      throw new ConvexError("Goal name cannot be empty");
+    }
+
+    if (args.targetAmount <= 0 || args.targetAmount > 9999999) {
+      throw new ConvexError("Target amount must be between ₱1 and ₱9,999,999");
+    }
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(args.deadline)) {
+      throw new ConvexError("Invalid deadline format. Expected YYYY-MM-DD");
+    }
+
+    const todayStr = args.date || new Date().toISOString().slice(0, 10);
+    const isNowCompleted = goal.savedAmount >= args.targetAmount;
+    const completedAt = isNowCompleted
+      ? goal.completedAt || todayStr
+      : undefined;
+
+    await ctx.db.patch(args.goalId, {
+      name: trimmedName,
+      icon: args.icon,
+      targetAmount: args.targetAmount,
+      deadline: args.deadline,
+      isCompleted: isNowCompleted,
+      completedAt,
+    });
+
+    await logActivity(ctx, {
+      userId,
+      entityType: "goal",
+      action: "update",
+      summary: `Updated savings goal "${trimmedName}" (target ₱${args.targetAmount.toLocaleString("en-PH")})`,
+    });
+
+    return args.goalId;
+  },
+});
+
+export const withdrawFromGoal = mutation({
+  args: {
+    goalId: v.id("goals"),
+    amount: v.number(),
+    date: v.string(),
+    note: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUserId(ctx);
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(args.date)) {
+      throw new ConvexError("Invalid date format. Expected YYYY-MM-DD");
+    }
+
+    if (args.amount <= 0) {
+      throw new ConvexError("Withdrawal amount must be greater than ₱0");
+    }
+
+    const goal = await ctx.db.get(args.goalId);
+    if (!goal || goal.userId !== userId) {
+      throw new ConvexError("Goal not found");
+    }
+
+    if (args.amount > goal.savedAmount) {
+      throw new ConvexError(
+        `Withdrawal cannot exceed the saved amount of ₱${goal.savedAmount.toLocaleString("en-PH")}`
+      );
+    }
+
+    const newSavedAmount = Math.max(0, goal.savedAmount - args.amount);
+    const isNowCompleted = newSavedAmount >= goal.targetAmount;
+    const completedAt = isNowCompleted ? goal.completedAt : undefined;
+
+    await ctx.db.patch(args.goalId, {
+      savedAmount: newSavedAmount,
+      isCompleted: isNowCompleted,
+      completedAt,
+    });
+
+    await ctx.db.insert("transactions", {
+      userId,
+      type: "income",
+      title: `Goal Withdrawal: ${goal.name}`,
+      amount: args.amount,
+      category: "Savings",
+      paymentMethod: "Main Savings",
+      date: args.date,
+      note: args.note?.trim() || undefined,
+      goalId: args.goalId,
+    });
+
+    await logActivity(ctx, {
+      userId,
+      entityType: "goal",
+      action: "withdraw",
+      summary: `Withdrew ₱${args.amount.toLocaleString("en-PH")} from goal "${goal.name}"`,
+    });
+  },
+});
+
+export const deleteGoal = mutation({
+  args: {
+    goalId: v.id("goals"),
+    removeTransactions: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUserId(ctx);
+    const goal = await ctx.db.get(args.goalId);
+    if (!goal || goal.userId !== userId) {
+      throw new ConvexError("Goal not found");
+    }
+
+    const txs = await ctx.db
+      .query("transactions")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+
+    const legacyTitles = new Set([
+      `Goal Deposit: ${goal.name}`.toLowerCase(),
+      `${goal.name} contribution`.toLowerCase(),
+      `Goal Withdrawal: ${goal.name}`.toLowerCase(),
+    ]);
+
+    const linkedTxs = txs.filter(
+      (tx) =>
+        tx.goalId === args.goalId ||
+        (!tx.goalId &&
+          tx.category === "Savings" &&
+          legacyTitles.has(tx.title.toLowerCase()))
+    );
+
+    if (args.removeTransactions) {
+      for (const tx of linkedTxs) {
+        await ctx.db.delete(tx._id);
+      }
+    } else {
+      for (const tx of linkedTxs) {
+        if (tx.goalId === args.goalId) {
+          await ctx.db.patch(tx._id, { goalId: undefined });
+        }
+      }
+    }
+
+    await ctx.db.delete(args.goalId);
+
+    await logActivity(ctx, {
+      userId,
+      entityType: "goal",
+      action: "delete",
+      summary: args.removeTransactions
+        ? `Deleted goal "${goal.name}" and removed ${linkedTxs.length} linked transaction(s)`
+        : `Deleted goal "${goal.name}" (kept savings transaction history)`,
+    });
+  },
+});
+
+export const getGoalHistory = query({
+  args: { goalId: v.id("goals") },
+  handler: async (ctx, args) => {
+    const userId = await getCurrentUserId(ctx);
+    if (!userId) return [];
+
+    const goal = await ctx.db.get(args.goalId);
+    if (!goal || goal.userId !== userId) return [];
+
+    const txs = await ctx.db
+      .query("transactions")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+
+    const legacyTitles = new Set([
+      `Goal Deposit: ${goal.name}`.toLowerCase(),
+      `${goal.name} contribution`.toLowerCase(),
+      `Goal Withdrawal: ${goal.name}`.toLowerCase(),
+    ]);
+
+    const matching = txs.filter(
+      (tx) =>
+        tx.goalId === args.goalId ||
+        (!tx.goalId &&
+          tx.category === "Savings" &&
+          legacyTitles.has(tx.title.toLowerCase()))
+    );
+
+    return matching
+      .sort((a, b) => {
+        if (a.date !== b.date) return b.date.localeCompare(a.date);
+        return (b._creationTime ?? 0) - (a._creationTime ?? 0);
+      })
+      .map((tx) => ({
+        _id: tx._id,
+        title: tx.title,
+        amount: tx.amount,
+        date: tx.date,
+        note: tx.note,
+        kind: tx.type === "income" ? ("withdrawal" as const) : ("contribution" as const),
+      }));
   },
 });

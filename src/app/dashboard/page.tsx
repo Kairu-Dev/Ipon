@@ -3,7 +3,7 @@
 import { useQuery } from "convex/react";
 import { api } from "@convex/_generated/api";
 import { DashboardSummary, DashboardSpendingBreakdown, DashboardGoalsPreview, IponAIInsights } from "@/components/dashboard";
-import { ContributeGoalSheet } from "@/components/goals";
+import { ContributeGoalSheet, CreateGoalModal, DeleteGoalDialog } from "@/components/goals";
 import { dashboardLocale } from "@/locale/dashboard";
 
 export default function DashboardPage() {
@@ -44,8 +44,10 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {/* Goal Contribution Sheet */}
+      {/* Goal Sheets & Modals for Dashboard Preview actions */}
       <ContributeGoalSheet />
+      <CreateGoalModal />
+      <DeleteGoalDialog />
     </>
   );
 }

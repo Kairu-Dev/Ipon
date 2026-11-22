@@ -1,70 +1,208 @@
 "use client";
 
+import { useState, useRef, useEffect } from "react";
 import { useUIStore } from "@/store/ui-store";
 import { Doc } from "@convex/_generated/dataModel";
 import { GOAL_ICON_MAP } from "@/constants/goals";
 import { calculateGoalProgress } from "@/lib/finance";
 import { formatCurrency, formatGoalDate } from "@/lib/formatters";
-import { Check, Calendar } from "lucide-react";
-import { GOALS_STRINGS } from "@/locale/goals";
+import {
+  Check,
+  Calendar,
+  MoreHorizontal,
+  Pencil,
+  PlusCircle,
+  ArrowDownLeft,
+  Trash2,
+} from "lucide-react";
+import { GOALS_STRINGS as t } from "@/locale/goals";
 
 export function GoalCard({ goal }: { goal: Doc<"goals"> }) {
-  const { setContributeGoalPanelOpen, setSelectedGoalId } = useUIStore();
+  const {
+    setContributeGoalPanelOpen,
+    setContributeGoalMode,
+    setSelectedGoalId,
+    setEditingGoalId,
+    setCreateGoalModalOpen,
+    setDeletingGoalId,
+  } = useUIStore();
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [menuOpen]);
 
   const handleCardClick = () => {
     setSelectedGoalId(goal._id);
+    setContributeGoalMode("contribute");
     setContributeGoalPanelOpen(true);
   };
 
   const percentage = calculateGoalProgress(goal.savedAmount, goal.targetAmount);
   const isCompletedState = goal.isCompleted;
-  
-  // Look up icon from constants, fallback to star
-  const Icon = GOAL_ICON_MAP[goal.icon as keyof typeof GOAL_ICON_MAP] || GOAL_ICON_MAP["star"];
 
-  // Format deadline date to Mon YYYY
-  const displayDateStr = isCompletedState && goal.completedAt ? goal.completedAt : goal.deadline;
+  const Icon =
+    GOAL_ICON_MAP[goal.icon as keyof typeof GOAL_ICON_MAP] ||
+    GOAL_ICON_MAP["star"];
+
+  const displayDateStr =
+    isCompletedState && goal.completedAt ? goal.completedAt : goal.deadline;
   const formattedDate = formatGoalDate(displayDateStr);
 
   return (
-    <div 
+    <div
       onClick={handleCardClick}
       className={`bg-surface-container-lowest rounded-xl p-[24px] shadow-sm relative flex flex-col group hover:shadow-md transition-shadow cursor-pointer ${
         isCompletedState ? "border border-primary/30" : "border border-slate-200"
       }`}
     >
-      {isCompletedState ? (
-        <div className="absolute top-6 right-6 bg-primary text-on-primary px-3 py-1 rounded-full font-label-xs text-label-xs flex items-center gap-1 shadow-sm">
-          {GOALS_STRINGS.LABEL_COMPLETED} <Check className="w-3.5 h-3.5" />
-        </div>
-      ) : (
-        <div className="absolute top-6 right-6 bg-primary-container text-on-primary-container px-3 py-1 rounded-full font-label-xs text-label-xs">
-          {percentage}%
-        </div>
-      )}
+      {/* Top right status badge + ⋯ actions menu */}
+      <div className="absolute top-4 right-4 flex items-center gap-1.5">
+        {isCompletedState ? (
+          <div className="bg-primary text-on-primary px-3 py-1 rounded-full font-label-xs text-label-xs flex items-center gap-1 shadow-sm">
+            {t.LABEL_COMPLETED} <Check className="w-3.5 h-3.5" />
+          </div>
+        ) : (
+          <div className="bg-primary-container text-on-primary-container px-3 py-1 rounded-full font-label-xs text-label-xs">
+            {percentage}%
+          </div>
+        )}
 
-      <div className={`w-12 h-12 rounded-full flex items-center justify-center text-2xl mb-4 ${
-        isCompletedState ? "bg-primary/10 text-primary" : "bg-surface-container text-on-surface"
-      }`}>
+        <div
+          ref={menuRef}
+          className="relative"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            aria-label={t.MENU_ARIA_LABEL.replace("{name}", goal.name)}
+            aria-expanded={menuOpen}
+            onClick={(e) => {
+              e.stopPropagation();
+              setMenuOpen((prev) => !prev);
+            }}
+            className="min-w-11 min-h-11 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors"
+          >
+            <MoreHorizontal className="w-5 h-5" />
+          </button>
+
+          {menuOpen && (
+            <div
+              role="menu"
+              onClick={(e) => e.stopPropagation()}
+              className="absolute right-0 mt-1 w-44 rounded-xl bg-surface-container-lowest border border-outline-variant/60 shadow-lg py-1.5 z-30"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMenuOpen(false);
+                  setEditingGoalId(goal._id);
+                  setCreateGoalModalOpen(true);
+                }}
+                className="w-full min-h-10 px-3.5 py-2 text-left font-label-md text-on-surface hover:bg-surface-container-low flex items-center gap-2.5"
+              >
+                <Pencil className="w-4 h-4 text-on-surface-variant" />
+                {t.MENU_EDIT}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMenuOpen(false);
+                  setSelectedGoalId(goal._id);
+                  setContributeGoalMode("contribute");
+                  setContributeGoalPanelOpen(true);
+                }}
+                className="w-full min-h-10 px-3.5 py-2 text-left font-label-md text-on-surface hover:bg-surface-container-low flex items-center gap-2.5"
+              >
+                <PlusCircle className="w-4 h-4 text-primary" />
+                {t.MENU_CONTRIBUTE}
+              </button>
+              {goal.savedAmount > 0 && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setMenuOpen(false);
+                    setSelectedGoalId(goal._id);
+                    setContributeGoalMode("withdraw");
+                    setContributeGoalPanelOpen(true);
+                  }}
+                  className="w-full min-h-10 px-3.5 py-2 text-left font-label-md text-on-surface hover:bg-surface-container-low flex items-center gap-2.5"
+                >
+                  <ArrowDownLeft className="w-4 h-4 text-amber-600" />
+                  {t.MENU_WITHDRAW}
+                </button>
+              )}
+              <button
+                type="button"
+                role="menuitem"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMenuOpen(false);
+                  setDeletingGoalId(goal._id);
+                }}
+                className="w-full min-h-10 px-3.5 py-2 text-left font-label-md text-error hover:bg-error-container/30 flex items-center gap-2.5"
+              >
+                <Trash2 className="w-4 h-4" />
+                {t.MENU_DELETE}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div
+        className={`w-12 h-12 rounded-full flex items-center justify-center text-2xl mb-4 ${
+          isCompletedState
+            ? "bg-primary/10 text-primary"
+            : "bg-surface-container text-on-surface"
+        }`}
+      >
         <Icon className="w-6 h-6" />
       </div>
 
-      <h3 className="font-h3 text-h3 text-on-surface mb-1">{goal.name}</h3>
+      <h3 className="font-h3 text-h3 text-on-surface mb-1 pr-20">{goal.name}</h3>
       <p className="font-body-sm text-body-sm text-on-surface-variant mb-4 flex items-center gap-1">
         <Calendar className="w-4 h-4" />
-        {isCompletedState ? `${GOALS_STRINGS.LABEL_ACHIEVED} ${formattedDate}` : formattedDate}
+        {isCompletedState
+          ? `${t.LABEL_ACHIEVED} ${formattedDate}`
+          : formattedDate}
       </p>
 
       <div className="mt-auto">
         <div className="flex justify-between items-end mb-2">
-          <span className="font-body-sm text-body-sm text-on-surface-variant">{GOALS_STRINGS.LABEL_SAVED}</span>
+          <span className="font-body-sm text-body-sm text-on-surface-variant">
+            {t.LABEL_SAVED}
+          </span>
           <div className="text-right">
-            <span className="font-currency text-currency text-primary">{formatCurrency(goal.savedAmount)}</span>
-            <span className="font-body-sm text-body-sm text-on-surface-variant"> / {formatCurrency(goal.targetAmount)}</span>
+            <span className="font-currency text-currency text-primary">
+              {formatCurrency(goal.savedAmount)}
+            </span>
+            <span className="font-body-sm text-body-sm text-on-surface-variant">
+              {" "}
+              / {formatCurrency(goal.targetAmount)}
+            </span>
           </div>
         </div>
         <div className="w-full bg-primary/10 rounded-full h-2.5 overflow-hidden">
-          <div className="bg-primary h-full rounded-full transition-all" style={{ width: `${percentage}%` }}></div>
+          <div
+            className="bg-primary h-full rounded-full transition-all"
+            style={{ width: `${percentage}%` }}
+          ></div>
         </div>
       </div>
     </div>

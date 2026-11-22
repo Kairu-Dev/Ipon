@@ -8,7 +8,9 @@
  * @module
  */
 
+import type * as activityLogs from "../activityLogs.js";
 import type * as budgets from "../budgets.js";
+import type * as categories from "../categories.js";
 import type * as chat from "../chat.js";
 import type * as constants from "../constants.js";
 import type * as crons from "../crons.js";
@@ -19,6 +21,7 @@ import type * as lib_gemini_chat from "../lib/gemini/chat.js";
 import type * as lib_gemini_client from "../lib/gemini/client.js";
 import type * as lib_gemini_index from "../lib/gemini/index.js";
 import type * as lib_gemini_prompts from "../lib/gemini/prompts.js";
+import type * as paymentMethods from "../paymentMethods.js";
 import type * as transactions from "../transactions.js";
 import type * as users from "../users.js";
 
@@ -29,7 +32,9 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  activityLogs: typeof activityLogs;
   budgets: typeof budgets;
+  categories: typeof categories;
   chat: typeof chat;
   constants: typeof constants;
   crons: typeof crons;
@@ -40,6 +45,7 @@ declare const fullApi: ApiFromModules<{
   "lib/gemini/client": typeof lib_gemini_client;
   "lib/gemini/index": typeof lib_gemini_index;
   "lib/gemini/prompts": typeof lib_gemini_prompts;
+  paymentMethods: typeof paymentMethods;
   transactions: typeof transactions;
   users: typeof users;
 }>;
