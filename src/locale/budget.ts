@@ -5,9 +5,9 @@
 export const BUDGET_STRINGS = {
   // Page header
   PAGE_TITLE: "Budget Setup",
-  PAGE_SUBTITLE: "Manage your monthly spending limits.",
-  BTN_SAVE: "Save Changes",
-  BTN_SAVING: "Saving…",
+  PAGE_SUBTITLE: "Limits save automatically as you edit.",
+  BTN_COPY_LAST_MONTH: "Copy last month",
+  BTN_COPYING_LAST_MONTH: "Copying…",
 
   // Summary card
   SUMMARY_TITLE: "Total Remaining",
@@ -22,11 +22,13 @@ export const BUDGET_STRINGS = {
   INCOME_ON_TRACK: "On Track",
   INCOME_OVER_ALLOCATED: "Over Allocated",
 
-  // Category rows
-  CATEGORIES_HEADING: "Expense Categories",
+  // Category rows & groups
+  CATEGORIES_HEADING: "Budgeted Categories",
+  UNBUDGETED_GROUP_LABEL: "No limit set ({count})",
   BTN_ADD_CATEGORY: "Add Category",
   LABEL_SPENT: "Spent",
   CURRENCY_SYMBOL: "₱",
+  INPUT_PLACEHOLDER: "Set Limit",
 
   // Add category modal
   ADD_MODAL_TITLE: "Add Custom Category",
@@ -40,12 +42,20 @@ export const BUDGET_STRINGS = {
   ADD_MODAL_BTN_ADD: "Add Category",
   ADD_MODAL_BTN_CANCEL: "Cancel",
 
-  // Validation
+  // Validation & Toasts
   ERROR_BUDGET_ZERO: "Budget must be greater than ₱0",
+  ERROR_BUDGET_INVALID: "Enter a valid amount greater than ₱0",
   ERROR_CATEGORY_REQUIRED: "Category name is required",
   ERROR_DUPLICATE_CATEGORY: "This category already exists",
+  TOAST_REMOVED: "Removed {category} budget.",
+  TOAST_SAVED: "Saved {category} limit.",
+  TOAST_COPIED: "Copied {count} budget(s) from last month.",
+  TOAST_NO_PREVIOUS_BUDGETS: "No budgets found in last month to copy.",
+  BTN_UNDO: "Undo",
+  BTN_DISMISS: "Dismiss",
 
   // Loading / empty
   LOADING: "Loading budgets…",
   NO_BUDGETS: "No budgets set for this month.",
+  NO_BUDGETS_HINT: "Set a limit from the unbudgeted categories below, or copy last month's limits.",
 } as const;

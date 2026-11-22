@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { BUDGET_STRINGS as t } from "@/locale/budget";
-import { GOAL_ICONS, GOAL_ICON_MAP } from "@/constants/goals";
+import { CATEGORY_ICON_OPTIONS, ICON_MAP } from "@/constants/icons";
 import { cn } from "@/lib/utils";
 
 interface AddCategoryModalProps {
@@ -21,7 +21,7 @@ export function AddCategoryModal({ open, onOpenChange, existingCategories, onAdd
   const [name, setName] = useState("");
   const [limit, setLimit] = useState("");
   const [description, setDescription] = useState("");
-  const [selectedIcon, setSelectedIcon] = useState<string>(GOAL_ICONS[0].value);
+  const [selectedIcon, setSelectedIcon] = useState<string>(CATEGORY_ICON_OPTIONS[0].value);
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -50,7 +50,7 @@ export function AddCategoryModal({ open, onOpenChange, existingCategories, onAdd
     setName("");
     setLimit("");
     setDescription("");
-    setSelectedIcon(GOAL_ICONS[0].value);
+    setSelectedIcon(CATEGORY_ICON_OPTIONS[0].value);
     setError(null);
     onOpenChange(false);
   };
@@ -60,7 +60,7 @@ export function AddCategoryModal({ open, onOpenChange, existingCategories, onAdd
       setName("");
       setLimit("");
       setDescription("");
-      setSelectedIcon(GOAL_ICONS[0].value);
+      setSelectedIcon(CATEGORY_ICON_OPTIONS[0].value);
       setError(null);
     }
     onOpenChange(isOpen);
@@ -76,12 +76,12 @@ export function AddCategoryModal({ open, onOpenChange, existingCategories, onAdd
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
-          {/* Icon Selector Row */}
+          {/* Icon Selector Grid (full ICON_MAP options) */}
           <div className="space-y-3">
             <label className="font-label-md text-on-surface block">{t.ADD_MODAL_ICON_LABEL}</label>
-            <div className="flex gap-2 justify-between">
-              {GOAL_ICONS.map((item) => {
-                const Icon = GOAL_ICON_MAP[item.icon as keyof typeof GOAL_ICON_MAP];
+            <div className="grid grid-cols-6 gap-2">
+              {CATEGORY_ICON_OPTIONS.map((item) => {
+                const Icon = ICON_MAP[item.value];
                 const isSelected = selectedIcon === item.value;
                 return (
                   <button
@@ -90,7 +90,7 @@ export function AddCategoryModal({ open, onOpenChange, existingCategories, onAdd
                     onClick={() => setSelectedIcon(item.value)}
                     aria-label={item.label}
                     className={cn(
-                      "w-10 h-10 rounded-full flex items-center justify-center border-2 transition-all focus:outline-none",
+                      "w-11 h-11 rounded-full flex items-center justify-center border-2 transition-all focus:outline-none",
                       isSelected
                         ? "bg-primary-container text-on-primary-container border-primary ring-2 ring-primary/20"
                         : "bg-surface-variant/50 text-on-surface-variant border-transparent hover:border-outline-variant"
