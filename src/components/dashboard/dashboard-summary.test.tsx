@@ -13,15 +13,12 @@ describe("DashboardSummary", () => {
   });
 
   it("renders positive balance with primary styling", () => {
-    vi.mocked(useQuery).mockImplementation((queryDef: any) => {
-      // Mock totals
-      return {
-        totalIncome: 50000,
-        totalExpenses: 20000,
-        totalSaved: 5000,
-        remainingBalance: 25000,
-      };
-    });
+    vi.mocked(useQuery).mockReturnValue({
+      totalIncome: 50000,
+      totalExpenses: 20000,
+      totalSaved: 5000,
+      remainingBalance: 25000,
+    } as unknown as undefined);
 
     const { container } = render(<DashboardSummary />);
     expect(screen.getByText("₱25,000")).toBeDefined();
@@ -32,14 +29,12 @@ describe("DashboardSummary", () => {
   });
 
   it("renders negative balance with accessible error-container styling and no red-on-green conflict", () => {
-    vi.mocked(useQuery).mockImplementation((queryDef: any) => {
-      return {
-        totalIncome: 35575,
-        totalExpenses: 55892,
-        totalSaved: 0,
-        remainingBalance: -20317,
-      };
-    });
+    vi.mocked(useQuery).mockReturnValue({
+      totalIncome: 35575,
+      totalExpenses: 55892,
+      totalSaved: 0,
+      remainingBalance: -20317,
+    } as unknown as undefined);
 
     const { container } = render(<DashboardSummary />);
     expect(screen.getByText("₱-20,317")).toBeDefined();
