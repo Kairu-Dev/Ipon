@@ -128,4 +128,22 @@ describe("src/lib/import/local-document-parser (100% local, zero AI)", () => {
     expect(rows).toHaveLength(5);
     expect(rows[3].title).toBe("Foodpanda");
   });
+
+  it("correctly identifies incoming ₱20,000 salary bank transfers as income", () => {
+    const lines = [
+      "2026-11-02 11:49 AM Received GCash from Union Bank with account ending in 0673 and invno:20261102UBPH 1234567890 20000.00 27223.71",
+    ];
+    const rows = parseStatementLines(lines, {
+      defaultPaymentMethod: "GCash",
+      availableCategories: ["Salary", "Food & Dining"],
+    });
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      date: "2026-11-02",
+      type: "income",
+      amount: 20000,
+    });
+    expect(rows[0].title).toContain("Received from Union Bank");
+  });
 });

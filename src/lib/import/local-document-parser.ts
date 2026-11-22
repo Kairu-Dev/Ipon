@@ -507,7 +507,8 @@ async function defaultPdfJsExtractPageLines(
       const x = transform?.[4] ?? 0;
       const y = transform?.[5] ?? 0;
 
-      let bucket = lineBuckets.find((b) => Math.abs(b.y - y) <= 3.5);
+      // Group items by Y coordinate (within 4.5pt tolerance to capture slightly offset table cells) and sort by X coordinate
+      let bucket = lineBuckets.find((b) => Math.abs(b.y - y) <= 4.5);
       if (!bucket) {
         bucket = { y, items: [] };
         lineBuckets.push(bucket);
