@@ -196,7 +196,7 @@ describe("Statement Rule Studio page", () => {
     expect(wheel.defaultPrevented).toBe(true);
   });
 
-  it("explains when every line was already imported", async () => {
+  it("explains when every line was already imported and keeps the floating inspector hidden until a line is clicked", async () => {
     const session = useImportStudioStore.getState().session!;
     useImportStudioStore.getState().setSession({
       ...session,
@@ -207,5 +207,10 @@ describe("Statement Rule Studio page", () => {
     render(<StatementStudioPage />);
 
     expect(await screen.findByText("Nothing was missed")).toBeInTheDocument();
+    expect(screen.queryByTestId("floating-studio-inspector")).not.toBeInTheDocument();
+
+    await waitFor(() => screen.getByTestId("studio-line-1"));
+    fireEvent.click(screen.getByTestId("studio-line-1"));
+    expect(await screen.findByTestId("floating-studio-inspector")).toBeInTheDocument();
   });
 });

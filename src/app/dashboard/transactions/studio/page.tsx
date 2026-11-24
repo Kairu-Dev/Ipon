@@ -20,12 +20,11 @@ import {
   ArrowLeft,
   Check,
   MousePointerClick,
-  SlidersHorizontal,
-  Wand2,
   ZoomIn,
   ZoomOut,
   Scan,
   X,
+  Sparkles,
 } from "lucide-react";
 
 const MIN_ZOOM = 0.5;
@@ -59,12 +58,6 @@ export default function StatementStudioPage() {
   return <StudioWorkspace session={session} />;
 }
 
-const STEPS = [
-  { icon: MousePointerClick, title: t.STUDIO_STEP_1_TITLE, desc: t.STUDIO_STEP_1_DESC },
-  { icon: SlidersHorizontal, title: t.STUDIO_STEP_2_TITLE, desc: t.STUDIO_STEP_2_DESC },
-  { icon: Wand2, title: t.STUDIO_STEP_3_TITLE, desc: t.STUDIO_STEP_3_DESC },
-];
-
 function StudioWorkspace({ session }: { session: StudioSession }) {
   const router = useRouter();
   const setResult = useImportStudioStore((s) => s.setResult);
@@ -79,6 +72,16 @@ function StudioWorkspace({ session }: { session: StudioSession }) {
   const [inspectedIndex, setInspectedIndex] = useState<number | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
+  // Start with no floating card open unless there is an unrecorded line waiting
+  const builder = useRuleBuilder({
+    rawLines,
+    defaultPaymentMethod: session.defaultPaymentMethod,
+    initialFlaggedIndex: (() => {
+      const idx = session.rawLines.findIndex((l) => l.status === "unmatched");
+      return idx === -1 ? null : idx;
+    })(),
+  });
+
   // Ctrl/Cmd + scroll zooms the document instead of the whole browser page.
   useEffect(() => {
     const node = scrollRef.current;
@@ -92,14 +95,17 @@ function StudioWorkspace({ session }: { session: StudioSession }) {
     return () => node.removeEventListener("wheel", onWheel);
   }, []);
 
-  const builder = useRuleBuilder({
-    rawLines,
-    defaultPaymentMethod: session.defaultPaymentMethod,
-    initialFlaggedIndex: (() => {
-      const idx = session.rawLines.findIndex((l) => l.status === "unmatched");
-      return idx === -1 ? null : idx;
-    })(),
-  });
+  // Escape closes the floating Notion inspector card
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setInspectedIndex(null);
+        builder.resetSelection();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [builder]);
 
   const pdfSources = useMemo(() => {
     const ids = new Set<string>();
@@ -122,7 +128,9 @@ function StudioWorkspace({ session }: { session: StudioSession }) {
       ? rows[inspectedLine.matchedRowIndex]
       : undefined;
 
-  // Imported lines open a details card; every other line starts a rule.
+  const isFloatingPanelOpen = Boolean(inspectedLine || builder.inducedRule);
+
+  // Clicking any line opens the floating Notion card on the right
   const handleSelectLine = (index: number) => {
     if (rawLines[index]?.status === "matched") {
       builder.resetSelection();
@@ -131,6 +139,12 @@ function StudioWorkspace({ session }: { session: StudioSession }) {
     }
     setInspectedIndex(null);
     builder.flagLine(index);
+  };
+
+  const handleCloseFloatingPanel = () => {
+    setInspectedIndex(null);
+    setIsSavingPreset(false);
+    builder.resetSelection();
   };
 
   const handleCapture = () => {
@@ -166,36 +180,41 @@ function StudioWorkspace({ session }: { session: StudioSession }) {
   };
 
   return (
-    <div className="flex flex-col gap-4" data-testid="statement-studio-page">
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1 min-w-0">
+    <div className="flex flex-col gap-3 relative" data-testid="statement-studio-page">
+      {/* Compact Notion Top Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-1">
+        <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={handleDone}
-            className="min-h-9 -ml-2 px-2 rounded-md font-label-xs text-xs text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low flex items-center gap-1.5"
+            className="min-h-9 px-2.5 py-1.5 rounded-lg border border-outline-variant/60 bg-surface-container-lowest font-label-xs text-xs text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low flex items-center gap-1.5 shrink-0"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             {t.STUDIO_BACK_TO_REVIEW}
           </button>
-          <h1 className="font-h1 text-2xl text-on-surface tracking-tight">
-            {t.STUDIO_TITLE}
-          </h1>
-          <p className="font-body-sm text-xs sm:text-sm text-on-surface-variant max-w-2xl">
-            {t.STUDIO_SUBTITLE}
-          </p>
+          <div className="min-w-0">
+            <h1 className="font-h2 text-lg sm:text-xl text-on-surface tracking-tight truncate">
+              {t.STUDIO_TITLE}
+            </h1>
+            <p className="font-body-sm text-xs text-on-surface-variant truncate hidden sm:block">
+              {unmatchedCount === 0
+                ? t.STUDIO_ALL_IMPORTED_TITLE
+                : t.STUDIO_SUBTITLE}
+            </p>
+          </div>
         </div>
+
         <div className="flex items-center gap-2">
           <Badge
             variant="secondary"
-            className="h-7 px-3 rounded-full bg-surface-container text-on-surface font-label-xs text-xs"
+            className="h-8 px-3 rounded-full bg-surface-container text-on-surface font-label-xs text-xs"
           >
             {t.STUDIO_ROWS_SO_FAR.replace("{count}", String(rows.length))}
           </Badge>
           <Button
             type="button"
             onClick={handleDone}
-            className="min-h-10 px-4 rounded-lg bg-primary text-on-primary font-label-md text-sm hover:bg-primary-container"
+            className="min-h-9 h-9 px-4 rounded-lg bg-primary text-on-primary font-label-md text-xs sm:text-sm hover:bg-primary-container"
           >
             <Check className="w-4 h-4" />
             {t.STUDIO_DONE}
@@ -203,89 +222,35 @@ function StudioWorkspace({ session }: { session: StudioSession }) {
         </div>
       </div>
 
-      {/* Steps */}
-      <ol className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        {STEPS.map((step, i) => (
-          <li
-            key={step.title}
-            className="flex items-center gap-3 px-3 py-2.5 rounded-xl border border-outline-variant/50 bg-surface-container-lowest"
-          >
-            <span className="w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center font-label-xs text-xs font-semibold shrink-0">
-              {i + 1}
-            </span>
-            <div className="min-w-0">
-              <p className="font-label-md text-xs text-on-surface">{step.title}</p>
-              <p className="font-body-sm text-[11px] text-on-surface-variant">
-                {step.desc}
-              </p>
-            </div>
-          </li>
-        ))}
-      </ol>
-
       {notice && (
         <div
           role="status"
-          className="px-3.5 py-2 rounded-lg bg-primary/10 border border-primary/25 text-primary font-body-sm text-xs"
+          className="px-3.5 py-2 rounded-lg bg-primary/10 border border-primary/25 text-primary font-body-sm text-xs flex items-center justify-between"
         >
-          {notice}
+          <span>{notice}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            className="text-primary/70 hover:text-primary"
+            aria-label={t.BTN_DISMISS}
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* Document */}
+      {/* Full-Width Document Canvas with Floating Notion Overlay Card on Click */}
+      <div className="relative w-full">
         <section
           aria-label={t.STUDIO_DOC_PREVIEW_HEADING}
-          className="lg:col-span-7 xl:col-span-8 rounded-xl border border-outline-variant/60 bg-surface-container-low/40 overflow-hidden"
+          className="w-full rounded-xl border border-outline-variant/60 bg-surface-container-low/40 overflow-hidden shadow-2xs"
         >
-          <div className="px-4 py-2.5 border-b border-outline-variant/40 bg-surface-container-lowest flex flex-wrap items-center justify-between gap-2">
-            <span className="font-label-xs text-xs font-semibold text-on-surface uppercase tracking-wider">
-              {t.STUDIO_DOC_PREVIEW_HEADING}
-            </span>
-
-            {/* Zoom controls */}
-            <div className="flex items-center gap-1" role="group" aria-label="Zoom">
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                aria-label={t.STUDIO_ZOOM_OUT}
-                disabled={zoom <= MIN_ZOOM}
-                onClick={() => setZoom((z) => clampZoom(z - ZOOM_STEP))}
-                className="min-h-9 min-w-9"
-              >
-                <ZoomOut className="w-4 h-4" />
-              </Button>
-              <span
-                data-testid="studio-zoom-level"
-                className="min-w-12 text-center font-label-xs text-xs tabular-nums text-on-surface"
-              >
-                {Math.round(zoom * 100)}%
+          {/* Sticky Document Bar: Legend Pills + Hint + Zoom Controls */}
+          <div className="px-4 py-2 border-b border-outline-variant/40 bg-surface-container-lowest flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-label-xs">
+              <span className="font-semibold text-on-surface uppercase tracking-wider mr-1">
+                {t.STUDIO_DOC_PREVIEW_HEADING}
               </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                aria-label={t.STUDIO_ZOOM_IN}
-                disabled={zoom >= MAX_ZOOM}
-                onClick={() => setZoom((z) => clampZoom(z + ZOOM_STEP))}
-                className="min-h-9 min-w-9"
-              >
-                <ZoomIn className="w-4 h-4" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t.STUDIO_ZOOM_RESET}
-                onClick={() => setZoom(1)}
-                className="min-h-9 min-w-9"
-              >
-                <Scan className="w-4 h-4" />
-              </Button>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-label-xs w-full">
               <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900">
                 {t.STUDIO_LEGEND_IMPORTED}
               </span>
@@ -298,16 +263,63 @@ function StudioWorkspace({ session }: { session: StudioSession }) {
               <span className="px-2 py-0.5 rounded bg-primary/10 text-primary ring-1 ring-primary">
                 {t.STUDIO_LEGEND_SELECTED}
               </span>
-              <span className="ml-auto text-on-surface-variant">
-                {t.STUDIO_ZOOM_HINT}
+            </div>
+
+            <div className="flex items-center gap-2 ml-auto">
+              <span className="hidden md:inline-flex items-center gap-1 text-[11px] font-label-xs text-on-surface-variant">
+                <MousePointerClick className="w-3.5 h-3.5 text-primary" />
+                Click any line to inspect or build a rule · {t.STUDIO_ZOOM_HINT}
               </span>
+
+              {/* Zoom controls */}
+              <div className="flex items-center gap-1" role="group" aria-label="Zoom">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-sm"
+                  aria-label={t.STUDIO_ZOOM_OUT}
+                  disabled={zoom <= MIN_ZOOM}
+                  onClick={() => setZoom((z) => clampZoom(z - ZOOM_STEP))}
+                  className="min-h-8 min-w-8"
+                >
+                  <ZoomOut className="w-3.5 h-3.5" />
+                </Button>
+                <span
+                  data-testid="studio-zoom-level"
+                  className="min-w-11 text-center font-label-xs text-xs tabular-nums text-on-surface"
+                >
+                  {Math.round(zoom * 100)}%
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-sm"
+                  aria-label={t.STUDIO_ZOOM_IN}
+                  disabled={zoom >= MAX_ZOOM}
+                  onClick={() => setZoom((z) => clampZoom(z + ZOOM_STEP))}
+                  className="min-h-8 min-w-8"
+                >
+                  <ZoomIn className="w-3.5 h-3.5" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t.STUDIO_ZOOM_RESET}
+                  onClick={() => setZoom(1)}
+                  className="min-h-8 min-w-8"
+                >
+                  <Scan className="w-3.5 h-3.5" />
+                </Button>
+              </div>
             </div>
           </div>
 
+          {/* Full-screen scrollable PDF / Document viewport */}
           <div
             ref={scrollRef}
             data-testid="studio-scroll-area"
-            className="p-3 sm:p-4 max-h-[78vh] overflow-auto"
+            className="p-3 sm:p-5 h-[calc(100vh-11.5rem)] min-h-[520px] overflow-auto"
           >
             {pdfSources.length > 0 ? (
               <StatementPdfViewer
@@ -338,141 +350,149 @@ function StudioWorkspace({ session }: { session: StudioSession }) {
           </div>
         </section>
 
-        {/* Rule builder */}
-        <aside
-          aria-label={t.STUDIO_BUILDER_HEADING}
-          className="lg:col-span-5 xl:col-span-4 space-y-3 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto pr-0.5"
-        >
-          {inspectedLine ? (
-            <div
-              data-testid="imported-line-details"
-              className="p-4 rounded-xl bg-surface-container-lowest border border-emerald-300/70 space-y-3"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="font-label-xs text-[11px] uppercase tracking-wider text-emerald-800">
-                    {t.STUDIO_LEGEND_IMPORTED}
-                  </p>
-                  <h2 className="font-h3 text-base text-on-surface">
-                    {t.STUDIO_IMPORTED_DETAIL_TITLE.replace(
-                      "{row}",
-                      String((inspectedLine.matchedRowIndex ?? 0) + 1)
-                    )}
-                  </h2>
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={t.STUDIO_IMPORTED_DETAIL_CLOSE}
-                  onClick={() => setInspectedIndex(null)}
-                  className="min-h-9 min-w-9"
-                >
-                  <X className="w-4 h-4" />
-                </Button>
-              </div>
-
-              <p className="font-mono text-xs text-on-surface-variant break-words p-2 rounded-lg bg-surface-container-low/60">
-                {inspectedLine.text}
-              </p>
-
-              {inspectedRow && (
-                <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
-                  <div>
-                    <dt className="text-on-surface-variant">Title</dt>
-                    <dd className="font-medium text-on-surface">{inspectedRow.title}</dd>
+        {/* Floating Notion-Style Popover Modal (Appears only when a line is clicked/active) */}
+        {isFloatingPanelOpen && (
+          <aside
+            data-testid="floating-studio-inspector"
+            aria-label={t.STUDIO_BUILDER_HEADING}
+            className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:top-24 sm:bottom-auto z-50 sm:w-[400px] md:w-[430px] max-h-[80vh] overflow-y-auto rounded-2xl bg-surface-container-lowest/95 backdrop-blur-md border border-outline-variant/70 shadow-2xl p-4 space-y-3 animate-in fade-in zoom-in-95 slide-in-from-right-4 duration-150"
+          >
+            {inspectedLine ? (
+              <div
+                data-testid="imported-line-details"
+                className="space-y-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-label-xs text-[10px] uppercase tracking-wider">
+                      {t.STUDIO_LEGEND_IMPORTED}
+                    </span>
+                    <h2 className="font-h3 text-base text-on-surface mt-1">
+                      {t.STUDIO_IMPORTED_DETAIL_TITLE.replace(
+                        "{row}",
+                        String((inspectedLine.matchedRowIndex ?? 0) + 1)
+                      )}
+                    </h2>
                   </div>
-                  <div>
-                    <dt className="text-on-surface-variant">Amount</dt>
-                    <dd className="font-currency font-semibold text-primary">
-                      {formatCurrency(inspectedRow.amount, {
-                        showDecimals: true,
-                        showSign: true,
-                        type: inspectedRow.type,
-                      })}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-on-surface-variant">Date</dt>
-                    <dd className="text-on-surface">{inspectedRow.date}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-on-surface-variant">Category</dt>
-                    <dd className="text-on-surface">{inspectedRow.category || "None"}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-on-surface-variant">Wallet</dt>
-                    <dd className="text-on-surface">{inspectedRow.paymentMethod || "None"}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-on-surface-variant">Type</dt>
-                    <dd className="text-on-surface capitalize">{inspectedRow.type}</dd>
-                  </div>
-                </dl>
-              )}
-
-              <p className="font-body-sm text-xs text-on-surface-variant">
-                {t.STUDIO_IMPORTED_DETAIL_HINT}
-              </p>
-            </div>
-          ) : builder.inducedRule ? (
-            <>
-              <RegexSandboxCard
-                inducedRule={builder.inducedRule}
-                regexSource={builder.activeRegex}
-                onRegexChange={builder.setCustomRegex}
-                onChangeTokenRole={builder.changeTokenRole}
-                matches={builder.matches}
-                categories={session.categories}
-                previewOverride={builder.previewOverride}
-                onPreviewOverrideChange={builder.setPreviewOverride}
-                onApplyRule={handleCapture}
-                onSavePresetClick={() => setIsSavingPreset((prev) => !prev)}
-              />
-
-              {isSavingPreset && (
-                <div className="p-3 rounded-xl bg-surface-container-lowest border border-outline-variant/60 flex items-center gap-2">
-                  <input
-                    type="text"
-                    aria-label={t.PRESET_NEW_NAME_ARIA}
-                    value={presetName}
-                    onChange={(e) => setPresetName(e.target.value)}
-                    placeholder={t.PRESET_SAVE_PROMPT_PLACEHOLDER}
-                    className="flex-1 min-h-10 px-3 py-1.5 bg-white border border-outline-variant rounded-lg font-body-sm text-xs text-on-surface"
-                  />
                   <Button
                     type="button"
-                    size="sm"
-                    onClick={handleSavePreset}
-                    className="min-h-10 px-3 rounded-lg bg-primary text-on-primary font-label-xs text-xs"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={t.STUDIO_IMPORTED_DETAIL_CLOSE}
+                    onClick={handleCloseFloatingPanel}
+                    className="min-h-8 min-w-8"
                   >
-                    {t.BTN_CONFIRM_SAVE_PRESET}
+                    <X className="w-4 h-4" />
                   </Button>
                 </div>
-              )}
 
-              <RuleLiveMatches
-                matches={builder.matches}
-                rawLines={rawLines}
-                previewOverride={builder.previewOverride}
-              />
-            </>
-          ) : (
-            <div className="p-6 rounded-xl border border-dashed border-outline-variant bg-surface-container-low/30 text-center space-y-2">
-              <MousePointerClick className="w-6 h-6 text-primary mx-auto opacity-80" />
-              {unmatchedCount === 0 && (
-                <p className="font-label-md text-sm text-on-surface">
-                  {t.STUDIO_ALL_IMPORTED_TITLE}
+                <p className="font-mono text-xs text-on-surface-variant break-words p-2.5 rounded-lg bg-surface-container-low/70 border border-outline-variant/30">
+                  {inspectedLine.text}
                 </p>
-              )}
-              <p className="font-body-sm text-xs text-on-surface-variant max-w-xs mx-auto">
-                {unmatchedCount === 0
-                  ? t.STUDIO_ALL_IMPORTED_DESC
-                  : t.STUDIO_EMPTY_SELECTION_PROMPT}
-              </p>
-            </div>
-          )}
-        </aside>
+
+                {inspectedRow && (
+                  <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs p-2.5 rounded-xl bg-surface-container-low/35 border border-outline-variant/30">
+                    <div>
+                      <dt className="text-on-surface-variant">Title</dt>
+                      <dd className="font-medium text-on-surface truncate">{inspectedRow.title}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-on-surface-variant">Amount</dt>
+                      <dd className="font-currency font-semibold text-primary">
+                        {formatCurrency(inspectedRow.amount, {
+                          showDecimals: true,
+                          showSign: true,
+                          type: inspectedRow.type,
+                        })}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-on-surface-variant">Date</dt>
+                      <dd className="text-on-surface">{inspectedRow.date}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-on-surface-variant">Category</dt>
+                      <dd className="text-on-surface">{inspectedRow.category || "None"}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-on-surface-variant">Wallet</dt>
+                      <dd className="text-on-surface">{inspectedRow.paymentMethod || "None"}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-on-surface-variant">Type</dt>
+                      <dd className="text-on-surface capitalize">{inspectedRow.type}</dd>
+                    </div>
+                  </dl>
+                )}
+
+                <p className="font-body-sm text-xs text-on-surface-variant">
+                  {t.STUDIO_IMPORTED_DETAIL_HINT}
+                </p>
+              </div>
+            ) : builder.inducedRule ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5">
+                    <Sparkles className="w-4 h-4 text-primary" />
+                    <span className="font-label-xs text-xs font-semibold text-on-surface uppercase tracking-wider">
+                      {t.STUDIO_BUILDER_HEADING}
+                    </span>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={t.STUDIO_IMPORTED_DETAIL_CLOSE}
+                    onClick={handleCloseFloatingPanel}
+                    className="min-h-8 min-w-8"
+                  >
+                    <X className="w-4 h-4" />
+                  </Button>
+                </div>
+
+                <RegexSandboxCard
+                  inducedRule={builder.inducedRule}
+                  regexSource={builder.activeRegex}
+                  onRegexChange={builder.setCustomRegex}
+                  onChangeTokenRole={builder.changeTokenRole}
+                  matches={builder.matches}
+                  categories={session.categories}
+                  previewOverride={builder.previewOverride}
+                  onPreviewOverrideChange={builder.setPreviewOverride}
+                  onApplyRule={handleCapture}
+                  onSavePresetClick={() => setIsSavingPreset((prev) => !prev)}
+                />
+
+                {isSavingPreset && (
+                  <div className="p-3 rounded-xl bg-surface-container-low/60 border border-outline-variant/60 flex items-center gap-2">
+                    <input
+                      type="text"
+                      aria-label={t.PRESET_NEW_NAME_ARIA}
+                      value={presetName}
+                      onChange={(e) => setPresetName(e.target.value)}
+                      placeholder={t.PRESET_SAVE_PROMPT_PLACEHOLDER}
+                      className="flex-1 min-h-9 px-3 py-1.5 bg-white border border-outline-variant rounded-lg font-body-sm text-xs text-on-surface"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={handleSavePreset}
+                      className="min-h-9 px-3 rounded-lg bg-primary text-on-primary font-label-xs text-xs"
+                    >
+                      {t.BTN_CONFIRM_SAVE_PRESET}
+                    </Button>
+                  </div>
+                )}
+
+                <RuleLiveMatches
+                  matches={builder.matches}
+                  rawLines={rawLines}
+                  previewOverride={builder.previewOverride}
+                />
+              </div>
+            ) : null}
+          </aside>
+        )}
       </div>
     </div>
   );

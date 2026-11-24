@@ -76,7 +76,7 @@ export function StatementPdfViewer({
     if (!node) return;
     const measure = () => {
       const next = Math.floor(node.clientWidth);
-      if (next > 120) setWidth(Math.min(next, 1100));
+      if (next > 120) setWidth(Math.min(next, 1480));
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;
