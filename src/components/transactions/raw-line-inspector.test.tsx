@@ -123,4 +123,24 @@ describe("RawLineInspector & RegexSandboxCard", () => {
       category: "Salary",
     });
   });
+
+  it("allows non-technical users to reassign a token block role (e.g. changing a word block to Ignore) without writing regex", () => {
+    const onApply = vi.fn();
+    render(
+      <RawLineInspector
+        rawLines={sampleRawLines}
+        isFullStudio={true}
+        onApplyCapturedRows={onApply}
+      />
+    );
+
+    // In Full Studio mode, first unmatched line (Line 3) is auto-selected
+    expect(screen.getByTestId("regex-sandbox-card")).toBeInTheDocument();
+
+    // Change Token 2 role from Title to Ignore via the visual dropdown
+    const token2Select = screen.getByLabelText("Token 2 role") as HTMLSelectElement;
+    expect(token2Select.value).toBe("TEXT");
+    fireEvent.change(token2Select, { target: { value: "IGNORE" } });
+    expect(token2Select.value).toBe("IGNORE");
+  });
 });

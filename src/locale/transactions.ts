@@ -89,6 +89,24 @@ export const TRANSACTIONS_STRINGS = {
   // Smart Statement Rules & Raw Line Inspector
   TAB_REVIEW_ROWS: "Review Rows",
   TAB_INSPECT_LINES: "Inspect Raw Lines & Rules",
+  BTN_OPEN_RULE_STUDIO: "Open Visual Rule Studio",
+  STUDIO_TITLE: "Visual Statement Rule Studio",
+  STUDIO_SUBTITLE:
+    "Click any unrecorded line on the document preview to highlight it, then click words or toggle blocks to customize what gets captured — no regex knowledge needed.",
+  STUDIO_DOC_PREVIEW_HEADING: "Document & Live Overlay Preview",
+  STUDIO_BUILDER_HEADING: "Visual Rule Builder",
+  STUDIO_LIVE_MATCHES_HEADING: "Live Captured Transactions ({count})",
+  STUDIO_EMPTY_SELECTION_PROMPT:
+    "Select or click Flag on any line in the document preview on the left to start building a visual rule.",
+  STUDIO_CLICK_WORD_HINT:
+    "Click any word block below to change its role (Date, Title, Amount, Ref #, or Ignore):",
+  STUDIO_ROLE_DATE: "Date",
+  STUDIO_ROLE_TIME: "Time",
+  STUDIO_ROLE_TITLE: "Title / Merchant",
+  STUDIO_ROLE_AMOUNT: "Amount",
+  STUDIO_ROLE_REF: "Reference #",
+  STUDIO_ROLE_IGNORE: "Ignore / Skip",
+  STUDIO_EXPERT_REGEX_TOGGLE: "Expert Formula (Optional)",
   INSPECTOR_SUBTITLE:
     "Tap Flag on any unrecorded line to synthesize an extraction rule locally on your device.",
   LINE_STATUS_MATCHED: "Matched",

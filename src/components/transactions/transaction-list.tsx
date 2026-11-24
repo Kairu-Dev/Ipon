@@ -310,13 +310,13 @@ export function TransactionList() {
 
   return (
     <div className="flex flex-col gap-3 relative">
-      {/* Undo / Error Banner */}
+      {/* Floating Bottom-Right Undo / Error Snackbar (Zero layout shift at top) */}
       {undoSnapshots && undoSnapshots.length > 0 && (
         <div
           role="status"
-          className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-inverse-surface text-inverse-on-surface shadow-md"
+          className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:bottom-6 right-4 md:right-8 z-50 flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-inverse-surface text-inverse-on-surface shadow-xl border border-white/10 max-w-sm animate-in fade-in slide-in-from-bottom-3 duration-150"
         >
-          <span className="font-body-sm text-sm">
+          <span className="font-body-sm text-xs sm:text-sm truncate">
             {undoSnapshots.length === 1
               ? t.TOAST_DELETED_TX.replace("{title}", undoSnapshots[0].title)
               : t.TOAST_BULK_DELETED_TX.replace(
@@ -329,7 +329,7 @@ export function TransactionList() {
               type="button"
               size="sm"
               onClick={() => void handleUndoDelete()}
-              className="min-h-8 px-3 bg-inverse-primary text-on-primary-fixed font-label-xs hover:bg-inverse-primary/90"
+              className="min-h-8 h-8 px-3 rounded-lg bg-inverse-primary text-on-primary-fixed font-label-xs text-xs hover:bg-inverse-primary/90"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               {t.BTN_UNDO}
@@ -351,9 +351,9 @@ export function TransactionList() {
       {actionError && (
         <div
           role="alert"
-          className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-error-container/40 border border-error text-error"
+          className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:bottom-6 right-4 md:right-8 z-50 flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-error-container border border-error text-on-error-container shadow-xl max-w-sm"
         >
-          <span className="font-body-sm text-sm">{actionError}</span>
+          <span className="font-body-sm text-xs sm:text-sm">{actionError}</span>
           <Button
             type="button"
             variant="ghost"
@@ -415,15 +415,15 @@ export function TransactionList() {
 
             <Button
               type="button"
-              variant={isFiltersOpen || activeFilterCount > 0 ? "secondary" : "ghost"}
+              variant="outline"
               size="sm"
               onClick={() => setIsFiltersOpen((prev) => !prev)}
               aria-expanded={isFiltersOpen}
               className={cn(
-                "min-h-9 h-9 px-2.5 rounded-md font-label-xs text-xs flex items-center gap-1.5 border",
+                "min-h-9 h-9 px-3 rounded-md font-label-xs text-xs flex items-center gap-1.5 border transition-colors",
                 isFiltersOpen || activeFilterCount > 0
-                  ? "bg-primary/10 text-primary border-primary/30 hover:bg-primary/15"
-                  : "border-outline-variant/50 text-on-surface-variant hover:bg-surface-container-low"
+                  ? "bg-primary/10 text-primary border-primary/35 hover:bg-primary/15 hover:text-primary"
+                  : "bg-surface-container-lowest border-outline-variant/60 text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"
               )}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />

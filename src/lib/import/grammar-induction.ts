@@ -3,7 +3,13 @@ import {
   UncertainCsvField,
 } from "./parse-statement-csv";
 
-export type GrammarTokenType = "DATE" | "TIME" | "AMOUNT" | "REF" | "TEXT";
+export type GrammarTokenType =
+  | "DATE"
+  | "TIME"
+  | "AMOUNT"
+  | "REF"
+  | "TEXT"
+  | "IGNORE";
 
 export interface GrammarToken {
   type: GrammarTokenType;
@@ -193,14 +199,31 @@ function tokenTypeToRegexFragment(
         return "(?<title>.+?)";
       }
       return "(?:.+?)";
+    case "IGNORE":
+      return "(?:\\S+)";
   }
 }
 
 /**
- * Synthesizes a reusable regex rule from an example unrecorded statement line.
+ * Compiles an edited array of GrammarTokens into a named-group regex rule.
+ * Allows users with zero regex knowledge to click any token block and reassign
+ * its role (DATE, TIME, TEXT/Title, AMOUNT, REF, or IGNORE).
  */
-export function synthesizeRuleFromLine(line: string): InducedRule {
-  const tokens = tokenizeStatementLine(line);
+export function compileRuleFromTokens(
+  tokens: GrammarToken[],
+  exampleLine = ""
+): InducedRule {
+  // Collapse adjacent TEXT tokens so two consecutive Title blocks match cleanly
+  const normalizedTokens: GrammarToken[] = [];
+  for (const tok of tokens) {
+    const prev = normalizedTokens[normalizedTokens.length - 1];
+    if (prev && prev.type === "TEXT" && tok.type === "TEXT") {
+      prev.raw = `${prev.raw} ${tok.raw}`;
+    } else {
+      normalizedTokens.push({ ...tok });
+    }
+  }
+
   const captureState = {
     date: false,
     title: false,
@@ -208,10 +231,12 @@ export function synthesizeRuleFromLine(line: string): InducedRule {
     amountCount: 0,
   };
 
-  const parts = tokens.map((t) => tokenTypeToRegexFragment(t.type, captureState));
+  const parts = normalizedTokens.map((t) =>
+    tokenTypeToRegexFragment(t.type, captureState)
+  );
   const regexSource = parts.length > 0 ? `^\\s*${parts.join("\\s+")}\\s*$` : "";
 
-  const tokenSummary = tokens.map((t) => {
+  const tokenSummary = normalizedTokens.map((t) => {
     switch (t.type) {
       case "DATE":
         return "[Date]";
@@ -223,15 +248,26 @@ export function synthesizeRuleFromLine(line: string): InducedRule {
         return "[Ref #]";
       case "AMOUNT":
         return "[Amount]";
+      case "IGNORE":
+        return "[Ignore]";
     }
   });
 
   return {
-    tokens,
+    tokens: normalizedTokens,
     regexSource,
-    exampleLine: line.replace(/\s+/g, " ").trim(),
+    exampleLine:
+      exampleLine || normalizedTokens.map((t) => t.raw).join(" ").trim(),
     tokenSummary,
   };
+}
+
+/**
+ * Synthesizes a reusable regex rule from an example unrecorded statement line.
+ */
+export function synthesizeRuleFromLine(line: string): InducedRule {
+  const tokens = tokenizeStatementLine(line);
+  return compileRuleFromTokens(tokens, line.replace(/\s+/g, " ").trim());
 }
 
 export function extractRowFromLineWithRegex(

@@ -20,6 +20,7 @@ import {
 } from "@/lib/import/statement-presets";
 import { evaluateRuleAcrossLines } from "@/lib/import/grammar-induction";
 import { RawLineInspector } from "./raw-line-inspector";
+import { StatementRuleStudioModal } from "./statement-rule-studio-modal";
 import { cn } from "@/lib/utils";
 import {
   AlertTriangle,
@@ -28,6 +29,7 @@ import {
   SlidersHorizontal,
   BookmarkPlus,
   Trash2,
+  Maximize2,
 } from "lucide-react";
 
 export interface StagedImportRow extends ParsedStatementRow {
@@ -79,6 +81,7 @@ export function StagedImportReview({
         }))
   );
   const [activeTab, setActiveTab] = useState<"rows" | "inspector">("rows");
+  const [isStudioModalOpen, setIsStudioModalOpen] = useState(false);
   const [presets, setPresets] = useState<StatementPreset[]>(() =>
     loadStatementPresets()
   );
@@ -393,7 +396,16 @@ export function StagedImportReview({
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setIsStudioModalOpen(true)}
+              className="min-h-11 px-3 py-1.5 rounded-lg bg-primary/10 border border-primary/30 text-primary font-label-xs text-xs flex items-center gap-1.5 hover:bg-primary/15 transition-colors"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+              <span>{t.BTN_OPEN_RULE_STUDIO}</span>
+            </button>
+
             <select
               aria-label={t.PRESET_SELECTOR_LABEL}
               value={selectedPresetId}
@@ -830,6 +842,24 @@ export function StagedImportReview({
           </button>
         )}
       </div>
+
+      {/* Full-Screen Popout Visual Statement Rule Studio */}
+      <StatementRuleStudioModal
+        open={isStudioModalOpen}
+        onOpenChange={setIsStudioModalOpen}
+        rawLines={rawLines}
+        categories={categories}
+        defaultPaymentMethod={
+          paymentMethods.includes("GCash")
+            ? "GCash"
+            : paymentMethods[0] ?? "GCash"
+        }
+        onApplyCapturedRows={handleApplyCapturedRows}
+        onRequestSavePreset={(regex) => {
+          setActiveCustomRegex(regex);
+          setIsSavingPreset(true);
+        }}
+      />
     </div>
   );
 }
