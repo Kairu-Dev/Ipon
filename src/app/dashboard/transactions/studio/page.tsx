@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useImportStudioStore, StudioSession } from "@/store/import-studio-store";
@@ -12,10 +12,29 @@ import { RuleLiveMatches } from "@/components/transactions/rule-live-matches";
 import { useRuleBuilder } from "@/components/transactions/use-rule-builder";
 import { mapMatchedLines } from "@/lib/import/staged-import-utils";
 import { saveCustomStatementPreset } from "@/lib/import/statement-presets";
+import { formatCurrency } from "@/lib/formatters";
 import { TRANSACTIONS_STRINGS as t } from "@/locale/transactions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, Check, MousePointerClick, SlidersHorizontal, Wand2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  MousePointerClick,
+  SlidersHorizontal,
+  Wand2,
+  ZoomIn,
+  ZoomOut,
+  Scan,
+  X,
+} from "lucide-react";
+
+const MIN_ZOOM = 0.5;
+const MAX_ZOOM = 3;
+const ZOOM_STEP = 0.25;
+
+function clampZoom(value: number): number {
+  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(value * 100) / 100));
+}
 
 export default function StatementStudioPage() {
   const session = useImportStudioStore((s) => s.session);
@@ -56,6 +75,22 @@ function StudioWorkspace({ session }: { session: StudioSession }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [isSavingPreset, setIsSavingPreset] = useState(false);
   const [presetName, setPresetName] = useState("");
+  const [zoom, setZoom] = useState(1);
+  const [inspectedIndex, setInspectedIndex] = useState<number | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  // Ctrl/Cmd + scroll zooms the document instead of the whole browser page.
+  useEffect(() => {
+    const node = scrollRef.current;
+    if (!node) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      setZoom((z) => clampZoom(z + (e.deltaY < 0 ? 0.1 : -0.1)));
+    };
+    node.addEventListener("wheel", onWheel, { passive: false });
+    return () => node.removeEventListener("wheel", onWheel);
+  }, []);
 
   const builder = useRuleBuilder({
     rawLines,
@@ -76,12 +111,35 @@ function StudioWorkspace({ session }: { session: StudioSession }) {
       .map((id) => ({ sourceId: id, file: session.files[id] }));
   }, [rawLines, session.files]);
 
+  const unmatchedCount = useMemo(
+    () => rawLines.filter((l) => l.status === "unmatched").length,
+    [rawLines]
+  );
+  const inspectedLine =
+    inspectedIndex !== null ? (rawLines[inspectedIndex] ?? null) : null;
+  const inspectedRow =
+    inspectedLine?.matchedRowIndex !== undefined
+      ? rows[inspectedLine.matchedRowIndex]
+      : undefined;
+
+  // Imported lines open a details card; every other line starts a rule.
+  const handleSelectLine = (index: number) => {
+    if (rawLines[index]?.status === "matched") {
+      builder.resetSelection();
+      setInspectedIndex(index);
+      return;
+    }
+    setInspectedIndex(null);
+    builder.flagLine(index);
+  };
+
   const handleCapture = () => {
     const capture = builder.buildCapture();
     if (!capture) return;
     const startIdx = rows.length;
     setRows((prev) => [...prev, ...capture.rows]);
     setRawLines((prev) => mapMatchedLines(prev, capture.lineNumbers, startIdx));
+    setInspectedIndex(null);
     setNotice(
       t.STUDIO_CAPTURED_NOTICE.replace("{count}", String(capture.rows.length))
     );
@@ -184,7 +242,50 @@ function StudioWorkspace({ session }: { session: StudioSession }) {
             <span className="font-label-xs text-xs font-semibold text-on-surface uppercase tracking-wider">
               {t.STUDIO_DOC_PREVIEW_HEADING}
             </span>
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-label-xs">
+
+            {/* Zoom controls */}
+            <div className="flex items-center gap-1" role="group" aria-label="Zoom">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                aria-label={t.STUDIO_ZOOM_OUT}
+                disabled={zoom <= MIN_ZOOM}
+                onClick={() => setZoom((z) => clampZoom(z - ZOOM_STEP))}
+                className="min-h-9 min-w-9"
+              >
+                <ZoomOut className="w-4 h-4" />
+              </Button>
+              <span
+                data-testid="studio-zoom-level"
+                className="min-w-12 text-center font-label-xs text-xs tabular-nums text-on-surface"
+              >
+                {Math.round(zoom * 100)}%
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                aria-label={t.STUDIO_ZOOM_IN}
+                disabled={zoom >= MAX_ZOOM}
+                onClick={() => setZoom((z) => clampZoom(z + ZOOM_STEP))}
+                className="min-h-9 min-w-9"
+              >
+                <ZoomIn className="w-4 h-4" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t.STUDIO_ZOOM_RESET}
+                onClick={() => setZoom(1)}
+                className="min-h-9 min-w-9"
+              >
+                <Scan className="w-4 h-4" />
+              </Button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-label-xs w-full">
               <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900">
                 {t.STUDIO_LEGEND_IMPORTED}
               </span>
@@ -197,10 +298,17 @@ function StudioWorkspace({ session }: { session: StudioSession }) {
               <span className="px-2 py-0.5 rounded bg-primary/10 text-primary ring-1 ring-primary">
                 {t.STUDIO_LEGEND_SELECTED}
               </span>
+              <span className="ml-auto text-on-surface-variant">
+                {t.STUDIO_ZOOM_HINT}
+              </span>
             </div>
           </div>
 
-          <div className="p-3 sm:p-4 max-h-[78vh] overflow-y-auto">
+          <div
+            ref={scrollRef}
+            data-testid="studio-scroll-area"
+            className="p-3 sm:p-4 max-h-[78vh] overflow-auto"
+          >
             {pdfSources.length > 0 ? (
               <StatementPdfViewer
                 sources={pdfSources}
@@ -208,7 +316,9 @@ function StudioWorkspace({ session }: { session: StudioSession }) {
                 flaggedLineIndex={builder.flaggedLineIndex}
                 flaggedTokens={builder.flaggedTokens}
                 matchByLineIndex={builder.matchByLineIndex}
-                onSelectLine={builder.flagLine}
+                onSelectLine={handleSelectLine}
+                inspectedLineIndex={inspectedIndex}
+                zoom={zoom}
               />
             ) : (
               <div className="space-y-3">
@@ -220,7 +330,8 @@ function StudioWorkspace({ session }: { session: StudioSession }) {
                   flaggedLineIndex={builder.flaggedLineIndex}
                   flaggedTokens={builder.flaggedTokens}
                   matchByLineIndex={builder.matchByLineIndex}
-                  onFlagLine={builder.flagLine}
+                  onFlagLine={handleSelectLine}
+                  onSelectImportedLine={handleSelectLine}
                 />
               </div>
             )}
@@ -232,7 +343,79 @@ function StudioWorkspace({ session }: { session: StudioSession }) {
           aria-label={t.STUDIO_BUILDER_HEADING}
           className="lg:col-span-5 xl:col-span-4 space-y-3 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto pr-0.5"
         >
-          {builder.inducedRule ? (
+          {inspectedLine ? (
+            <div
+              data-testid="imported-line-details"
+              className="p-4 rounded-xl bg-surface-container-lowest border border-emerald-300/70 space-y-3"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-label-xs text-[11px] uppercase tracking-wider text-emerald-800">
+                    {t.STUDIO_LEGEND_IMPORTED}
+                  </p>
+                  <h2 className="font-h3 text-base text-on-surface">
+                    {t.STUDIO_IMPORTED_DETAIL_TITLE.replace(
+                      "{row}",
+                      String((inspectedLine.matchedRowIndex ?? 0) + 1)
+                    )}
+                  </h2>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t.STUDIO_IMPORTED_DETAIL_CLOSE}
+                  onClick={() => setInspectedIndex(null)}
+                  className="min-h-9 min-w-9"
+                >
+                  <X className="w-4 h-4" />
+                </Button>
+              </div>
+
+              <p className="font-mono text-xs text-on-surface-variant break-words p-2 rounded-lg bg-surface-container-low/60">
+                {inspectedLine.text}
+              </p>
+
+              {inspectedRow && (
+                <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+                  <div>
+                    <dt className="text-on-surface-variant">Title</dt>
+                    <dd className="font-medium text-on-surface">{inspectedRow.title}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-on-surface-variant">Amount</dt>
+                    <dd className="font-currency font-semibold text-primary">
+                      {formatCurrency(inspectedRow.amount, {
+                        showDecimals: true,
+                        showSign: true,
+                        type: inspectedRow.type,
+                      })}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-on-surface-variant">Date</dt>
+                    <dd className="text-on-surface">{inspectedRow.date}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-on-surface-variant">Category</dt>
+                    <dd className="text-on-surface">{inspectedRow.category || "None"}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-on-surface-variant">Wallet</dt>
+                    <dd className="text-on-surface">{inspectedRow.paymentMethod || "None"}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-on-surface-variant">Type</dt>
+                    <dd className="text-on-surface capitalize">{inspectedRow.type}</dd>
+                  </div>
+                </dl>
+              )}
+
+              <p className="font-body-sm text-xs text-on-surface-variant">
+                {t.STUDIO_IMPORTED_DETAIL_HINT}
+              </p>
+            </div>
+          ) : builder.inducedRule ? (
             <>
               <RegexSandboxCard
                 inducedRule={builder.inducedRule}
@@ -277,8 +460,15 @@ function StudioWorkspace({ session }: { session: StudioSession }) {
           ) : (
             <div className="p-6 rounded-xl border border-dashed border-outline-variant bg-surface-container-low/30 text-center space-y-2">
               <MousePointerClick className="w-6 h-6 text-primary mx-auto opacity-80" />
+              {unmatchedCount === 0 && (
+                <p className="font-label-md text-sm text-on-surface">
+                  {t.STUDIO_ALL_IMPORTED_TITLE}
+                </p>
+              )}
               <p className="font-body-sm text-xs text-on-surface-variant max-w-xs mx-auto">
-                {t.STUDIO_EMPTY_SELECTION_PROMPT}
+                {unmatchedCount === 0
+                  ? t.STUDIO_ALL_IMPORTED_DESC
+                  : t.STUDIO_EMPTY_SELECTION_PROMPT}
               </p>
             </div>
           )}

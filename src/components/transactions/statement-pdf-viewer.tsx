@@ -42,6 +42,10 @@ interface StatementPdfViewerProps {
   flaggedTokens: GrammarToken[] | null;
   matchByLineIndex: Map<number, RuleMatchCandidate>;
   onSelectLine: (lineIndex: number) => void;
+  /** Imported line the user clicked to inspect (not a rule selection). */
+  inspectedLineIndex?: number | null;
+  /** Zoom multiplier applied on top of the fit-to-width size. */
+  zoom?: number;
 }
 
 interface PageLineEntry {
@@ -61,6 +65,8 @@ export function StatementPdfViewer({
   flaggedTokens,
   matchByLineIndex,
   onSelectLine,
+  inspectedLineIndex = null,
+  zoom = 1,
 }: StatementPdfViewerProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(760);
@@ -85,12 +91,13 @@ export function StatementPdfViewer({
         <PdfSourceView
           key={source.sourceId}
           source={source}
-          width={width}
+          width={Math.round(width * zoom)}
           rawLines={rawLines}
           flaggedLineIndex={flaggedLineIndex}
           flaggedTokens={flaggedTokens}
           matchByLineIndex={matchByLineIndex}
           onSelectLine={onSelectLine}
+          inspectedLineIndex={inspectedLineIndex}
         />
       ))}
     </div>
@@ -105,10 +112,11 @@ function PdfSourceView({
   flaggedTokens,
   matchByLineIndex,
   onSelectLine,
+  inspectedLineIndex,
 }: {
   source: StatementPdfSource;
   width: number;
-} & Omit<StatementPdfViewerProps, "sources">) {
+} & Omit<StatementPdfViewerProps, "sources" | "zoom">) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [error, setError] = useState(false);
 
@@ -174,6 +182,7 @@ function PdfSourceView({
           flaggedTokens={flaggedTokens}
           matchByLineIndex={matchByLineIndex}
           onSelectLine={onSelectLine}
+          inspectedLineIndex={inspectedLineIndex ?? null}
         />
       ))}
     </div>
@@ -203,6 +212,7 @@ function PdfPageView({
   flaggedTokens,
   matchByLineIndex,
   onSelectLine,
+  inspectedLineIndex,
 }: {
   doc: PDFDocumentProxy;
   pageNumber: number;
@@ -212,6 +222,7 @@ function PdfPageView({
   flaggedTokens: GrammarToken[] | null;
   matchByLineIndex: Map<number, RuleMatchCandidate>;
   onSelectLine: (lineIndex: number) => void;
+  inspectedLineIndex: number | null;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [box, setBox] = useState<(PdfPageBox & { scale: number }) | null>(null);
@@ -237,7 +248,9 @@ function PdfPageView({
       const canvas = canvasRef.current;
       if (!canvas) return;
       const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
-      const viewport = page.getViewport({ scale: scale * dpr });
+      // Keep the backing canvas within browser limits when zoomed in.
+      const crispness = Math.max(1, Math.min(dpr, 4096 / Math.max(width, 1)));
+      const viewport = page.getViewport({ scale: scale * crispness });
       canvas.width = Math.floor(viewport.width);
       canvas.height = Math.floor(viewport.height);
       canvas.style.width = `${width}px`;
@@ -281,10 +294,11 @@ function PdfPageView({
           const geometry = line.geometry!;
           const rect = pdfRectToCss(geometry, box, box.scale);
           const isFlagged = flaggedLineIndex === index;
+          const isInspected = inspectedLineIndex === index;
           const candidate = matchByLineIndex.get(index);
           const isMatched = line.status === "matched";
           const isHeader = line.status === "header";
-          const showTokens = isFlagged || Boolean(candidate);
+          const showTokens = isFlagged || isInspected || Boolean(candidate);
           const segments = showTokens
             ? computeTokenSegments(
                 line.text,
@@ -293,15 +307,17 @@ function PdfPageView({
               )
             : [];
 
-          const state = isMatched
-            ? "imported"
-            : isFlagged
-              ? "selected"
-              : candidate
-                ? "rule-match"
-                : isHeader
-                  ? "header"
-                  : "unrecorded";
+          const state = isInspected
+            ? "inspected"
+            : isMatched
+              ? "imported"
+              : isFlagged
+                ? "selected"
+                : candidate
+                  ? "rule-match"
+                  : isHeader
+                    ? "header"
+                    : "unrecorded";
 
           return (
             <div key={line.lineNumber}>
@@ -310,16 +326,17 @@ function PdfPageView({
                 data-testid={`studio-line-${line.lineNumber}`}
                 data-state={state}
                 aria-label={`Line ${line.lineNumber}: ${line.text}`}
-                disabled={isMatched || isHeader}
                 onClick={() => onSelectLine(index)}
                 className={cn(
-                  "absolute rounded-[3px] transition-colors disabled:cursor-default",
-                  state === "imported" && "bg-emerald-500/15 ring-1 ring-emerald-500/40",
+                  "absolute rounded-[3px] transition-colors cursor-pointer",
+                  state === "inspected" && "bg-emerald-500/20 ring-2 ring-emerald-600",
+                  state === "imported" &&
+                    "bg-emerald-500/15 ring-1 ring-emerald-500/40 hover:bg-emerald-500/25 hover:ring-emerald-600/70",
                   state === "selected" && "bg-primary/10 ring-2 ring-primary",
                   state === "rule-match" && "bg-amber-400/25 ring-1 ring-amber-500/70",
                   state === "unrecorded" &&
-                    "cursor-pointer ring-1 ring-dashed ring-amber-500/45 hover:bg-primary/10 hover:ring-primary/60",
-                  state === "header" && "ring-0"
+                    "ring-1 ring-dashed ring-amber-500/45 hover:bg-primary/10 hover:ring-primary/60",
+                  state === "header" && "hover:bg-slate-500/10 hover:ring-1 hover:ring-slate-400"
                 )}
                 style={{
                   left: rect.left,
@@ -350,7 +367,7 @@ function PdfPageView({
                       boxShadow: `inset 0 0 0 1.5px ${color.border}`,
                     }}
                   >
-                    {isFlagged && (
+                    {(isFlagged || isInspected) && (
                       <span
                         className="absolute -top-4 left-0 px-1 rounded-sm text-[9px] leading-4 font-semibold text-white whitespace-nowrap"
                         style={{ background: color.border }}

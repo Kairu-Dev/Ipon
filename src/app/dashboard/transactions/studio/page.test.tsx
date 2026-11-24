@@ -146,4 +146,66 @@ describe("Statement Rule Studio page", () => {
     fireEvent.click(screen.getByTestId("studio-line-3"));
     expect(screen.getByTestId("studio-line-3")).toHaveAttribute("data-state", "selected");
   });
+
+  it("opens a details card when an already-imported line is clicked instead of doing nothing", async () => {
+    render(<StatementStudioPage />);
+    await waitFor(() => screen.getByTestId("studio-line-1"));
+
+    fireEvent.click(screen.getByTestId("studio-line-1"));
+
+    const details = await screen.findByTestId("imported-line-details");
+    expect(details).toHaveTextContent("Imported as row #1");
+    expect(details).toHaveTextContent("Foodpanda");
+    expect(screen.getByTestId("studio-line-1")).toHaveAttribute("data-state", "inspected");
+
+    fireEvent.click(screen.getByRole("button", { name: /Close details/i }));
+    expect(screen.queryByTestId("imported-line-details")).not.toBeInTheDocument();
+  });
+
+  it("zooms the document in and out with the zoom controls", async () => {
+    render(<StatementStudioPage />);
+    await waitFor(() => screen.getByTestId("studio-line-1"));
+
+    const widthOf = () =>
+      parseFloat((screen.getByTestId("studio-page-1") as HTMLElement).style.width);
+    const before = widthOf();
+    expect(screen.getByTestId("studio-zoom-level")).toHaveTextContent("100%");
+
+    fireEvent.click(screen.getByRole("button", { name: /Zoom in/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId("studio-zoom-level")).toHaveTextContent("125%");
+      expect(widthOf()).toBeGreaterThan(before);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Fit to width/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId("studio-zoom-level")).toHaveTextContent("100%");
+    });
+
+    // Ctrl + scroll zooms too (happy-dom drops ctrlKey from the init dict, so set it explicitly)
+    const wheel = new WheelEvent("wheel", {
+      deltaY: -100,
+      bubbles: true,
+      cancelable: true,
+    });
+    Object.defineProperty(wheel, "ctrlKey", { value: true });
+    fireEvent(screen.getByTestId("studio-scroll-area"), wheel);
+    await waitFor(() => {
+      expect(screen.getByTestId("studio-zoom-level")).toHaveTextContent("110%");
+    });
+    expect(wheel.defaultPrevented).toBe(true);
+  });
+
+  it("explains when every line was already imported", async () => {
+    const session = useImportStudioStore.getState().session!;
+    useImportStudioStore.getState().setSession({
+      ...session,
+      rawLines: [
+        line(1, "2026-11-01 Payment to Foodpanda 245.50", 700, "matched", 0),
+      ],
+    });
+    render(<StatementStudioPage />);
+
+    expect(await screen.findByText("Nothing was missed")).toBeInTheDocument();
+  });
 });

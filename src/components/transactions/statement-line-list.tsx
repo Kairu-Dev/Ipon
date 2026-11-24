@@ -28,6 +28,8 @@ interface StatementLineListProps {
   flaggedTokens: GrammarToken[] | null;
   matchByLineIndex: Map<number, RuleMatchCandidate>;
   onFlagLine: (index: number) => void;
+  /** Optional: called when a line that is already imported is clicked. */
+  onSelectImportedLine?: (index: number) => void;
   className?: string;
 }
 
@@ -38,6 +40,7 @@ export function StatementLineList({
   flaggedTokens,
   matchByLineIndex,
   onFlagLine,
+  onSelectImportedLine,
   className,
 }: StatementLineListProps) {
   return (
@@ -57,11 +60,12 @@ export function StatementLineList({
             key={line.lineNumber}
             data-testid={`raw-line-item-${line.lineNumber}`}
             onClick={() => {
-              if (!isMatched) onFlagLine(idx);
+              if (isMatched) onSelectImportedLine?.(idx);
+              else onFlagLine(idx);
             }}
             className={cn(
               "p-3 rounded-xl border transition-all flex items-start justify-between gap-2.5",
-              !isMatched && "cursor-pointer",
+              (!isMatched || onSelectImportedLine) && "cursor-pointer",
               isMatched
                 ? "bg-emerald-50/60 border-emerald-300/80 text-on-surface"
                 : isFlagged

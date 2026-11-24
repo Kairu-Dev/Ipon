@@ -113,6 +113,17 @@ export const TRANSACTIONS_STRINGS = {
   STUDIO_TEXT_FALLBACK_NOTE:
     "The visual preview is available for PDF statements. Showing the extracted text lines instead.",
   STUDIO_ROWS_SO_FAR: "{count} rows ready to import",
+  STUDIO_ZOOM_IN: "Zoom in",
+  STUDIO_ZOOM_OUT: "Zoom out",
+  STUDIO_ZOOM_RESET: "Fit to width",
+  STUDIO_ZOOM_HINT: "Ctrl + scroll to zoom",
+  STUDIO_ALL_IMPORTED_TITLE: "Nothing was missed",
+  STUDIO_ALL_IMPORTED_DESC:
+    "Every transaction line on this statement was already imported. Click any green line to see how it was read, or any gray line to build a rule from it.",
+  STUDIO_IMPORTED_DETAIL_TITLE: "Imported as row #{row}",
+  STUDIO_IMPORTED_DETAIL_HINT:
+    "This line is already in your import. To change it, edit the row in the review list. To capture something else, click a dashed or gray line.",
+  STUDIO_IMPORTED_DETAIL_CLOSE: "Close details",
   STUDIO_DOC_PREVIEW_HEADING: "Document & Live Overlay Preview",
   STUDIO_BUILDER_HEADING: "Visual Rule Builder",
   STUDIO_LIVE_MATCHES_HEADING: "Live Captured Transactions ({count})",
