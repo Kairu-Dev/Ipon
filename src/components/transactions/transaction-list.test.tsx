@@ -13,6 +13,8 @@ const mockBulkDeleteTransactions = vi.fn().mockResolvedValue({
   deletedSnapshots: [],
 });
 const mockAddTransaction = vi.fn().mockResolvedValue("tx_restored");
+const mockLoadMore = vi.fn();
+let mockPaginationStatus: "Exhausted" | "CanLoadMore" = "Exhausted";
 let lastPaginatedArgs: Record<string, unknown> = {};
 
 const sampleTx: Doc<"transactions"> = {
@@ -47,8 +49,8 @@ vi.mock("convex/react", () => ({
     lastPaginatedArgs = args;
     return {
       results: [sampleTx, goalLinkedTx],
-      status: "Exhausted",
-      loadMore: vi.fn(),
+      status: mockPaginationStatus,
+      loadMore: mockLoadMore,
     };
   },
   useMutation: (m: unknown) => {
@@ -68,10 +70,11 @@ vi.mock("convex/react", () => ({
 
 afterEach(() => cleanup());
 
-describe("TransactionRow & TransactionList", () => {
+describe("TransactionRow & TransactionList (Notion Database View)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     lastPaginatedArgs = {};
+    mockPaginationStatus = "Exhausted";
   });
 
   it("renders Edit and Delete actions on regular rows and replaces them with a 'Managed in Goals' link on goal-linked rows", () => {
@@ -82,8 +85,8 @@ describe("TransactionRow & TransactionList", () => {
       <TransactionRow transaction={sampleTx} onEdit={onEdit} onDelete={onDelete} />
     );
 
-    expect(screen.getByRole("button", { name: /Edit Jollibee Lunch/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Delete Jollibee Lunch/i })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /Edit Jollibee Lunch/i })[0]).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /Delete Jollibee Lunch/i })[0]).toBeInTheDocument();
 
     rerender(
       <TransactionRow transaction={goalLinkedTx} onEdit={onEdit} onDelete={onDelete} />
@@ -91,14 +94,14 @@ describe("TransactionRow & TransactionList", () => {
 
     expect(screen.queryByRole("button", { name: /Edit Goal Deposit/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Delete Goal Deposit/i })).not.toBeInTheDocument();
-    const goalLink = screen.getByRole("link", { name: /Managed in Goals/i });
-    expect(goalLink).toHaveAttribute("href", "/dashboard/savings-goals");
+    const goalLinks = screen.getAllByRole("link", { name: /Managed in Goals/i });
+    expect(goalLinks[0]).toHaveAttribute("href", "/dashboard/savings-goals");
   });
 
   it("deletes a transaction from TransactionList, shows an Undo banner, and restores the transaction when Undo is clicked", async () => {
     render(<TransactionList />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Delete Jollibee Lunch/i }));
+    fireEvent.click(screen.getAllByRole("button", { name: /Delete Jollibee Lunch/i })[0]);
 
     await waitFor(() => {
       expect(mockDeleteTransaction).toHaveBeenCalledWith({ id: "tx_1" });
@@ -147,7 +150,7 @@ describe("TransactionRow & TransactionList", () => {
     expect(screen.getByLabelText(/Sort by/i)).toBeInTheDocument();
   });
 
-  it("supports selecting multiple transactions and bulk deleting them with Undo support", async () => {
+  it("supports selecting transactions via the integrated header checkbox and bulk deleting them with Undo support", async () => {
     render(<TransactionList />);
 
     const selectAllCheckbox = screen.getByLabelText(/Select All \(1\)/i);
@@ -167,5 +170,38 @@ describe("TransactionRow & TransactionList", () => {
     expect(
       await screen.findByText(/Deleted "Jollibee Lunch"\./i)
     ).toBeInTheDocument();
+  });
+
+  it("automatically calls loadMore when the scroll sentinel intersects viewport", () => {
+    mockPaginationStatus = "CanLoadMore";
+    let observerCallback: ((entries: Array<{ isIntersecting: boolean }>) => void) | null =
+      null;
+
+    const OriginalIntersectionObserver = globalThis.IntersectionObserver;
+    globalThis.IntersectionObserver = class {
+      constructor(cb: (entries: Array<{ isIntersecting: boolean }>) => void) {
+        observerCallback = cb;
+      }
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+      takeRecords() {
+        return [];
+      }
+      root = null;
+      rootMargin = "";
+      thresholds = [];
+    } as unknown as typeof IntersectionObserver;
+
+    try {
+      render(<TransactionList />);
+      expect(screen.getByTestId("infinite-scroll-sentinel")).toBeInTheDocument();
+      expect(observerCallback).not.toBeNull();
+
+      observerCallback!([{ isIntersecting: true }]);
+      expect(mockLoadMore).toHaveBeenCalledWith(15);
+    } finally {
+      globalThis.IntersectionObserver = OriginalIntersectionObserver;
+    }
   });
 });

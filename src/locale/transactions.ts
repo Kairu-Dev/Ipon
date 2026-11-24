@@ -79,6 +79,12 @@ export const TRANSACTIONS_STRINGS = {
   SORT_AMOUNT_ASC: "Lowest amount",
   ALL_PAYMENT_METHODS: "All Wallets",
   BTN_CLEAR_FILTERS: "Clear filters",
+  COL_TRANSACTION: "Transaction",
+  COL_CATEGORY: "Category",
+  COL_WALLET: "Wallet",
+  COL_AMOUNT: "Amount",
+  SCROLL_LOADING_MORE: "Loading more transactions...",
+  SCROLL_END_OF_LIST: "All transactions loaded",
 
   // Smart Statement Rules & Raw Line Inspector
   TAB_REVIEW_ROWS: "Review Rows",

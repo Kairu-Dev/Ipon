@@ -2,36 +2,39 @@
 
 import { useUIStore } from "@/store/ui-store";
 import { TransactionList } from "@/components/transactions";
+import { Button } from "@/components/ui/button";
+import { Plus } from "lucide-react";
 
 export default function TransactionsPage() {
   const setAddTransactionModalOpen = useUIStore((s) => s.setAddTransactionModalOpen);
   const setEditingTransaction = useUIStore((s) => s.setEditingTransaction);
 
   return (
-    <div className="flex flex-col gap-12">
-      {/* Page Header */}
-      <div className="flex items-center justify-between">
+    <div className="flex flex-col gap-5">
+      {/* Compact Notion-style Page Header */}
+      <div className="flex items-center justify-between gap-4">
         <div>
-          <h2 className="font-h2 text-h2 text-on-surface">Transactions</h2>
-          <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">
+          <h1 className="font-h1 text-2xl sm:text-h1 text-on-surface tracking-tight">
+            Transactions
+          </h1>
+          <p className="font-body-sm text-xs sm:text-body-sm text-on-surface-variant mt-0.5">
             Manage and track your income and expenses.
           </p>
         </div>
-        <button
+        <Button
+          type="button"
           onClick={() => {
             setEditingTransaction(null);
             setAddTransactionModalOpen(true);
           }}
-          className="bg-primary text-on-primary font-label-md text-label-md px-6 py-3 rounded-lg flex items-center gap-2 hover:bg-primary-container transition-colors shadow-sm active:scale-95"
+          className="min-h-10 px-4 py-2 rounded-lg bg-primary text-on-primary font-label-md text-xs sm:text-sm flex items-center gap-1.5 hover:bg-primary-container transition-colors shadow-2xs"
         >
-          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-            add
-          </span>
-          Log Transaction
-        </button>
+          <Plus className="w-4 h-4" />
+          <span>Log Transaction</span>
+        </Button>
       </div>
 
-      {/* Dynamic transaction list with filters and pagination */}
+      {/* Notion-style database view with inline property pills & infinite scroll */}
       <TransactionList />
     </div>
   );
