@@ -27,9 +27,10 @@ import {
 } from "@/lib/import/parse-statement-csv";
 import {
   parseReceiptOcrText,
-  parseStatementLines,
+  parseStatementLinesWithMeta,
   extractPdfStatementRows,
   recognizeImageTextLocally,
+  RawStatementLineInfo,
 } from "@/lib/import/local-document-parser";
 import { StagedImportReview } from "./staged-import-review";
 import {
@@ -77,6 +78,7 @@ export function AddTransactionModal() {
   const [receiptPrefillNotice, setReceiptPrefillNotice] = useState<string | null>(null);
   const [receiptUncertainFields, setReceiptUncertainFields] = useState<string[]>([]);
   const [stagedRows, setStagedRows] = useState<ParsedStatementRow[] | null>(null);
+  const [stagedRawLines, setStagedRawLines] = useState<RawStatementLineInfo[]>([]);
   const [csvSourceState, setCsvSourceState] = useState<{
     table: ParsedCsvTable;
     mapping: CsvColumnMapping;
@@ -407,6 +409,7 @@ export function AddTransactionModal() {
     }
 
     const collectedRows: ParsedStatementRow[] = [];
+    const collectedRawLines: RawStatementLineInfo[] = [];
     let detectedCsvSource: {
       table: ParsedCsvTable;
       mapping: CsvColumnMapping;
@@ -449,6 +452,19 @@ export function AddTransactionModal() {
           return;
         }
         detectedCsvSource = { table, mapping };
+        const rawCsvLines = text
+          .replace(/\r\n/g, "\n")
+          .split("\n")
+          .map((l) => l.trim())
+          .filter(Boolean);
+        rawCsvLines.forEach((lineText, idx) => {
+          collectedRawLines.push({
+            lineNumber: collectedRawLines.length + 1,
+            text: lineText,
+            status: idx < 2 ? "header" : "matched",
+            matchedRowIndex: idx >= 2 ? idx - 2 : undefined,
+          });
+        });
         collectedRows.push(...parsedRows);
       } else if (isPdf) {
         setImportProgressText(
@@ -458,12 +474,16 @@ export function AddTransactionModal() {
           )
         );
         try {
+          let extractedLinesForPdf: RawStatementLineInfo[] = [];
           const pdfRows = await extractPdfStatementRows(f, {
             availableCategories: categories.map((c) => c.value),
             availablePaymentMethods: paymentMethods,
             defaultPaymentMethod: paymentMethods.includes("GCash")
               ? "GCash"
               : paymentMethods[0],
+            onRawLinesExtracted: (lines) => {
+              extractedLinesForPdf = lines;
+            },
             onPageProgress: (pageCur, pageTot) => {
               setImportProgressText(
                 im.STATUS_EXTRACTING_STATEMENT.replace(
@@ -478,6 +498,7 @@ export function AddTransactionModal() {
             setImportProgressText(null);
             return;
           }
+          collectedRawLines.push(...extractedLinesForPdf);
           collectedRows.push(...pdfRows);
         } catch {
           setImportErrorText(im.ERR_UNREADABLE);
@@ -499,13 +520,14 @@ export function AddTransactionModal() {
         }
         try {
           const ocrText = await recognizeImageTextLocally(f);
-          const stmtRows = parseStatementLines(ocrText.split(/\r?\n/), {
+          const detailed = parseStatementLinesWithMeta(ocrText.split(/\r?\n/), {
             availableCategories: categories.map((c) => c.value),
             availablePaymentMethods: paymentMethods,
             defaultPaymentMethod: paymentMethods[0],
           });
-          if (stmtRows.length > 0) {
-            collectedRows.push(...stmtRows);
+          if (detailed.rows.length > 0) {
+            collectedRawLines.push(...detailed.rawLines);
+            collectedRows.push(...detailed.rows);
           } else {
             const single = parseReceiptOcrText(ocrText, {
               availableCategories: categories.map((c) => c.value),
@@ -530,6 +552,7 @@ export function AddTransactionModal() {
     setImportProgressText(null);
     if (collectedRows.length > 0) {
       setCsvSourceState(detectedCsvSource);
+      setStagedRawLines(collectedRawLines);
       setStagedRows(collectedRows);
     }
   };
@@ -552,6 +575,7 @@ export function AddTransactionModal() {
       setReceiptPrefillNotice(null);
       setReceiptUncertainFields([]);
       setStagedRows(null);
+      setStagedRawLines([]);
       setCsvSourceState(null);
     }
   };
@@ -572,12 +596,14 @@ export function AddTransactionModal() {
         {stagedRows ? (
           <StagedImportReview
             initialRows={stagedRows}
+            initialRawLines={stagedRawLines}
             csvSource={csvSourceState}
             progressText={importProgressText}
             categories={categories}
             paymentMethods={paymentMethods}
             onBackToManual={() => {
               setStagedRows(null);
+              setStagedRawLines([]);
               setCsvSourceState(null);
             }}
             onImportSuccess={() => {

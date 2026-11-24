@@ -73,4 +73,26 @@ export const TRANSACTIONS_STRINGS = {
   SORT_AMOUNT_ASC: "Lowest amount",
   ALL_PAYMENT_METHODS: "All Wallets",
   BTN_CLEAR_FILTERS: "Clear filters",
+
+  // Smart Statement Rules & Raw Line Inspector
+  TAB_REVIEW_ROWS: "Review Rows",
+  TAB_INSPECT_LINES: "Inspect Raw Lines & Rules",
+  INSPECTOR_SUBTITLE:
+    "Tap Flag on any unrecorded line to synthesize an extraction rule locally on your device.",
+  LINE_STATUS_MATCHED: "Matched",
+  LINE_STATUS_UNMATCHED: "Unrecorded",
+  LINE_STATUS_HEADER: "Skipped Header",
+  BTN_FLAG_MISSING_LINE: "Flag as Transaction",
+  BTN_FLAG_SHORT: "Flag",
+  RULE_SANDBOX_TITLE: "Smart Rule Preview",
+  RULE_MODE_SIMPLE_TOKENS: "Token Mode",
+  RULE_MODE_ADVANCED_REGEX: "Advanced Regex",
+  RULE_DETECTED_TOKENS_LABEL: "Detected token pattern:",
+  RULE_REGEX_INPUT_LABEL: "Custom extraction regex",
+  RULE_MATCH_COUNT: "Matches {count} line(s) in this document",
+  BTN_APPLY_INDUCED_RULE: "Capture {count} Row(s)",
+  BTN_SAVE_AS_PRESET: "Save as Preset",
+  PRESET_SELECTOR_LABEL: "Statement Preset",
+  PRESET_SAVE_PROMPT_PLACEHOLDER: "Preset name (e.g. GCash Export)",
+  BTN_CONFIRM_SAVE_PRESET: "Save Preset",
 } as const;

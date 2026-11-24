@@ -4,14 +4,23 @@ import { useState, useMemo } from "react";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "@convex/_generated/api";
 import { IMPORT_STRINGS as im } from "@/locale/import";
+import { TRANSACTIONS_STRINGS as t } from "@/locale/transactions";
 import {
   ParsedStatementRow,
   CsvColumnMapping,
   ParsedCsvTable,
   applyColumnMappingToRows,
 } from "@/lib/import/parse-statement-csv";
+import { RawStatementLineInfo } from "@/lib/import/local-document-parser";
+import {
+  loadStatementPresets,
+  saveCustomStatementPreset,
+  StatementPreset,
+} from "@/lib/import/statement-presets";
+import { evaluateRuleAcrossLines } from "@/lib/import/grammar-induction";
+import { RawLineInspector } from "./raw-line-inspector";
 import { cn } from "@/lib/utils";
-import { AlertTriangle, Check, ArrowLeft, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, Check, ArrowLeft, SlidersHorizontal, BookmarkPlus } from "lucide-react";
 
 export interface StagedImportRow extends ParsedStatementRow {
   id: string;
@@ -20,6 +29,7 @@ export interface StagedImportRow extends ParsedStatementRow {
 
 interface StagedImportReviewProps {
   initialRows: ParsedStatementRow[];
+  initialRawLines?: RawStatementLineInfo[];
   csvSource?: {
     table: ParsedCsvTable;
     mapping: CsvColumnMapping;
@@ -33,6 +43,7 @@ interface StagedImportReviewProps {
 
 export function StagedImportReview({
   initialRows,
+  initialRawLines = [],
   csvSource,
   progressText,
   categories,
@@ -49,6 +60,24 @@ export function StagedImportReview({
       selected: true,
     }))
   );
+  const [rawLines, setRawLines] = useState<RawStatementLineInfo[]>(() =>
+    initialRawLines.length > 0
+      ? initialRawLines
+      : initialRows.map((r, idx) => ({
+          lineNumber: idx + 1,
+          text: `${r.date} ${r.title} ${r.amount.toFixed(2)}`,
+          status: "matched" as const,
+          matchedRowIndex: idx,
+        }))
+  );
+  const [activeTab, setActiveTab] = useState<"rows" | "inspector">("rows");
+  const [presets, setPresets] = useState<StatementPreset[]>(() =>
+    loadStatementPresets()
+  );
+  const [selectedPresetId, setSelectedPresetId] = useState<string>("preset-default");
+  const [isSavingPreset, setIsSavingPreset] = useState(false);
+  const [presetNameInput, setPresetNameInput] = useState("");
+  const [activeCustomRegex, setActiveCustomRegex] = useState<string>("");
   const [unselectedByUser, setUnselectedByUser] = useState<Record<string, boolean>>({});
   const [selectedByUser, setSelectedByUser] = useState<Record<string, boolean>>({});
   const [isMapperOpen, setIsMapperOpen] = useState(false);
@@ -148,6 +177,87 @@ export function StagedImportReview({
 
   const selectedRows = rows.filter((r, idx) => isRowSelected(r, idx));
 
+  const handleApplyCapturedRows = (
+    capturedRows: ParsedStatementRow[],
+    matchedLineNumbers: number[],
+    regexSource: string
+  ) => {
+    setActiveCustomRegex(regexSource);
+    const startIdx = rows.length;
+    const appended: StagedImportRow[] = capturedRows.map((r, i) => ({
+      ...r,
+      id: `staged-${startIdx + i}-${Date.now()}`,
+      selected: true,
+    }));
+
+    setRows((prev) => [...prev, ...appended]);
+    const lineSet = new Set(matchedLineNumbers);
+    setRawLines((prev) =>
+      prev.map((l) =>
+        lineSet.has(l.lineNumber)
+          ? { ...l, status: "matched", matchedRowIndex: startIdx }
+          : l
+      )
+    );
+    setActiveTab("rows");
+  };
+
+  const handlePresetChange = (presetId: string) => {
+    if (presetId === "__save_new__") {
+      setIsSavingPreset(true);
+      return;
+    }
+    setSelectedPresetId(presetId);
+    const preset = presets.find((p) => p.id === presetId);
+    if (!preset) return;
+
+    if (preset.columnMapping && csvSource && mapping) {
+      handleRemapCsv({
+        dateCol: preset.columnMapping.dateCol ?? mapping.dateCol,
+        titleCol: preset.columnMapping.titleCol ?? mapping.titleCol,
+        amountCol: preset.columnMapping.amountCol ?? mapping.amountCol,
+        debitCol: preset.columnMapping.debitCol ?? mapping.debitCol,
+        creditCol: preset.columnMapping.creditCol ?? mapping.creditCol,
+      });
+    } else if (preset.customRegex && rawLines.length > 0) {
+      setActiveCustomRegex(preset.customRegex);
+      const defaultPm = paymentMethods.includes("GCash")
+        ? "GCash"
+        : paymentMethods[0] ?? "GCash";
+      const candidates = evaluateRuleAcrossLines(
+        rawLines.map((l) => l.text),
+        preset.customRegex,
+        { defaultPaymentMethod: defaultPm }
+      ).filter((c) => rawLines[c.lineIndex]?.status !== "matched");
+
+      if (candidates.length > 0) {
+        handleApplyCapturedRows(
+          candidates.map((c) => c.row),
+          candidates.map(
+            (c) => rawLines[c.lineIndex]?.lineNumber ?? c.lineIndex + 1
+          ),
+          preset.customRegex
+        );
+      }
+    }
+  };
+
+  const handleConfirmSavePreset = () => {
+    const trimmed = presetNameInput.trim();
+    if (!trimmed) return;
+    const saved = saveCustomStatementPreset({
+      name: trimmed,
+      fileType: csvSource ? "csv" : "pdf",
+      customRegex: activeCustomRegex || undefined,
+      columnMapping: mapping ?? undefined,
+    });
+    const updated = loadStatementPresets();
+    setPresets(updated);
+    setSelectedPresetId(saved.id);
+    setPresetNameInput("");
+    setIsSavingPreset(false);
+  };
+
   const saveRows = async (targetRows: StagedImportRow[]) => {
     if (targetRows.length === 0) return;
 
@@ -203,6 +313,80 @@ export function StagedImportReview({
             {im.BTN_BACK_TO_MANUAL}
           </button>
         </div>
+
+        {/* Preset Selector & Inspector Tabs */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+          <div className="flex p-1 bg-surface-container rounded-lg border border-outline-variant/30">
+            <button
+              type="button"
+              onClick={() => setActiveTab("rows")}
+              className={cn(
+                "flex-1 min-h-11 px-3 py-1.5 rounded-md font-label-xs text-xs transition-all",
+                activeTab === "rows"
+                  ? "bg-primary text-on-primary shadow-xs"
+                  : "text-secondary hover:text-on-surface"
+              )}
+            >
+              {t.TAB_REVIEW_ROWS} ({rows.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("inspector")}
+              className={cn(
+                "flex-1 min-h-11 px-3 py-1.5 rounded-md font-label-xs text-xs transition-all",
+                activeTab === "inspector"
+                  ? "bg-primary text-on-primary shadow-xs"
+                  : "text-secondary hover:text-on-surface"
+              )}
+            >
+              {t.TAB_INSPECT_LINES}
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <select
+              aria-label={t.PRESET_SELECTOR_LABEL}
+              value={selectedPresetId}
+              onChange={(e) => handlePresetChange(e.target.value)}
+              className="min-h-11 px-2.5 py-1.5 bg-white border border-outline-variant rounded-lg font-label-xs text-xs text-on-surface"
+            >
+              {presets.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+              <option value="__save_new__">Save Current as Preset...</option>
+            </select>
+          </div>
+        </div>
+
+        {isSavingPreset && (
+          <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant/60 flex items-center gap-2">
+            <input
+              type="text"
+              aria-label="New preset name"
+              value={presetNameInput}
+              onChange={(e) => setPresetNameInput(e.target.value)}
+              placeholder={t.PRESET_SAVE_PROMPT_PLACEHOLDER}
+              className="flex-1 min-h-11 px-3 py-1.5 bg-white border border-outline-variant rounded-lg font-body-sm text-xs text-on-surface"
+            />
+            <button
+              type="button"
+              onClick={handleConfirmSavePreset}
+              className="min-h-11 px-3 py-1.5 bg-primary text-on-primary rounded-lg font-label-xs text-xs flex items-center gap-1"
+            >
+              <BookmarkPlus className="w-3.5 h-3.5" />
+              {t.BTN_CONFIRM_SAVE_PRESET}
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsSavingPreset(false)}
+              className="min-h-11 px-2.5 py-1.5 bg-white border border-outline-variant rounded-lg font-label-xs text-xs text-on-surface-variant"
+            >
+              {t.INLINE_BTN_CANCEL}
+            </button>
+          </div>
+        )}
 
         {progressText && (
           <div
@@ -373,6 +557,21 @@ export function StagedImportReview({
           </div>
         )}
 
+        {activeTab === "inspector" ? (
+          <RawLineInspector
+            rawLines={rawLines}
+            defaultPaymentMethod={
+              paymentMethods.includes("GCash")
+                ? "GCash"
+                : paymentMethods[0] ?? "GCash"
+            }
+            onApplyCapturedRows={handleApplyCapturedRows}
+            onRequestSavePreset={(regex) => {
+              setActiveCustomRegex(regex);
+              setIsSavingPreset(true);
+            }}
+          />
+        ) : (
         <div className="space-y-3">
           {rows.map((row, idx) => {
             const isDup = duplicateSet.has(idx);
@@ -541,6 +740,7 @@ export function StagedImportReview({
             );
           })}
         </div>
+        )}
       </div>
 
       <div className="p-4 sm:p-6 border-t border-outline-variant/50 bg-white/50 rounded-b-2xl flex flex-col sm:flex-row gap-2">

@@ -9,6 +9,19 @@ export interface LocalParseOptions {
   defaultPaymentMethod?: string;
 }
 
+export interface RawStatementLineInfo {
+  lineNumber: number;
+  text: string;
+  status: "matched" | "unmatched" | "header";
+  matchedRowIndex?: number;
+}
+
+export interface StatementParseDetailedResult {
+  rows: ParsedStatementRow[];
+  rawLines: RawStatementLineInfo[];
+  normalizedLines: string[];
+}
+
 function inferCategoryFromText(
   text: string,
   availableCategories: string[] = []
@@ -314,41 +327,59 @@ function cleanStatementDescription(rawDesc: string): {
  * (such as GCash Transaction History PDF pages or bank statement text) into
  * structured transaction rows without any AI call.
  */
-export function parseStatementLines(
+export function parseStatementLinesWithMeta(
   rawLines: string[],
   options: LocalParseOptions = {}
-): ParsedStatementRow[] {
+): StatementParseDetailedResult {
   // Merge multi-line descriptions where a line starts with YYYY-MM-DD HH:MM AM/PM
   // and wraps across 1-2 lines before the Reference No. + Debit/Credit + Balance
   const normalizedLines: string[] = [];
+  const normalizedSourceLineIndices: number[][] = [];
+  const rawLineInfos: RawStatementLineInfo[] = [];
   let runningBalance: number | null = null;
 
-  for (const raw of rawLines) {
+  rawLines.forEach((raw, idx) => {
     const line = raw.replace(/\s+/g, " ").trim();
-    if (!line) continue;
+    if (!line) return;
+
+    const infoIndex = rawLineInfos.length;
+    const isHeader =
+      /^STARTING\s+BALANCE\s+/i.test(line) ||
+      /^(GCash Transaction History|Date and Time|ENDING BALANCE|Total Debit|Total Credit|\d{4}-\d{2}-\d{2}\s+to\s+\d{4}-\d{2}-\d{2})/i.test(
+        line
+      );
+
+    rawLineInfos.push({
+      lineNumber: idx + 1,
+      text: line,
+      status: isHeader ? "header" : "unmatched",
+    });
 
     const startBalMatch = line.match(
       /^STARTING\s+BALANCE\s+([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2}|[0-9]+\.[0-9]{2})$/i
     );
     if (startBalMatch) {
       runningBalance = parseFloat(startBalMatch[1].replace(/,/g, ""));
-      continue;
+      return;
     }
 
-    if (
-      /^(GCash Transaction History|Date and Time|ENDING BALANCE|Total Debit|Total Credit|\d{4}-\d{2}-\d{2}\s+to\s+\d{4}-\d{2}-\d{2})/i.test(
-        line
-      )
-    ) {
-      continue;
+    if (isHeader) {
+      return;
     }
 
     if (/^\d{4}-\d{2}-\d{2}(?:\s+\d{1,2}:\d{2}\s*(?:AM|PM))?/i.test(line)) {
       normalizedLines.push(line);
+      normalizedSourceLineIndices.push([infoIndex]);
     } else if (normalizedLines.length > 0) {
       normalizedLines[normalizedLines.length - 1] += ` ${line}`;
+      normalizedSourceLineIndices[normalizedSourceLineIndices.length - 1].push(
+        infoIndex
+      );
+    } else {
+      normalizedLines.push(line);
+      normalizedSourceLineIndices.push([infoIndex]);
     }
-  }
+  });
 
   const results: ParsedStatementRow[] = [];
 
@@ -362,7 +393,9 @@ export function parseStatementLines(
   const simpleRowRegex =
     /^(\d{4}-\d{2}-\d{2})(?:\s+\d{1,2}:\d{2}\s*(?:AM|PM))?\s+(.+?)\s+(-?[0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2}|-?[0-9]+\.[0-9]{2})$/i;
 
-  for (const line of normalizedLines) {
+  for (let nIdx = 0; nIdx < normalizedLines.length; nIdx++) {
+    const line = normalizedLines[nIdx];
+    const sourceInfoIndices = normalizedSourceLineIndices[nIdx] ?? [];
     const match = line.match(rowRegex);
     if (match) {
       const date = match[1];
@@ -413,6 +446,7 @@ export function parseStatementLines(
       if (!category) uncertainFields.push("category");
       if (!paymentMethod) uncertainFields.push("paymentMethod");
 
+      const rowIndex = results.length;
       results.push({
         type,
         title,
@@ -423,6 +457,12 @@ export function parseStatementLines(
         note,
         uncertainFields,
       });
+      for (const infoIdx of sourceInfoIndices) {
+        if (rawLineInfos[infoIdx]) {
+          rawLineInfos[infoIdx].status = "matched";
+          rawLineInfos[infoIdx].matchedRowIndex = rowIndex;
+        }
+      }
       continue;
     }
 
@@ -448,6 +488,7 @@ export function parseStatementLines(
       if (!category) uncertainFields.push("category");
       if (!paymentMethod) uncertainFields.push("paymentMethod");
 
+      const rowIndex = results.length;
       results.push({
         type,
         title,
@@ -457,23 +498,44 @@ export function parseStatementLines(
         paymentMethod,
         uncertainFields,
       });
+      for (const infoIdx of sourceInfoIndices) {
+        if (rawLineInfos[infoIdx]) {
+          rawLineInfos[infoIdx].status = "matched";
+          rawLineInfos[infoIdx].matchedRowIndex = rowIndex;
+        }
+      }
     }
   }
 
-  return results;
+  return {
+    rows: results,
+    rawLines: rawLineInfos,
+    normalizedLines,
+  };
+}
+
+export function parseStatementLines(
+  rawLines: string[],
+  options: LocalParseOptions = {}
+): ParsedStatementRow[] {
+  return parseStatementLinesWithMeta(rawLines, options).rows;
 }
 
 export interface PdfExtractionOptions extends LocalParseOptions {
+  yTolerance?: number;
   onPageProgress?: (current: number, total: number) => void;
+  onRawLinesExtracted?: (rawLines: RawStatementLineInfo[]) => void;
   extractPageLines?: (
     file: File,
-    onProgress?: (current: number, total: number) => void
+    onProgress?: (current: number, total: number) => void,
+    yTolerance?: number
   ) => Promise<string[][]>;
 }
 
 async function defaultPdfJsExtractPageLines(
   file: File,
-  onProgress?: (current: number, total: number) => void
+  onProgress?: (current: number, total: number) => void,
+  yTolerance = 4.5
 ): Promise<string[][]> {
   const pdfjs = await import("pdfjs-dist");
   // Run in-thread in browser without external CDN worker fetch if workerSrc not configured
@@ -493,7 +555,7 @@ async function defaultPdfJsExtractPageLines(
     const page = await pdfDoc.getPage(pageNum);
     const textContent = await page.getTextContent();
 
-    // Group items by Y coordinate (within 3pt tolerance) and sort by X coordinate
+    // Group items by Y coordinate (within yTolerance pt) and sort by X coordinate
     const lineBuckets: Array<{
       y: number;
       items: Array<{ x: number; str: string }>;
@@ -507,8 +569,8 @@ async function defaultPdfJsExtractPageLines(
       const x = transform?.[4] ?? 0;
       const y = transform?.[5] ?? 0;
 
-      // Group items by Y coordinate (within 4.5pt tolerance to capture slightly offset table cells) and sort by X coordinate
-      let bucket = lineBuckets.find((b) => Math.abs(b.y - y) <= 4.5);
+      // Group items by Y coordinate (within yTolerance pt tolerance to capture slightly offset table cells) and sort by X coordinate
+      let bucket = lineBuckets.find((b) => Math.abs(b.y - y) <= yTolerance);
       if (!bucket) {
         bucket = { y, items: [] };
         lineBuckets.push(bucket);
@@ -539,9 +601,15 @@ export async function extractPdfStatementRows(
   options: PdfExtractionOptions = {}
 ): Promise<ParsedStatementRow[]> {
   const extractor = options.extractPageLines ?? defaultPdfJsExtractPageLines;
-  const pagesLines = await extractor(file, options.onPageProgress);
+  const pagesLines = await extractor(
+    file,
+    options.onPageProgress,
+    options.yTolerance ?? 4.5
+  );
   const allLines = pagesLines.flat();
-  return parseStatementLines(allLines, options);
+  const detailed = parseStatementLinesWithMeta(allLines, options);
+  options.onRawLinesExtracted?.(detailed.rawLines);
+  return detailed.rows;
 }
 
 /**

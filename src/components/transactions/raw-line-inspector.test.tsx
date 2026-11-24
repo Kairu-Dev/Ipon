@@ -1,0 +1,87 @@
+import "@testing-library/jest-dom";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { RawLineInspector } from "./raw-line-inspector";
+import { RawStatementLineInfo } from "@/lib/import/local-document-parser";
+
+describe("RawLineInspector & RegexSandboxCard", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  const sampleRawLines: RawStatementLineInfo[] = [
+    {
+      lineNumber: 1,
+      text: "GCash Transaction History",
+      status: "header",
+    },
+    {
+      lineNumber: 2,
+      text: "2026-11-01 10:00 AM Payment to Jollibee 9001122331 199.00 1801.00",
+      status: "matched",
+      matchedRowIndex: 0,
+    },
+    {
+      lineNumber: 3,
+      text: "Nov 05, 2026 Monthly Salary Credit 12000.00",
+      status: "unmatched",
+    },
+  ];
+
+  it("renders raw lines with color-coded statuses and >= 44px touch-friendly flag buttons", () => {
+    const onApply = vi.fn();
+    render(
+      <RawLineInspector
+        rawLines={sampleRawLines}
+        onApplyCapturedRows={onApply}
+      />
+    );
+
+    expect(screen.getByText("Skipped Header")).toBeInTheDocument();
+    expect(screen.getByText(/Matched \(#1\)/i)).toBeInTheDocument();
+    expect(screen.getByText("Unrecorded")).toBeInTheDocument();
+
+    const flagBtn = screen.getByRole("button", {
+      name: /Flag as Transaction 3/i,
+    });
+    expect(flagBtn.className).toContain("min-h-11");
+    expect(flagBtn.className).toContain("min-w-11");
+  });
+
+  it("synthesizes a rule with token chips when an unrecorded line is flagged and captures the row", () => {
+    const onApply = vi.fn();
+    render(
+      <RawLineInspector
+        rawLines={sampleRawLines}
+        onApplyCapturedRows={onApply}
+      />
+    );
+
+    const flagBtn = screen.getByRole("button", {
+      name: /Flag as Transaction 3/i,
+    });
+    fireEvent.click(flagBtn);
+
+    expect(screen.getByTestId("regex-sandbox-card")).toBeInTheDocument();
+    expect(screen.getByTestId("token-chips-list")).toHaveTextContent("[Date]");
+    expect(screen.getByTestId("token-chips-list")).toHaveTextContent("[Title]");
+    expect(screen.getByTestId("token-chips-list")).toHaveTextContent("[Amount]");
+    expect(screen.getByTestId("live-match-counter")).toHaveTextContent(
+      /Matches 1 line\(s\) in this document/i
+    );
+
+    const applyBtn = screen.getByRole("button", { name: /Capture 1 Row\(s\)/i });
+    fireEvent.click(applyBtn);
+
+    expect(onApply).toHaveBeenCalledTimes(1);
+    const [capturedRows, matchedLineNumbers] = onApply.mock.calls[0];
+    expect(capturedRows).toHaveLength(1);
+    expect(capturedRows[0]).toMatchObject({
+      date: "2026-11-05",
+      title: "Monthly Salary Credit",
+      amount: 12000,
+      type: "income",
+    });
+    expect(matchedLineNumbers).toEqual([3]);
+  });
+});

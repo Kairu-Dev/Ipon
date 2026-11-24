@@ -197,4 +197,108 @@ Date and Time,Description,Reference No.,Debit,Credit,Balance
     });
     expect(screen.getByLabelText("Title")).toBeInTheDocument();
   });
+
+  it("allows inspecting raw statement lines, flagging an unrecorded line to induce a rule, saving a preset, and importing captured rows", async () => {
+    mockExtractPdfStatementRows.mockImplementationOnce(
+      async (_file: File, options?: { onRawLinesExtracted?: (lines: unknown[]) => void }) => {
+        options?.onRawLinesExtracted?.([
+          {
+            lineNumber: 1,
+            text: "GCash Transaction History",
+            status: "header",
+          },
+          {
+            lineNumber: 2,
+            text: "2026-11-01 12:19 PM Payment to Foodpanda 0000100000001 245.50 1754.50",
+            status: "matched",
+            matchedRowIndex: 0,
+          },
+          {
+            lineNumber: 3,
+            text: "Nov 05, 2026 Monthly Salary Credit 12000.00",
+            status: "unmatched",
+          },
+        ]);
+        return [
+          {
+            type: "expense",
+            title: "Foodpanda",
+            amount: 245.5,
+            date: "2026-11-01",
+            category: "Food & Dining",
+            paymentMethod: "GCash",
+            uncertainFields: [],
+          },
+        ];
+      }
+    );
+
+    render(<AddTransactionModal />);
+
+    const statementInput = screen.getByTestId("statement-file-input") as HTMLInputElement;
+    const pdfFile = new File(["%PDF-1.4"], "statement.pdf", {
+      type: "application/pdf",
+    });
+    fireEvent.change(statementInput, { target: { files: [pdfFile] } });
+
+    await waitFor(() => {
+      expect(screen.getByText("Review Imported Transactions")).toBeInTheDocument();
+    });
+
+    // Switch to Raw Lines Inspector tab
+    const inspectTab = screen.getByRole("button", {
+      name: /Inspect Raw Lines & Rules/i,
+    });
+    fireEvent.click(inspectTab);
+
+    expect(screen.getByTestId("raw-line-inspector")).toBeInTheDocument();
+
+    // Flag the unrecorded salary line (Line 3)
+    const flagBtn = screen.getByRole("button", {
+      name: /Flag as Transaction 3/i,
+    });
+    fireEvent.click(flagBtn);
+
+    expect(screen.getByTestId("regex-sandbox-card")).toBeInTheDocument();
+
+    // Save as a custom preset
+    const savePresetBtn = screen.getByRole("button", {
+      name: /Save as Preset/i,
+    });
+    fireEvent.click(savePresetBtn);
+
+    const presetNameInput = screen.getByLabelText("New preset name");
+    fireEvent.change(presetNameInput, { target: { value: "My Salary Format" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Save Preset$/i }));
+
+    const presetSelect = screen.getByLabelText("Statement Preset") as HTMLSelectElement;
+    expect(
+      Array.from(presetSelect.options).some((o) => o.text === "My Salary Format")
+    ).toBe(true);
+
+    // Apply the induced rule to capture the salary row
+    const captureBtn = screen.getByRole("button", {
+      name: /Capture 1 Row\(s\)/i,
+    });
+    fireEvent.click(captureBtn);
+
+    // Now back on Review Rows tab with 2 rows
+    const importBtn = screen.getByRole("button", {
+      name: /Import Selected \(2\)/i,
+    });
+    fireEvent.click(importBtn);
+
+    await waitFor(() => {
+      expect(mockAddTransaction).toHaveBeenCalledTimes(2);
+    });
+    expect(mockAddTransaction).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        title: "Monthly Salary Credit",
+        amount: 12000,
+        date: "2026-11-05",
+        type: "income",
+      })
+    );
+  });
 });
