@@ -94,26 +94,28 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           </div>
 
           {/* Canvas content skeleton */}
-          <main className="flex-1 p-6 md:p-8 space-y-8 overflow-y-auto max-w-[1280px] w-full mx-auto">
-            {/* Header placeholder */}
-            <div className="space-y-2">
-              <div className="h-8 w-44 bg-slate-200 dark:bg-slate-800 rounded-lg animate-pulse" />
-              <p className="sr-only">Loading your dashboard…</p>
-              <div className="h-4 w-64 bg-slate-100 dark:bg-slate-800/60 rounded animate-pulse" />
-            </div>
+          <main className="flex-1 p-6 md:p-8 overflow-y-auto w-full">
+            <div className="w-full max-w-[1600px] mx-auto space-y-8">
+              {/* Header placeholder */}
+              <div className="space-y-2">
+                <div className="h-8 w-44 bg-slate-200 dark:bg-slate-800 rounded-lg animate-pulse" />
+                <p className="sr-only">Loading your dashboard…</p>
+                <div className="h-4 w-64 bg-slate-100 dark:bg-slate-800/60 rounded animate-pulse" />
+              </div>
 
-            {/* 3 Metric Cards Skeleton */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="h-32 bg-slate-50 dark:bg-slate-800/30 border border-slate-200/60 dark:border-slate-800/60 rounded-2xl p-6 space-y-4 animate-pulse">
-                  <div className="h-4 w-24 bg-slate-200 dark:bg-slate-700/60 rounded" />
-                  <div className="h-8 w-36 bg-slate-200 dark:bg-slate-700/60 rounded-lg" />
-                </div>
-              ))}
-            </div>
+              {/* 3 Metric Cards Skeleton */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="h-32 bg-slate-50 dark:bg-slate-800/30 border border-slate-200/60 dark:border-slate-800/60 rounded-2xl p-6 space-y-4 animate-pulse">
+                    <div className="h-4 w-24 bg-slate-200 dark:bg-slate-700/60 rounded" />
+                    <div className="h-8 w-36 bg-slate-200 dark:bg-slate-700/60 rounded-lg" />
+                  </div>
+                ))}
+              </div>
 
-            {/* Content Table / Chart Preview Skeleton */}
-            <div className="h-72 bg-slate-50 dark:bg-slate-800/30 border border-slate-200/60 dark:border-slate-800/60 rounded-2xl p-6 animate-pulse" />
+              {/* Content Table / Chart Preview Skeleton */}
+              <div className="h-72 bg-slate-50 dark:bg-slate-800/30 border border-slate-200/60 dark:border-slate-800/60 rounded-2xl p-6 animate-pulse" />
+            </div>
           </main>
         </div>
       </div>
@@ -189,8 +191,13 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       </nav>
 
       {/* Main Content Canvas */}
-      <main className="md:ml-64 pt-4 md:pt-20 px-4 md:px-8 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] md:pb-8 h-full overflow-y-auto overflow-x-hidden max-w-[1280px] mx-auto space-y-8 md:space-y-10">
-        {children}
+      <main
+        data-testid="dashboard-main-canvas"
+        className="md:ml-64 pt-4 md:pt-20 px-4 sm:px-6 md:px-8 lg:px-10 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] md:pb-8 h-full overflow-y-auto overflow-x-hidden"
+      >
+        <div className="w-full max-w-[1600px] mx-auto space-y-8 md:space-y-10">
+          {children}
+        </div>
       </main>
 
       {/* Mobile Floating Quick-Add Action (above bottom nav) */}

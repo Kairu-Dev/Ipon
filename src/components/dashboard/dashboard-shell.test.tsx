@@ -131,4 +131,14 @@ describe("DashboardShell", () => {
       "/dashboard/settings"
     );
   });
+
+  it("uses full-width scroll canvas after sidebar offset without conflicting mx-auto and md:ml-64 on main", () => {
+    mockUseConvexAuth.mockReturnValue({ isAuthenticated: true, isLoading: false });
+    render(<DashboardShell>Content</DashboardShell>);
+
+    const mainCanvas = screen.getByTestId("dashboard-main-canvas");
+    expect(mainCanvas.className).toContain("md:ml-64");
+    expect(mainCanvas.className).not.toContain("mx-auto");
+    expect(mainCanvas.className).not.toContain("max-w-[1280px]");
+  });
 });

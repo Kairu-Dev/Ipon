@@ -132,7 +132,7 @@ export default function SettingsPage() {
   const aiSuggestions = currentUser?.aiSuggestions ?? true;
 
   return (
-    <div className="space-y-8 max-w-4xl pb-16">
+    <div className="space-y-8 w-full pb-16">
       {/* Page Header */}
       <section className="space-y-1">
         <h1 className="font-h1 text-h1 text-on-surface">Settings</h1>
