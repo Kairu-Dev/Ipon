@@ -5,6 +5,7 @@ import {
   InducedRule,
   RuleMatchCandidate,
 } from "@/lib/import/grammar-induction";
+import { ParsedStatementRow } from "@/lib/import/parse-statement-csv";
 import { TRANSACTIONS_STRINGS as t } from "@/locale/transactions";
 import { Check, Code2, Sparkles } from "lucide-react";
 
@@ -13,6 +14,9 @@ interface RegexSandboxCardProps {
   regexSource: string;
   onRegexChange: (nextRegex: string) => void;
   matches: RuleMatchCandidate[];
+  categories?: readonly { value: string; label: string }[];
+  previewOverride?: Partial<ParsedStatementRow>;
+  onPreviewOverrideChange?: (patch: Partial<ParsedStatementRow>) => void;
   onApplyRule: () => void;
   onSavePresetClick?: () => void;
 }
@@ -22,10 +26,22 @@ export function RegexSandboxCard({
   regexSource,
   onRegexChange,
   matches,
+  categories = [],
+  previewOverride = {},
+  onPreviewOverrideChange,
   onApplyRule,
   onSavePresetClick,
 }: RegexSandboxCardProps) {
   const [isAdvancedMode, setIsAdvancedMode] = useState(false);
+
+  const firstCandidate = matches[0]?.row;
+  const previewTitle = previewOverride.title ?? firstCandidate?.title ?? "";
+  const previewAmount =
+    previewOverride.amount !== undefined
+      ? previewOverride.amount
+      : (firstCandidate?.amount ?? 0);
+  const previewCategory =
+    previewOverride.category ?? firstCandidate?.category ?? "";
 
   return (
     <div
@@ -71,6 +87,61 @@ export function RegexSandboxCard({
           ))}
         </div>
       </div>
+
+      {/* Editable Preview of the Captured Row */}
+      {firstCandidate && (
+        <div className="p-2.5 rounded-xl bg-white border border-outline-variant/60 space-y-2">
+          <span className="font-label-xs text-[11px] text-on-surface-variant block">
+            {t.RULE_PREVIEW_ROW_LABEL}
+          </span>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input
+              type="text"
+              aria-label="Preview row title"
+              value={previewTitle}
+              onChange={(e) =>
+                onPreviewOverrideChange?.({
+                  ...previewOverride,
+                  title: e.target.value,
+                })
+              }
+              className="w-full min-h-11 px-2.5 py-1.5 bg-white border border-outline-variant rounded-lg font-body-sm text-xs text-on-surface"
+            />
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              aria-label="Preview row amount"
+              value={previewAmount || ""}
+              onChange={(e) =>
+                onPreviewOverrideChange?.({
+                  ...previewOverride,
+                  amount: parseFloat(e.target.value) || 0,
+                })
+              }
+              className="w-full min-h-11 px-2.5 py-1.5 bg-white border border-outline-variant rounded-lg font-body-sm text-xs text-on-surface"
+            />
+            <select
+              aria-label="Preview row category"
+              value={previewCategory}
+              onChange={(e) =>
+                onPreviewOverrideChange?.({
+                  ...previewOverride,
+                  category: e.target.value,
+                })
+              }
+              className="w-full min-h-11 px-2 py-1.5 bg-white border border-outline-variant rounded-lg font-body-sm text-xs text-on-surface"
+            >
+              <option value="">{t.PLACEHOLDER_SELECT}</option>
+              {categories.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
 
       {isAdvancedMode && (
         <div className="space-y-1">

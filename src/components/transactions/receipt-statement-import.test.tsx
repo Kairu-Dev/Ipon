@@ -301,4 +301,103 @@ Date and Time,Description,Reference No.,Debit,Credit,Balance
       })
     );
   });
+
+  it("assigns distinct matchedRowIndex values (#2, #3) when capturing multiple rows and supports preset reset and deletion", async () => {
+    mockExtractPdfStatementRows.mockImplementationOnce(
+      async (_file: File, options?: { onRawLinesExtracted?: (lines: unknown[]) => void }) => {
+        options?.onRawLinesExtracted?.([
+          {
+            lineNumber: 1,
+            text: "2026-11-01 12:19 PM Payment to Foodpanda 0000100000001 245.50 1754.50",
+            status: "matched",
+            matchedRowIndex: 0,
+          },
+          {
+            lineNumber: 2,
+            text: "Nov 05, 2026 Monthly Salary Credit 12000.00",
+            status: "unmatched",
+          },
+          {
+            lineNumber: 3,
+            text: "Nov 06, 2026 GrabCar Ride 320.00",
+            status: "unmatched",
+          },
+        ]);
+        return [
+          {
+            type: "expense",
+            title: "Foodpanda",
+            amount: 245.5,
+            date: "2026-11-01",
+            category: "Food & Dining",
+            paymentMethod: "GCash",
+            uncertainFields: [],
+          },
+        ];
+      }
+    );
+
+    render(<AddTransactionModal />);
+
+    const statementInput = screen.getByTestId("statement-file-input") as HTMLInputElement;
+    const pdfFile = new File(["%PDF-1.4"], "statement.pdf", {
+      type: "application/pdf",
+    });
+    fireEvent.change(statementInput, { target: { files: [pdfFile] } });
+
+    await waitFor(() => {
+      expect(screen.getByText("Review Imported Transactions")).toBeInTheDocument();
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Inspect Raw Lines & Rules/i })
+    );
+
+    // Flag Line 2 (also matches Line 3)
+    fireEvent.click(
+      screen.getByRole("button", { name: /Flag as Transaction 2/i })
+    );
+
+    // Save custom preset
+    fireEvent.click(screen.getByRole("button", { name: /Save as Preset/i }));
+    fireEvent.change(screen.getByLabelText("New preset name"), {
+      target: { value: "Custom Dual Rule" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Save Preset$/i }));
+
+    // Capture both rows
+    fireEvent.click(
+      screen.getByRole("button", { name: /Capture 2 Row\(s\)/i })
+    );
+
+    // Re-open inspector and verify L2 -> Matched (#2) and L3 -> Matched (#3)
+    fireEvent.click(
+      screen.getByRole("button", { name: /Inspect Raw Lines & Rules/i })
+    );
+    expect(screen.getByText("Matched (#2)")).toBeInTheDocument();
+    expect(screen.getByText("Matched (#3)")).toBeInTheDocument();
+
+    // Switching back to Default Auto-Detect resets captured rows back to initial 1 row
+    const presetSelect = screen.getByLabelText("Statement Preset") as HTMLSelectElement;
+    fireEvent.change(presetSelect, { target: { value: "preset-default" } });
+    expect(
+      screen.getByRole("button", { name: /Review Rows \(1\)/i })
+    ).toBeInTheDocument();
+
+    // Select custom preset again and delete it via the UI delete button
+    const customOpt = Array.from(presetSelect.options).find(
+      (o) => o.text === "Custom Dual Rule"
+    );
+    expect(customOpt).toBeDefined();
+    fireEvent.change(presetSelect, { target: { value: customOpt!.value } });
+
+    const deletePresetBtn = screen.getByRole("button", {
+      name: /Delete preset/i,
+    });
+    fireEvent.click(deletePresetBtn);
+
+    expect(
+      Array.from(presetSelect.options).some((o) => o.text === "Custom Dual Rule")
+    ).toBe(false);
+  });
 });

@@ -81,4 +81,29 @@ describe("grammar-induction", () => {
     const matches = evaluateRuleAcrossLines(["2026-11-01 Test 100.00"], "([unclosed");
     expect(matches).toEqual([]);
   });
+
+  it("rejects out-of-range calendar dates (e.g. 99/99/2026, Nov 99, 2026, 2026-02-31) and handles negative currency prefix -₱100.00", () => {
+    const tokens = tokenizeStatementLine("2026-11-05 Coffee -₱150.25");
+    expect(tokens.map((t) => t.type)).toEqual(["DATE", "TEXT", "AMOUNT"]);
+
+    const rule = synthesizeRuleFromLine("2026-11-05 Coffee -₱150.25");
+    const validMatches = evaluateRuleAcrossLines(["2026-11-05 Coffee -₱150.25"], rule.regexSource);
+    expect(validMatches).toHaveLength(1);
+    expect(validMatches[0].row.amount).toBe(150.25);
+    expect(validMatches[0].row.type).toBe("expense");
+
+    const invalidDateMatches = evaluateRuleAcrossLines(
+      ["99/99/2026 Invalid Date 100.00", "2026-02-31 Impossible Feb 100.00"],
+      rule.regexSource
+    );
+    expect(invalidDateMatches[0].row.uncertainFields).toContain("date");
+    expect(invalidDateMatches[1].row.uncertainFields).toContain("date");
+  });
+
+  it("rejects ReDoS nested quantifier regex patterns and lines over 500 chars", () => {
+    const evilRegex = "^(a+)+$";
+    const longLine = "a".repeat(600);
+    expect(evaluateRuleAcrossLines(["aaaa!"], evilRegex)).toEqual([]);
+    expect(evaluateRuleAcrossLines([longLine], "^(?<title>.+)$")).toEqual([]);
+  });
 });

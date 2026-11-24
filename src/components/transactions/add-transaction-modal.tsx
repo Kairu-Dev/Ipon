@@ -452,17 +452,26 @@ export function AddTransactionModal() {
           return;
         }
         detectedCsvSource = { table, mapping };
-        const rawCsvLines = text
-          .replace(/\r\n/g, "\n")
-          .split("\n")
-          .map((l) => l.trim())
-          .filter(Boolean);
+        const rawCsvLines =
+          table.rawLines ??
+          text
+            .replace(/\r\n/g, "\n")
+            .split("\n")
+            .map((l) => l.trim())
+            .filter(Boolean);
+        const headerIdx = table.headerLineIndex ?? 0;
+        const baseRowOffset = collectedRows.length;
+        let dataRowCounter = 0;
         rawCsvLines.forEach((lineText, idx) => {
+          const isHeaderLine = idx <= headerIdx;
+          const isMatchedRow = !isHeaderLine && dataRowCounter < parsedRows.length;
+          const matchedIdx = isMatchedRow ? baseRowOffset + dataRowCounter : undefined;
+          if (!isHeaderLine) dataRowCounter++;
           collectedRawLines.push({
             lineNumber: collectedRawLines.length + 1,
             text: lineText,
-            status: idx < 2 ? "header" : "matched",
-            matchedRowIndex: idx >= 2 ? idx - 2 : undefined,
+            status: isHeaderLine ? "header" : isMatchedRow ? "matched" : "unmatched",
+            matchedRowIndex: matchedIdx,
           });
         });
         collectedRows.push(...parsedRows);
@@ -498,7 +507,18 @@ export function AddTransactionModal() {
             setImportProgressText(null);
             return;
           }
-          collectedRawLines.push(...extractedLinesForPdf);
+          const lineOffset = collectedRawLines.length;
+          const rowOffset = collectedRows.length;
+          collectedRawLines.push(
+            ...extractedLinesForPdf.map((l) => ({
+              ...l,
+              lineNumber: l.lineNumber + lineOffset,
+              matchedRowIndex:
+                l.matchedRowIndex !== undefined
+                  ? l.matchedRowIndex + rowOffset
+                  : undefined,
+            }))
+          );
           collectedRows.push(...pdfRows);
         } catch {
           setImportErrorText(im.ERR_UNREADABLE);
@@ -526,7 +546,18 @@ export function AddTransactionModal() {
             defaultPaymentMethod: paymentMethods[0],
           });
           if (detailed.rows.length > 0) {
-            collectedRawLines.push(...detailed.rawLines);
+            const lineOffset = collectedRawLines.length;
+            const rowOffset = collectedRows.length;
+            collectedRawLines.push(
+              ...detailed.rawLines.map((l) => ({
+                ...l,
+                lineNumber: l.lineNumber + lineOffset,
+                matchedRowIndex:
+                  l.matchedRowIndex !== undefined
+                    ? l.matchedRowIndex + rowOffset
+                    : undefined,
+              }))
+            );
             collectedRows.push(...detailed.rows);
           } else {
             const single = parseReceiptOcrText(ocrText, {
@@ -768,7 +799,7 @@ export function AddTransactionModal() {
                 <button
                   type="button"
                   onClick={() => void handleToggleConverter()}
-                  className="min-h-9 px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant/50 text-primary font-label-xs flex items-center gap-1.5 hover:bg-surface-container transition-colors"
+                  className="min-h-11 px-3 py-1.5 rounded-full bg-surface-container-low border border-outline-variant/50 text-primary font-label-xs flex items-center gap-1.5 hover:bg-surface-container transition-colors"
                 >
                   <ArrowRightLeft className="w-3.5 h-3.5" />
                   {isConverterOpen ? t.BTN_HIDE_CONVERTER : t.BTN_CONVERT_CURRENCY}
@@ -858,7 +889,7 @@ export function AddTransactionModal() {
                           value={customRateOverride}
                           onChange={(e) => handleCustomRateChange(e.target.value)}
                           placeholder="e.g. 58.50"
-                          className="w-full min-h-10 px-3 py-1.5 bg-white border border-outline-variant rounded-lg font-body-sm text-on-surface"
+                          className="w-full min-h-11 px-3 py-1.5 bg-white border border-outline-variant rounded-lg font-body-sm text-on-surface"
                         />
                       </div>
                     )}

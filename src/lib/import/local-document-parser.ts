@@ -2,6 +2,7 @@ import {
   ParsedStatementRow,
   UncertainCsvField,
 } from "./parse-statement-csv";
+import { normalizeDateToken } from "./grammar-induction";
 
 export interface LocalParseOptions {
   availableCategories?: string[];
@@ -105,50 +106,7 @@ function inferPaymentMethodFromText(
 }
 
 function extractDateFromText(text: string): string {
-  // 1. YYYY-MM-DD or YYYY/MM/DD
-  const isoMatch = text.match(/\b(20\d{2})[-/](0[1-9]|1[0-2])[-/](0[1-9]|[12]\d|3[01])\b/);
-  if (isoMatch) {
-    return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
-  }
-
-  // 2. MM/DD/YYYY or DD/MM/YYYY
-  const slashMatch = text.match(/\b(\d{1,2})[-/](\d{1,2})[-/](20\d{2})\b/);
-  if (slashMatch) {
-    const p1 = parseInt(slashMatch[1], 10);
-    const p2 = parseInt(slashMatch[2], 10);
-    const year = slashMatch[3];
-    const month = p1 > 12 ? p2 : p1;
-    const day = p1 > 12 ? p1 : p2;
-    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-      return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-    }
-  }
-
-  // 3. Month Name DD, YYYY (e.g. Nov 20, 2026)
-  const monthNames: Record<string, string> = {
-    jan: "01",
-    feb: "02",
-    mar: "03",
-    apr: "04",
-    may: "05",
-    jun: "06",
-    jul: "07",
-    aug: "08",
-    sep: "09",
-    oct: "10",
-    nov: "11",
-    dec: "12",
-  };
-  const namedMatch = text.match(
-    /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2}),?\s+(20\d{2})\b/i
-  );
-  if (namedMatch) {
-    const m = monthNames[namedMatch[1].slice(0, 3).toLowerCase()];
-    const d = String(parseInt(namedMatch[2], 10)).padStart(2, "0");
-    return `${namedMatch[3]}-${m}-${d}`;
-  }
-
-  return "";
+  return normalizeDateToken(text);
 }
 
 /**

@@ -30,6 +30,9 @@ export interface CsvColumnMapping {
 export interface ParsedCsvTable {
   headers: string[];
   rows: Record<string, string>[];
+  headerLineIndex?: number;
+  rawLines?: string[];
+  rowSourceLineIndices?: number[];
 }
 
 function splitCsvLine(line: string): string[] {
@@ -100,6 +103,7 @@ export function parseStatementCsv(csvText: string): ParsedCsvTable {
 
   const headers = splitCsvLine(rawLines[headerIdx]).map((h) => h.trim());
   const rows: Record<string, string>[] = [];
+  const rowSourceLineIndices: number[] = [];
 
   for (let i = headerIdx + 1; i < rawLines.length; i++) {
     const cells = splitCsvLine(rawLines[i]);
@@ -119,9 +123,16 @@ export function parseStatementCsv(csvText: string): ParsedCsvTable {
       }
     });
     rows.push(rowObj);
+    rowSourceLineIndices.push(i);
   }
 
-  return { headers, rows };
+  return {
+    headers,
+    rows,
+    headerLineIndex: headerIdx,
+    rawLines,
+    rowSourceLineIndices,
+  };
 }
 
 export function detectColumnMapping(headers: string[]): CsvColumnMapping {
@@ -157,9 +168,25 @@ function normalizeDateString(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return "";
 
+  const isValidDate = (year: number, month: number, day: number) => {
+    if (month < 1 || month > 12 || day < 1 || day > 31 || year < 2000 || year > 2099) {
+      return false;
+    }
+    const dt = new Date(year, month - 1, day);
+    return (
+      dt.getFullYear() === year &&
+      dt.getMonth() === month - 1 &&
+      dt.getDate() === day
+    );
+  };
+
   // Match YYYY-MM-DD (with optional time suffix like "2026-09-23 12:19 PM")
   const isoMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (isoMatch) {
+    const y = parseInt(isoMatch[1], 10);
+    const m = parseInt(isoMatch[2], 10);
+    const d = parseInt(isoMatch[3], 10);
+    if (!isValidDate(y, m, d)) return "";
     return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
   }
 
@@ -168,10 +195,11 @@ function normalizeDateString(raw: string): string {
   if (slashMatch) {
     const p1 = parseInt(slashMatch[1], 10);
     const p2 = parseInt(slashMatch[2], 10);
-    const year = slashMatch[3];
+    const year = parseInt(slashMatch[3], 10);
     // Assume MM/DD/YYYY unless p1 > 12
     const month = p1 > 12 ? p2 : p1;
     const day = p1 > 12 ? p1 : p2;
+    if (!isValidDate(year, month, day)) return "";
     return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   }
 

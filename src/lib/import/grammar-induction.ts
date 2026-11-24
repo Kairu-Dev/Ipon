@@ -30,43 +30,86 @@ const DATE_SLASH_RE = /^\d{1,2}[-/]\d{1,2}[-/]20\d{2}$/;
 const DATE_NAMED_RE =
   /^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2},?\s+20\d{2}$/i;
 const TIME_RE = /^\d{1,2}:\d{2}(?:\s*(?:AM|PM|am|pm))?$/;
-const AMOUNT_RE = /^(?:₱|PHP\s*)?-?[0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2}$|^(?:₱|PHP\s*)?-?[0-9]+\.[0-9]{2}$/i;
+const AMOUNT_RE =
+  /^-?(?:₱|PHP\s*)?-?[0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2}$|^-?(?:₱|PHP\s*)?-?[0-9]+\.[0-9]{2}$/i;
 const REF_RE = /^\d{8,16}$/;
+const NESTED_QUANTIFIER_RE = /\((?!\?[a-z<:])[^()]*[+*]\)[+*]/;
 
-function normalizeDateToken(raw: string): string {
-  const iso = raw.match(/\b(20\d{2})[-/](0[1-9]|1[0-2])[-/](0[1-9]|[12]\d|3[01])\b/);
-  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+export function getLocalDateIsoString(d: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+export function isValidCalendarDate(
+  year: number,
+  month: number,
+  day: number
+): boolean {
+  if (
+    !Number.isInteger(year) ||
+    !Number.isInteger(month) ||
+    !Number.isInteger(day) ||
+    year < 2000 ||
+    year > 2099 ||
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > 31
+  ) {
+    return false;
+  }
+  const dt = new Date(year, month - 1, day);
+  return (
+    dt.getFullYear() === year &&
+    dt.getMonth() === month - 1 &&
+    dt.getDate() === day
+  );
+}
+
+export function normalizeDateToken(raw: string): string {
+  const iso = raw.match(/\b(20\d{2})[-/](\d{1,2})[-/](\d{1,2})\b/);
+  if (iso) {
+    const year = parseInt(iso[1], 10);
+    const month = parseInt(iso[2], 10);
+    const day = parseInt(iso[3], 10);
+    if (!isValidCalendarDate(year, month, day)) return "";
+    return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  }
 
   const slash = raw.match(/\b(\d{1,2})[-/](\d{1,2})[-/](20\d{2})\b/);
   if (slash) {
     const p1 = parseInt(slash[1], 10);
     const p2 = parseInt(slash[2], 10);
+    const year = parseInt(slash[3], 10);
     const month = p1 > 12 ? p2 : p1;
     const day = p1 > 12 ? p1 : p2;
-    return `${slash[3]}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    if (!isValidCalendarDate(year, month, day)) return "";
+    return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   }
 
-  const monthNames: Record<string, string> = {
-    jan: "01",
-    feb: "02",
-    mar: "03",
-    apr: "04",
-    may: "05",
-    jun: "06",
-    jul: "07",
-    aug: "08",
-    sep: "09",
-    oct: "10",
-    nov: "11",
-    dec: "12",
+  const monthNames: Record<string, number> = {
+    jan: 1,
+    feb: 2,
+    mar: 3,
+    apr: 4,
+    may: 5,
+    jun: 6,
+    jul: 7,
+    aug: 8,
+    sep: 9,
+    oct: 10,
+    nov: 11,
+    dec: 12,
   };
   const named = raw.match(
     /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2}),?\s+(20\d{2})\b/i
   );
   if (named) {
-    const m = monthNames[named[1].slice(0, 3).toLowerCase()] ?? "01";
-    const d = String(parseInt(named[2], 10)).padStart(2, "0");
-    return `${named[3]}-${m}-${d}`;
+    const month = monthNames[named[1].slice(0, 3).toLowerCase()] ?? 0;
+    const day = parseInt(named[2], 10);
+    const year = parseInt(named[3], 10);
+    if (!isValidCalendarDate(year, month, day)) return "";
+    return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   }
 
   return "";
@@ -82,7 +125,7 @@ export function tokenizeStatementLine(line: string): GrammarToken[] {
 
   // Pre-capture multi-word date or time patterns before whitespace splitting
   const compositeRegex =
-    /((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2},?\s+20\d{2}|\d{4}[-/]\d{2}[-/]\d{2}|\d{1,2}[-/]\d{1,2}[-/]20\d{2}|\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)|\d{1,2}:\d{2}|(?:₱|PHP\s*)?-?[0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2}|(?:₱|PHP\s*)?-?[0-9]+\.[0-9]{2}|\d{8,16}|\S+)/gi;
+    /((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2},?\s+20\d{2}|\d{4}[-/]\d{2}[-/]\d{2}|\d{1,2}[-/]\d{1,2}[-/]20\d{2}|\d{1,2}:\d{2}\s*(?:AM|PM|am|pm)|\d{1,2}:\d{2}|-?(?:₱|PHP\s*)?-?[0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2}|-?(?:₱|PHP\s*)?-?[0-9]+\.[0-9]{2}|\d{8,16}|\S+)/gi;
 
   const rawChunks = cleaned.match(compositeRegex) ?? [];
   const tokens: GrammarToken[] = [];
@@ -138,12 +181,12 @@ function tokenTypeToRegexFragment(
     case "AMOUNT":
       captureIndex.amountCount += 1;
       if (captureIndex.amountCount === 1) {
-        return "(?:₱|PHP\\s*)?(?<amount>-?[0-9]{1,3}(?:,[0-9]{3})*\\.[0-9]{2}|-?[0-9]+\\.[0-9]{2})";
+        return "(?<amount>-?(?:₱|PHP\\s*)?-?[0-9]{1,3}(?:,[0-9]{3})*\\.[0-9]{2}|-?(?:₱|PHP\\s*)?-?[0-9]+\\.[0-9]{2})";
       }
       if (captureIndex.amountCount === 2) {
-        return "(?:₱|PHP\\s*)?(?<balance>-?[0-9]{1,3}(?:,[0-9]{3})*\\.[0-9]{2}|-?[0-9]+\\.[0-9]{2})";
+        return "(?<balance>-?(?:₱|PHP\\s*)?-?[0-9]{1,3}(?:,[0-9]{3})*\\.[0-9]{2}|-?(?:₱|PHP\\s*)?-?[0-9]+\\.[0-9]{2})";
       }
-      return "(?:₱|PHP\\s*)?(?:-?[0-9]{1,3}(?:,[0-9]{3})*\\.[0-9]{2}|-?[0-9]+\\.[0-9]{2})";
+      return "(?:-?(?:₱|PHP\\s*)?-?[0-9]{1,3}(?:,[0-9]{3})*\\.[0-9]{2}|-?(?:₱|PHP\\s*)?-?[0-9]+\\.[0-9]{2})";
     case "TEXT":
       if (!captureIndex.title) {
         captureIndex.title = true;
@@ -199,13 +242,21 @@ export function extractRowFromLineWithRegex(
     defaultCategory?: string;
   } = {}
 ): { row: ParsedStatementRow; confidence: number } | null {
-  if (!regexSource.trim()) return null;
+  const trimmedRegex = regexSource.trim();
+  if (
+    !trimmedRegex ||
+    trimmedRegex.length > 500 ||
+    NESTED_QUANTIFIER_RE.test(trimmedRegex)
+  ) {
+    return null;
+  }
+
   const cleaned = line.replace(/\s+/g, " ").trim();
-  if (!cleaned) return null;
+  if (!cleaned || cleaned.length > 500) return null;
 
   let re: RegExp;
   try {
-    re = new RegExp(regexSource, "i");
+    re = new RegExp(trimmedRegex, "i");
   } catch {
     return null;
   }
@@ -217,15 +268,29 @@ export function extractRowFromLineWithRegex(
   const rawDate = groups.date ?? m[1] ?? "";
   const rawTitle = (groups.title ?? m[2] ?? "").trim();
   const rawRef = (groups.ref ?? "").trim();
-  const rawAmt = (groups.amount ?? m[3] ?? "").replace(/[₱PHP,\s]/gi, "");
+
+  let rawAmtCandidate = groups.amount ?? "";
+  if (!rawAmtCandidate) {
+    // Find first positional capture group that looks like a decimal currency amount
+    for (let i = 1; i < m.length; i++) {
+      if (m[i] && AMOUNT_RE.test(m[i].trim())) {
+        rawAmtCandidate = m[i];
+        break;
+      }
+    }
+  }
+
+  const isNegative = rawAmtCandidate.includes("-");
+  const numericStr = rawAmtCandidate.replace(/(?:PHP|₱|,|-|\s)/gi, "");
 
   const date = normalizeDateToken(rawDate);
-  const signedAmount = parseFloat(rawAmt);
-  if (!Number.isFinite(signedAmount) || Math.abs(signedAmount) <= 0) {
+  const absVal = parseFloat(numericStr);
+  if (!Number.isFinite(absVal) || absVal <= 0) {
     return null;
   }
 
-  const amount = Math.round(Math.abs(signedAmount) * 100) / 100;
+  const signedAmount = isNegative ? -absVal : absVal;
+  const amount = Math.round(absVal * 100) / 100;
   const title = rawTitle.slice(0, 50) || "Imported Transaction";
   const isIncome =
     signedAmount > 0 &&
@@ -236,7 +301,7 @@ export function extractRowFromLineWithRegex(
   let category = defaults.defaultCategory ?? "";
   if (!category) {
     if (/salary|payroll/i.test(cleaned)) category = "Salary";
-    else if (/food|jollibee|mcdonald|cafe|restaurant/i.test(cleaned))
+    else if (/food|jollibee|mcdonald|cafe|restaurant|coffee/i.test(cleaned))
       category = "Food & Dining";
     else if (/load|bill|meralco|pldt|globe|smart/i.test(cleaned))
       category = "Bills & Utilities";
@@ -259,7 +324,7 @@ export function extractRowFromLineWithRegex(
       type,
       title,
       amount,
-      date: date || new Date().toISOString().slice(0, 10),
+      date: date || getLocalDateIsoString(),
       category,
       paymentMethod,
       note,

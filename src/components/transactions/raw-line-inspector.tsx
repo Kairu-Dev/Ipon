@@ -16,6 +16,7 @@ import { Flag, CheckCircle2, FileText } from "lucide-react";
 
 interface RawLineInspectorProps {
   rawLines: RawStatementLineInfo[];
+  categories?: readonly { value: string; label: string }[];
   defaultPaymentMethod?: string;
   onApplyCapturedRows: (
     capturedRows: ParsedStatementRow[],
@@ -27,12 +28,16 @@ interface RawLineInspectorProps {
 
 export function RawLineInspector({
   rawLines,
+  categories = [],
   defaultPaymentMethod = "GCash",
   onApplyCapturedRows,
   onRequestSavePreset,
 }: RawLineInspectorProps) {
   const [flaggedLineIndex, setFlaggedLineIndex] = useState<number | null>(null);
   const [customRegex, setCustomRegex] = useState<string>("");
+  const [previewOverride, setPreviewOverride] = useState<
+    Partial<ParsedStatementRow>
+  >({});
 
   const inducedRule = useMemo(() => {
     if (flaggedLineIndex === null || !rawLines[flaggedLineIndex]) return null;
@@ -53,13 +58,35 @@ export function RawLineInspector({
 
   const handleFlagLine = (idx: number) => {
     setFlaggedLineIndex(idx);
+    setPreviewOverride({});
     const synthesized = synthesizeRuleFromLine(rawLines[idx].text);
     setCustomRegex(synthesized.regexSource);
   };
 
   const handleApplyRule = () => {
     if (matches.length === 0) return;
-    const capturedRows = matches.map((m) => m.row);
+    const capturedRows = matches.map((m, idx) => {
+      if (idx === 0) {
+        return {
+          ...m.row,
+          ...(previewOverride.title !== undefined
+            ? { title: previewOverride.title }
+            : {}),
+          ...(previewOverride.amount !== undefined
+            ? { amount: previewOverride.amount }
+            : {}),
+          ...(previewOverride.category !== undefined
+            ? { category: previewOverride.category }
+            : {}),
+        };
+      }
+      return {
+        ...m.row,
+        ...(previewOverride.category !== undefined
+          ? { category: previewOverride.category }
+          : {}),
+      };
+    });
     const matchedLineNumbers = matches.map(
       (m) => rawLines[m.lineIndex]?.lineNumber ?? m.lineIndex + 1
     );
@@ -78,6 +105,9 @@ export function RawLineInspector({
           regexSource={activeRegex}
           onRegexChange={setCustomRegex}
           matches={matches}
+          categories={categories}
+          previewOverride={previewOverride}
+          onPreviewOverrideChange={setPreviewOverride}
           onApplyRule={handleApplyRule}
           onSavePresetClick={
             onRequestSavePreset

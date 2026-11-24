@@ -84,4 +84,43 @@ describe("RawLineInspector & RegexSandboxCard", () => {
     });
     expect(matchedLineNumbers).toEqual([3]);
   });
+
+  it("previews editable title, amount, and category fields in RegexSandboxCard before capturing", () => {
+    const onApply = vi.fn();
+    render(
+      <RawLineInspector
+        rawLines={sampleRawLines}
+        categories={[
+          { value: "Salary", label: "Salary" },
+          { value: "Food & Dining", label: "Food & Dining" },
+        ]}
+        onApplyCapturedRows={onApply}
+      />
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Flag as Transaction 3/i })
+    );
+
+    const previewTitle = screen.getByLabelText("Preview row title") as HTMLInputElement;
+    const previewAmount = screen.getByLabelText("Preview row amount") as HTMLInputElement;
+    const previewCategory = screen.getByLabelText("Preview row category") as HTMLSelectElement;
+
+    expect(previewTitle.value).toBe("Monthly Salary Credit");
+    expect(previewAmount.value).toBe("12000");
+
+    fireEvent.change(previewTitle, { target: { value: "Edited Salary Credit" } });
+    fireEvent.change(previewAmount, { target: { value: "12500" } });
+    fireEvent.change(previewCategory, { target: { value: "Salary" } });
+
+    fireEvent.click(screen.getByRole("button", { name: /Capture 1 Row\(s\)/i }));
+
+    expect(onApply).toHaveBeenCalledTimes(1);
+    const [capturedRows] = onApply.mock.calls[0];
+    expect(capturedRows[0]).toMatchObject({
+      title: "Edited Salary Credit",
+      amount: 12500,
+      category: "Salary",
+    });
+  });
 });

@@ -15,12 +15,20 @@ import { RawStatementLineInfo } from "@/lib/import/local-document-parser";
 import {
   loadStatementPresets,
   saveCustomStatementPreset,
+  deleteCustomStatementPreset,
   StatementPreset,
 } from "@/lib/import/statement-presets";
 import { evaluateRuleAcrossLines } from "@/lib/import/grammar-induction";
 import { RawLineInspector } from "./raw-line-inspector";
 import { cn } from "@/lib/utils";
-import { AlertTriangle, Check, ArrowLeft, SlidersHorizontal, BookmarkPlus } from "lucide-react";
+import {
+  AlertTriangle,
+  Check,
+  ArrowLeft,
+  SlidersHorizontal,
+  BookmarkPlus,
+  Trash2,
+} from "lucide-react";
 
 export interface StagedImportRow extends ParsedStatementRow {
   id: string;
@@ -78,7 +86,6 @@ export function StagedImportReview({
   const [isSavingPreset, setIsSavingPreset] = useState(false);
   const [presetNameInput, setPresetNameInput] = useState("");
   const [activeCustomRegex, setActiveCustomRegex] = useState<string>("");
-  const [unselectedByUser, setUnselectedByUser] = useState<Record<string, boolean>>({});
   const [selectedByUser, setSelectedByUser] = useState<Record<string, boolean>>({});
   const [isMapperOpen, setIsMapperOpen] = useState(false);
   const [mapping, setMapping] = useState<CsvColumnMapping | null>(
@@ -110,9 +117,6 @@ export function StagedImportReview({
     if (selectedByUser[row.id] !== undefined) {
       return selectedByUser[row.id];
     }
-    if (unselectedByUser[row.id] !== undefined) {
-      return !unselectedByUser[row.id];
-    }
     if (duplicateSet.has(idx)) {
       return false;
     }
@@ -133,7 +137,6 @@ export function StagedImportReview({
       nextMap[r.id] = checked;
     });
     setSelectedByUser(nextMap);
-    setUnselectedByUser({});
   };
 
   const updateRowField = <K extends keyof StagedImportRow>(
@@ -172,32 +175,49 @@ export function StagedImportReview({
       }))
     );
     setSelectedByUser({});
-    setUnselectedByUser({});
   };
 
   const selectedRows = rows.filter((r, idx) => isRowSelected(r, idx));
 
+  const buildBaseRawLines = (): RawStatementLineInfo[] =>
+    initialRawLines.length > 0
+      ? initialRawLines.map((l) => ({ ...l }))
+      : initialRows.map((r, idx) => ({
+          lineNumber: idx + 1,
+          text: `${r.date} ${r.title} ${r.amount.toFixed(2)}`,
+          status: "matched" as const,
+          matchedRowIndex: idx,
+        }));
+
   const handleApplyCapturedRows = (
     capturedRows: ParsedStatementRow[],
     matchedLineNumbers: number[],
-    regexSource: string
+    regexSource: string,
+    baseRows?: StagedImportRow[],
+    baseRawLines?: RawStatementLineInfo[]
   ) => {
     setActiveCustomRegex(regexSource);
-    const startIdx = rows.length;
+    const currentRows = baseRows ?? rows;
+    const currentRawLines = baseRawLines ?? rawLines;
+    const startIdx = currentRows.length;
     const appended: StagedImportRow[] = capturedRows.map((r, i) => ({
       ...r,
       id: `staged-${startIdx + i}-${Date.now()}`,
       selected: true,
     }));
 
-    setRows((prev) => [...prev, ...appended]);
-    const lineSet = new Set(matchedLineNumbers);
-    setRawLines((prev) =>
-      prev.map((l) =>
-        lineSet.has(l.lineNumber)
-          ? { ...l, status: "matched", matchedRowIndex: startIdx }
-          : l
-      )
+    const lineToRowIndex = new Map<number, number>(
+      matchedLineNumbers.map((lineNum, idx) => [lineNum, startIdx + idx])
+    );
+
+    setRows([...currentRows, ...appended]);
+    setRawLines(
+      currentRawLines.map((l) => {
+        const matchedIdx = lineToRowIndex.get(l.lineNumber);
+        return matchedIdx !== undefined
+          ? { ...l, status: "matched", matchedRowIndex: matchedIdx }
+          : l;
+      })
     );
     setActiveTab("rows");
   };
@@ -211,6 +231,21 @@ export function StagedImportReview({
     const preset = presets.find((p) => p.id === presetId);
     if (!preset) return;
 
+    const freshBaseRows: StagedImportRow[] = initialRows.map((r, i) => ({
+      ...r,
+      id: `staged-${i}`,
+      selected: true,
+    }));
+    const freshBaseRawLines = buildBaseRawLines();
+
+    if (preset.id === "preset-default") {
+      setActiveCustomRegex("");
+      setRows(freshBaseRows);
+      setRawLines(freshBaseRawLines);
+      setSelectedByUser({});
+      return;
+    }
+
     if (preset.columnMapping && csvSource && mapping) {
       handleRemapCsv({
         dateCol: preset.columnMapping.dateCol ?? mapping.dateCol,
@@ -219,27 +254,42 @@ export function StagedImportReview({
         debitCol: preset.columnMapping.debitCol ?? mapping.debitCol,
         creditCol: preset.columnMapping.creditCol ?? mapping.creditCol,
       });
-    } else if (preset.customRegex && rawLines.length > 0) {
+    } else if (preset.customRegex && freshBaseRawLines.length > 0) {
       setActiveCustomRegex(preset.customRegex);
       const defaultPm = paymentMethods.includes("GCash")
         ? "GCash"
         : paymentMethods[0] ?? "GCash";
       const candidates = evaluateRuleAcrossLines(
-        rawLines.map((l) => l.text),
+        freshBaseRawLines.map((l) => l.text),
         preset.customRegex,
         { defaultPaymentMethod: defaultPm }
-      ).filter((c) => rawLines[c.lineIndex]?.status !== "matched");
+      ).filter((c) => freshBaseRawLines[c.lineIndex]?.status !== "matched");
 
       if (candidates.length > 0) {
         handleApplyCapturedRows(
           candidates.map((c) => c.row),
           candidates.map(
-            (c) => rawLines[c.lineIndex]?.lineNumber ?? c.lineIndex + 1
+            (c) => freshBaseRawLines[c.lineIndex]?.lineNumber ?? c.lineIndex + 1
           ),
-          preset.customRegex
+          preset.customRegex,
+          freshBaseRows,
+          freshBaseRawLines
         );
+      } else {
+        setRows(freshBaseRows);
+        setRawLines(freshBaseRawLines);
       }
     }
+  };
+
+  const activePreset = presets.find((p) => p.id === selectedPresetId);
+
+  const handleDeleteActivePreset = () => {
+    if (!activePreset || activePreset.isBuiltIn) return;
+    deleteCustomStatementPreset(activePreset.id);
+    const updated = loadStatementPresets();
+    setPresets(updated);
+    handlePresetChange("preset-default");
   };
 
   const handleConfirmSavePreset = () => {
@@ -355,8 +405,18 @@ export function StagedImportReview({
                   {p.name}
                 </option>
               ))}
-              <option value="__save_new__">Save Current as Preset...</option>
+              <option value="__save_new__">{t.PRESET_OPTION_SAVE_NEW}</option>
             </select>
+            {activePreset && !activePreset.isBuiltIn && (
+              <button
+                type="button"
+                aria-label={t.BTN_DELETE_PRESET}
+                onClick={handleDeleteActivePreset}
+                className="min-h-11 min-w-11 p-2 rounded-lg bg-white border border-outline-variant text-error hover:bg-error-container/30 flex items-center justify-center transition-colors"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -364,7 +424,7 @@ export function StagedImportReview({
           <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant/60 flex items-center gap-2">
             <input
               type="text"
-              aria-label="New preset name"
+              aria-label={t.PRESET_NEW_NAME_ARIA}
               value={presetNameInput}
               onChange={(e) => setPresetNameInput(e.target.value)}
               placeholder={t.PRESET_SAVE_PROMPT_PLACEHOLDER}
@@ -402,7 +462,7 @@ export function StagedImportReview({
             <button
               type="button"
               onClick={() => setIsMapperOpen((prev) => !prev)}
-              className="min-h-9 px-3 py-1 rounded-lg bg-surface-container-low border border-outline-variant/50 text-xs font-label-xs text-on-surface flex items-center gap-1.5"
+              className="min-h-11 px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/50 text-xs font-label-xs text-on-surface flex items-center gap-1.5"
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-primary" />
               {im.BTN_TOGGLE_CSV_MAPPER}
@@ -534,14 +594,14 @@ export function StagedImportReview({
             <button
               type="button"
               onClick={() => handleSelectAll(true)}
-              className="min-h-9 px-2.5 py-1 rounded-lg font-label-xs text-primary hover:bg-primary/10"
+              className="min-h-11 px-3 py-1.5 rounded-lg font-label-xs text-primary hover:bg-primary/10"
             >
               {im.BTN_SELECT_ALL}
             </button>
             <button
               type="button"
               onClick={() => handleSelectAll(false)}
-              className="min-h-9 px-2.5 py-1 rounded-lg font-label-xs text-on-surface-variant hover:bg-surface-container"
+              className="min-h-11 px-3 py-1.5 rounded-lg font-label-xs text-on-surface-variant hover:bg-surface-container"
             >
               {im.BTN_DESELECT_ALL}
             </button>
@@ -560,6 +620,7 @@ export function StagedImportReview({
         {activeTab === "inspector" ? (
           <RawLineInspector
             rawLines={rawLines}
+            categories={categories}
             defaultPaymentMethod={
               paymentMethods.includes("GCash")
                 ? "GCash"
