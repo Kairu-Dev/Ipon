@@ -33,6 +33,7 @@ import {
   RawStatementLineInfo,
 } from "@/lib/import/local-document-parser";
 import { StagedImportReview } from "./staged-import-review";
+import { useImportStudioStore } from "@/store/import-studio-store";
 import {
   Plus,
   MoreHorizontal,
@@ -79,6 +80,20 @@ export function AddTransactionModal() {
   const [receiptUncertainFields, setReceiptUncertainFields] = useState<string[]>([]);
   const [stagedRows, setStagedRows] = useState<ParsedStatementRow[] | null>(null);
   const [stagedRawLines, setStagedRawLines] = useState<RawStatementLineInfo[]>([]);
+  const [stagedPdfFiles, setStagedPdfFiles] = useState<Record<string, File>>({});
+  const [stagedRevision, setStagedRevision] = useState(0);
+
+  // Pick up rows coming back from the Statement Rule Studio page (in-memory handoff only).
+  useEffect(() => {
+    return useImportStudioStore.subscribe((state, prev) => {
+      if (!state.result || state.result === prev.result) return;
+      const { rows, rawLines } = state.result;
+      setStagedRows(rows);
+      setStagedRawLines(rawLines);
+      setStagedRevision((r) => r + 1);
+      useImportStudioStore.getState().clearAll();
+    });
+  }, []);
   const [csvSourceState, setCsvSourceState] = useState<{
     table: ParsedCsvTable;
     mapping: CsvColumnMapping;
@@ -410,6 +425,7 @@ export function AddTransactionModal() {
 
     const collectedRows: ParsedStatementRow[] = [];
     const collectedRawLines: RawStatementLineInfo[] = [];
+    const collectedPdfFiles: Record<string, File> = {};
     let detectedCsvSource: {
       table: ParsedCsvTable;
       mapping: CsvColumnMapping;
@@ -509,9 +525,12 @@ export function AddTransactionModal() {
           }
           const lineOffset = collectedRawLines.length;
           const rowOffset = collectedRows.length;
+          const sourceId = `pdf-${i}-${f.name}`;
+          collectedPdfFiles[sourceId] = f;
           collectedRawLines.push(
             ...extractedLinesForPdf.map((l) => ({
               ...l,
+              sourceId,
               lineNumber: l.lineNumber + lineOffset,
               matchedRowIndex:
                 l.matchedRowIndex !== undefined
@@ -584,8 +603,26 @@ export function AddTransactionModal() {
     if (collectedRows.length > 0) {
       setCsvSourceState(detectedCsvSource);
       setStagedRawLines(collectedRawLines);
+      setStagedPdfFiles(collectedPdfFiles);
       setStagedRows(collectedRows);
     }
+  };
+
+  const handleOpenStudio = (snapshot: {
+    rows: ParsedStatementRow[];
+    rawLines: RawStatementLineInfo[];
+  }) => {
+    useImportStudioStore.getState().setSession({
+      rows: snapshot.rows,
+      rawLines: snapshot.rawLines,
+      files: stagedPdfFiles,
+      categories,
+      defaultPaymentMethod: paymentMethods.includes("GCash")
+        ? "GCash"
+        : (paymentMethods[0] ?? "GCash"),
+    });
+    // Hide the sheet without resetting the staged import, so it can be restored on return.
+    setAddTransactionModalOpen(false);
   };
 
   const handleOpenChange = (open: boolean) => {
@@ -607,6 +644,7 @@ export function AddTransactionModal() {
       setReceiptUncertainFields([]);
       setStagedRows(null);
       setStagedRawLines([]);
+      setStagedPdfFiles({});
       setCsvSourceState(null);
     }
   };
@@ -626,15 +664,18 @@ export function AddTransactionModal() {
 
         {stagedRows ? (
           <StagedImportReview
+            key={stagedRevision}
             initialRows={stagedRows}
             initialRawLines={stagedRawLines}
             csvSource={csvSourceState}
             progressText={importProgressText}
             categories={categories}
             paymentMethods={paymentMethods}
+            onOpenStudio={handleOpenStudio}
             onBackToManual={() => {
               setStagedRows(null);
               setStagedRawLines([]);
+              setStagedPdfFiles({});
               setCsvSourceState(null);
             }}
             onImportSuccess={() => {

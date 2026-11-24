@@ -19,8 +19,9 @@ import {
   StatementPreset,
 } from "@/lib/import/statement-presets";
 import { evaluateRuleAcrossLines } from "@/lib/import/grammar-induction";
+import { mapMatchedLines } from "@/lib/import/staged-import-utils";
 import { RawLineInspector } from "./raw-line-inspector";
-import { StatementRuleStudioModal } from "./statement-rule-studio-modal";
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 import {
   AlertTriangle,
@@ -49,6 +50,11 @@ interface StagedImportReviewProps {
   paymentMethods: readonly string[];
   onBackToManual: () => void;
   onImportSuccess: () => void;
+  /** Called with the current rows and raw lines right before navigating to the Statement Rule Studio page. */
+  onOpenStudio?: (snapshot: {
+    rows: ParsedStatementRow[];
+    rawLines: RawStatementLineInfo[];
+  }) => void;
 }
 
 export function StagedImportReview({
@@ -60,6 +66,7 @@ export function StagedImportReview({
   paymentMethods,
   onBackToManual,
   onImportSuccess,
+  onOpenStudio,
 }: StagedImportReviewProps) {
   const addTransaction = useMutation(api.transactions.addTransaction);
 
@@ -81,7 +88,6 @@ export function StagedImportReview({
         }))
   );
   const [activeTab, setActiveTab] = useState<"rows" | "inspector">("rows");
-  const [isStudioModalOpen, setIsStudioModalOpen] = useState(false);
   const [presets, setPresets] = useState<StatementPreset[]>(() =>
     loadStatementPresets()
   );
@@ -209,19 +215,8 @@ export function StagedImportReview({
       selected: true,
     }));
 
-    const lineToRowIndex = new Map<number, number>(
-      matchedLineNumbers.map((lineNum, idx) => [lineNum, startIdx + idx])
-    );
-
     setRows([...currentRows, ...appended]);
-    setRawLines(
-      currentRawLines.map((l) => {
-        const matchedIdx = lineToRowIndex.get(l.lineNumber);
-        return matchedIdx !== undefined
-          ? { ...l, status: "matched", matchedRowIndex: matchedIdx }
-          : l;
-      })
-    );
+    setRawLines(mapMatchedLines(currentRawLines, matchedLineNumbers, startIdx));
     setActiveTab("rows");
   };
 
@@ -397,14 +392,14 @@ export function StagedImportReview({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setIsStudioModalOpen(true)}
+            <Link
+              href="/dashboard/transactions/studio"
+              onClick={() => onOpenStudio?.({ rows, rawLines })}
               className="min-h-11 px-3 py-1.5 rounded-lg bg-primary/10 border border-primary/30 text-primary font-label-xs text-xs flex items-center gap-1.5 hover:bg-primary/15 transition-colors"
             >
               <Maximize2 className="w-3.5 h-3.5" />
               <span>{t.BTN_OPEN_RULE_STUDIO}</span>
-            </button>
+            </Link>
 
             <select
               aria-label={t.PRESET_SELECTOR_LABEL}
@@ -842,24 +837,6 @@ export function StagedImportReview({
           </button>
         )}
       </div>
-
-      {/* Full-Screen Popout Visual Statement Rule Studio */}
-      <StatementRuleStudioModal
-        open={isStudioModalOpen}
-        onOpenChange={setIsStudioModalOpen}
-        rawLines={rawLines}
-        categories={categories}
-        defaultPaymentMethod={
-          paymentMethods.includes("GCash")
-            ? "GCash"
-            : paymentMethods[0] ?? "GCash"
-        }
-        onApplyCapturedRows={handleApplyCapturedRows}
-        onRequestSavePreset={(regex) => {
-          setActiveCustomRegex(regex);
-          setIsSavingPreset(true);
-        }}
-      />
     </div>
   );
 }

@@ -129,12 +129,13 @@ describe("RawLineInspector & RegexSandboxCard", () => {
     render(
       <RawLineInspector
         rawLines={sampleRawLines}
-        isFullStudio={true}
         onApplyCapturedRows={onApply}
       />
     );
 
-    // In Full Studio mode, first unmatched line (Line 3) is auto-selected
+    fireEvent.click(
+      screen.getByRole("button", { name: /Flag as Transaction 3/i })
+    );
     expect(screen.getByTestId("regex-sandbox-card")).toBeInTheDocument();
 
     // Change Token 2 role from Title to Ignore via the visual dropdown

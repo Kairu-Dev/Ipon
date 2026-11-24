@@ -3,6 +3,7 @@ import {
   UncertainCsvField,
 } from "./parse-statement-csv";
 import { normalizeDateToken } from "./grammar-induction";
+import type { PdfLineGeometry } from "./pdf-geometry";
 
 export interface LocalParseOptions {
   availableCategories?: string[];
@@ -15,6 +16,10 @@ export interface RawStatementLineInfo {
   text: string;
   status: "matched" | "unmatched" | "header";
   matchedRowIndex?: number;
+  /** Where this line sits on its PDF page (PDF sources only). */
+  geometry?: PdfLineGeometry;
+  /** Identifies which uploaded PDF the geometry belongs to. */
+  sourceId?: string;
 }
 
 export interface StatementParseDetailedResult {
@@ -486,14 +491,16 @@ export interface PdfExtractionOptions extends LocalParseOptions {
   extractPageLines?: (
     file: File,
     onProgress?: (current: number, total: number) => void,
-    yTolerance?: number
+    yTolerance?: number,
+    geometryOut?: PdfLineGeometry[][]
   ) => Promise<string[][]>;
 }
 
 async function defaultPdfJsExtractPageLines(
   file: File,
   onProgress?: (current: number, total: number) => void,
-  yTolerance = 4.5
+  yTolerance = 4.5,
+  geometryOut?: PdfLineGeometry[][]
 ): Promise<string[][]> {
   const pdfjs = await import("pdfjs-dist");
   // Run in-thread in browser without external CDN worker fetch if workerSrc not configured
@@ -516,7 +523,7 @@ async function defaultPdfJsExtractPageLines(
     // Group items by Y coordinate (within yTolerance pt) and sort by X coordinate
     const lineBuckets: Array<{
       y: number;
-      items: Array<{ x: number; str: string }>;
+      items: Array<{ x: number; str: string; width: number; height: number }>;
     }> = [];
 
     for (const rawItem of textContent.items) {
@@ -533,7 +540,12 @@ async function defaultPdfJsExtractPageLines(
         bucket = { y, items: [] };
         lineBuckets.push(bucket);
       }
-      bucket.items.push({ x, str });
+      bucket.items.push({
+        x,
+        str,
+        width: typeof rawItem.width === "number" ? rawItem.width : 0,
+        height: typeof rawItem.height === "number" ? rawItem.height : 0,
+      });
     }
 
     // PDF Y coordinates run bottom-to-top
@@ -546,6 +558,28 @@ async function defaultPdfJsExtractPageLines(
         .join(" ")
     );
     pagesLines.push(lines);
+
+    if (geometryOut) {
+      geometryOut.push(
+        lineBuckets.map((b) => {
+          const items = b.items.map((i) => ({
+            text: i.str.replace(/\s+/g, " "),
+            x: i.x,
+            width: i.width,
+          }));
+          const minX = Math.min(...items.map((i) => i.x));
+          const maxX = Math.max(...items.map((i) => i.x + i.width));
+          return {
+            page: pageNum,
+            x: minX,
+            y: b.y,
+            width: Math.max(0, maxX - minX),
+            height: Math.max(8, ...b.items.map((i) => i.height)),
+            items,
+          };
+        })
+      );
+    }
   }
 
   return pagesLines;
@@ -559,13 +593,21 @@ export async function extractPdfStatementRows(
   options: PdfExtractionOptions = {}
 ): Promise<ParsedStatementRow[]> {
   const extractor = options.extractPageLines ?? defaultPdfJsExtractPageLines;
+  const geometryPages: PdfLineGeometry[][] = [];
   const pagesLines = await extractor(
     file,
     options.onPageProgress,
-    options.yTolerance ?? 4.5
+    options.yTolerance ?? 4.5,
+    geometryPages
   );
   const allLines = pagesLines.flat();
+  const allGeometry = geometryPages.flat();
   const detailed = parseStatementLinesWithMeta(allLines, options);
+  if (allGeometry.length === allLines.length) {
+    detailed.rawLines.forEach((l) => {
+      l.geometry = allGeometry[l.lineNumber - 1];
+    });
+  }
   options.onRawLinesExtracted?.(detailed.rawLines);
   return detailed.rows;
 }

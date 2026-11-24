@@ -129,6 +129,41 @@ describe("src/lib/import/local-document-parser (100% local, zero AI)", () => {
     expect(rows[3].title).toBe("Foodpanda");
   });
 
+  it("attaches per-line PDF geometry to raw lines so the studio can overlay them on the page", async () => {
+    const fakePdfFile = new File(["%PDF-1.4"], "statement.pdf", {
+      type: "application/pdf",
+    });
+    const lines = [
+      "GCash Transaction History",
+      "2026-09-23 12:19 PM Payment to Lazada 0000100000005 374.70 8.12",
+    ];
+    let captured: Array<{ lineNumber: number; geometry?: { page: number } }> = [];
+
+    await extractPdfStatementRows(fakePdfFile, {
+      defaultPaymentMethod: "GCash",
+      extractPageLines: async (_file, _onProgress, _tol, geometryOut) => {
+        geometryOut?.push(
+          lines.map((text, i) => ({
+            page: 1,
+            x: 40,
+            y: 700 - i * 14,
+            width: 400,
+            height: 10,
+            items: [{ text, x: 40, width: 400 }],
+          }))
+        );
+        return [lines];
+      },
+      onRawLinesExtracted: (raw) => {
+        captured = raw;
+      },
+    });
+
+    expect(captured).toHaveLength(2);
+    expect(captured[0].geometry?.page).toBe(1);
+    expect(captured[1].geometry).toMatchObject({ y: 686, page: 1 });
+  });
+
   it("correctly identifies incoming ₱20,000 salary bank transfers as income", () => {
     const lines = [
       "2026-11-02 11:49 AM Received GCash from Union Bank with account ending in 0673 and invno:20261102UBPH 1234567890 20000.00 27223.71",
