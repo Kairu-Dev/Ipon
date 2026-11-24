@@ -10,17 +10,21 @@ import { TRANSACTIONS_STRINGS as t } from "@/locale/transactions";
 const ALL_CATEGORIES = [...EXPENSE_CATEGORIES, ...INCOME_CATEGORIES];
 
 /**
- * Renders a single transaction row with icon, title, category, amount,
- * and edit/delete actions (or a link to Savings Goals when goal-linked).
+ * Renders a single transaction row with optional bulk-select checkbox, icon,
+ * title, category, amount, and edit/delete actions (or a link to Savings Goals when goal-linked).
  */
 export function TransactionRow({
   transaction,
   customIcon,
+  selected,
+  onToggleSelect,
   onEdit,
   onDelete,
 }: {
   transaction: Doc<"transactions">;
   customIcon?: string;
+  selected?: boolean;
+  onToggleSelect?: (tx: Doc<"transactions">) => void;
   onEdit?: (tx: Doc<"transactions">) => void;
   onDelete?: (tx: Doc<"transactions">) => void;
 }) {
@@ -34,6 +38,18 @@ export function TransactionRow({
   return (
     <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 px-4 sm:px-6 py-3.5 hover:bg-surface-container-low transition-colors group border-b border-surface-container last:border-0">
       <div className="flex items-center gap-3 min-w-0 flex-1">
+        {!isGoalLinked && onToggleSelect && (
+          <label className="min-w-11 min-h-11 flex items-center justify-center cursor-pointer shrink-0 -ml-2">
+            <input
+              type="checkbox"
+              checked={Boolean(selected)}
+              onChange={() => onToggleSelect(transaction)}
+              aria-label={t.ARIA_SELECT_TX.replace("{title}", transaction.title)}
+              className="w-5 h-5 accent-primary rounded cursor-pointer"
+            />
+          </label>
+        )}
+
         <div
           className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center shrink-0 ${
             isIncome

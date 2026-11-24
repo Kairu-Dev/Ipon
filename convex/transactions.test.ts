@@ -4,6 +4,7 @@ import {
   addTransaction,
   updateTransaction,
   deleteTransaction,
+  bulkDeleteTransactions,
   getTotals,
   getTransactions,
   getMonthOverMonthTrend,
@@ -307,5 +308,42 @@ describe("convex/transactions", () => {
       paginationOpts: { numItems: 10, cursor: null },
     });
     expect(sortAscRes.page.map((t: any) => t.amount)).toEqual([250, 480, 12000]);
+  });
+
+  it("bulk deletes selected regular transactions while skipping goal-linked transactions", async () => {
+    const id1 = await getHandler(addTransaction)(ctx as any, {
+      type: "expense",
+      title: "Tx 1",
+      amount: 100,
+      category: "Food & Dining",
+      paymentMethod: "Cash",
+      date: "2026-11-01",
+    });
+    const id2 = await getHandler(addTransaction)(ctx as any, {
+      type: "expense",
+      title: "Tx 2",
+      amount: 200,
+      category: "Shopping",
+      paymentMethod: "GCash",
+      date: "2026-11-02",
+    });
+    const goalTxId = await ctx.db.insert("transactions", {
+      userId: "users_1",
+      type: "expense",
+      title: "Goal Deposit",
+      amount: 500,
+      category: "Savings",
+      paymentMethod: "Main Savings",
+      date: "2026-11-03",
+      goalId: "goals_1",
+    });
+
+    const res = await getHandler(bulkDeleteTransactions)(ctx as any, {
+      ids: [id1, id2, goalTxId],
+    });
+    expect(res.deletedCount).toBe(2);
+    expect(res.deletedSnapshots).toHaveLength(2);
+    expect(ctx.db.tables.transactions).toHaveLength(1);
+    expect(ctx.db.tables.transactions[0]._id).toBe(goalTxId);
   });
 });

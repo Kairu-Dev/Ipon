@@ -8,6 +8,10 @@ import { api } from "@convex/_generated/api";
 import { getFunctionName } from "convex/server";
 
 const mockDeleteTransaction = vi.fn().mockResolvedValue(undefined);
+const mockBulkDeleteTransactions = vi.fn().mockResolvedValue({
+  deletedCount: 1,
+  deletedSnapshots: [],
+});
 const mockAddTransaction = vi.fn().mockResolvedValue("tx_restored");
 let lastPaginatedArgs: Record<string, unknown> = {};
 
@@ -51,6 +55,9 @@ vi.mock("convex/react", () => ({
     const name = getFunctionName(m as never);
     if (name === getFunctionName(api.transactions.deleteTransaction)) {
       return mockDeleteTransaction;
+    }
+    if (name === getFunctionName(api.transactions.bulkDeleteTransactions)) {
+      return mockBulkDeleteTransactions;
     }
     if (name === getFunctionName(api.transactions.addTransaction)) {
       return mockAddTransaction;
@@ -112,7 +119,7 @@ describe("TransactionRow & TransactionList", () => {
     });
   });
 
-  it("updates query arguments when searching, filtering by date range / wallet, and sorting", () => {
+  it("updates query arguments when searching, filtering by date range / wallet, sorting, and toggling Filters visibility", () => {
     render(<TransactionList />);
 
     // Search input
@@ -120,10 +127,7 @@ describe("TransactionRow & TransactionList", () => {
     fireEvent.change(searchInput, { target: { value: "Chicken" } });
     expect(lastPaginatedArgs.search).toBe("Chicken");
 
-    // Toggle mobile filters open
-    fireEvent.click(screen.getByRole("button", { name: /Filters/i }));
-
-    // Sort select
+    // Filters bar is open by default; sort select is visible
     const sortSelect = screen.getByLabelText(/Sort by/i);
     fireEvent.change(sortSelect, { target: { value: "amount_desc" } });
     expect(lastPaginatedArgs.sortBy).toBe("amount_desc");
@@ -132,5 +136,36 @@ describe("TransactionRow & TransactionList", () => {
     const fromInput = screen.getByLabelText(/From/i);
     fireEvent.change(fromInput, { target: { value: "2026-11-01" } });
     expect(lastPaginatedArgs.startDate).toBe("2026-11-01");
+
+    // Clicking Filters button collapses the filter drawer on both desktop and mobile
+    const filtersBtn = screen.getByRole("button", { name: /^Filters/i });
+    fireEvent.click(filtersBtn);
+    expect(screen.queryByLabelText(/Sort by/i)).not.toBeInTheDocument();
+
+    // Clicking Filters button again re-opens it
+    fireEvent.click(filtersBtn);
+    expect(screen.getByLabelText(/Sort by/i)).toBeInTheDocument();
+  });
+
+  it("supports selecting multiple transactions and bulk deleting them with Undo support", async () => {
+    render(<TransactionList />);
+
+    const selectAllCheckbox = screen.getByLabelText(/Select All \(1\)/i);
+    fireEvent.click(selectAllCheckbox);
+
+    const bulkDeleteBtn = screen.getByRole("button", {
+      name: /Delete Selected \(1\)/i,
+    });
+    fireEvent.click(bulkDeleteBtn);
+
+    await waitFor(() => {
+      expect(mockBulkDeleteTransactions).toHaveBeenCalledWith({
+        ids: ["tx_1"],
+      });
+    });
+
+    expect(
+      await screen.findByText(/Deleted "Jollibee Lunch"\./i)
+    ).toBeInTheDocument();
   });
 });

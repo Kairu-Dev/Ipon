@@ -182,6 +182,59 @@ export const deleteTransaction = mutation({
   },
 });
 
+export const bulkDeleteTransactions = mutation({
+  args: {
+    ids: v.array(v.id("transactions")),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUserId(ctx);
+    if (args.ids.length === 0) {
+      return { deletedCount: 0, deletedSnapshots: [] };
+    }
+
+    const deletedSnapshots: Array<{
+      type: "income" | "expense";
+      title: string;
+      amount: number;
+      category: string;
+      paymentMethod: string;
+      date: string;
+      note?: string;
+    }> = [];
+
+    for (const id of args.ids) {
+      const existing = await ctx.db.get(id);
+      if (!existing || existing.userId !== userId || existing.goalId) {
+        continue;
+      }
+      await ctx.db.delete(id);
+      deletedSnapshots.push({
+        type: existing.type,
+        title: existing.title,
+        amount: existing.amount,
+        category: existing.category,
+        paymentMethod: existing.paymentMethod,
+        date: existing.date,
+        note: existing.note,
+      });
+    }
+
+    if (deletedSnapshots.length > 0) {
+      await logActivity(ctx, {
+        userId,
+        entityType: "transaction",
+        action: "delete",
+        summary: `Bulk deleted ${deletedSnapshots.length} transaction(s)`,
+      });
+    }
+
+    return {
+      deletedCount: deletedSnapshots.length,
+      deletedSnapshots,
+    };
+  },
+});
+
 export const suggestCategory = action({
   args: {
     note: v.string(),

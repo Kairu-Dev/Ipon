@@ -56,10 +56,16 @@ export const TRANSACTIONS_STRINGS = {
   // Row Actions & Goal Protection
   BTN_EDIT_TX: "Edit {title}",
   BTN_DELETE_TX: "Delete {title}",
+  ARIA_SELECT_TX: "Select {title}",
   GOAL_LINKED_BADGE: "Managed in Goals",
   TOAST_DELETED_TX: "Deleted \"{title}\".",
+  TOAST_BULK_DELETED_TX: "Deleted {count} transactions.",
   BTN_UNDO: "Undo",
   BTN_DISMISS: "Dismiss",
+  BTN_SELECT_ALL_TX: "Select All ({count})",
+  BTN_CLEAR_SELECTION_TX: "Clear Selection",
+  BTN_BULK_DELETE_TX: "Delete Selected ({count})",
+  LabelSelectedCount: "{count} selected",
 
   // List Search, Filters & Sort
   SEARCH_PLACEHOLDER: "Search title or note...",
