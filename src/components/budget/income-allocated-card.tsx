@@ -8,6 +8,7 @@ import { PieChart, Pie, Cell } from "recharts";
 import { formatCurrency } from "@/lib/formatters";
 import { BUDGET_STRINGS as t } from "@/locale/budget";
 import { cn } from "@/lib/utils";
+import { playUiSound } from "@/lib/sound-effects";
 
 export interface BudgetAllocationSegment {
   category: string;
@@ -158,8 +159,12 @@ export function IncomeAllocatedCard({
                     cursor: "pointer",
                     transition: "opacity 150ms ease, transform 150ms ease",
                   }}
-                  onMouseEnter={() => setHoveredCategory(entry.name)}
+                  onMouseEnter={() => {
+                    setHoveredCategory(entry.name);
+                    playUiSound("tick");
+                  }}
                   onClick={() => {
+                    playUiSound("pop");
                     if (entry.isUnallocated) {
                       onSelectCategory?.(
                         activeCategory?.toLowerCase() === "unallocated"

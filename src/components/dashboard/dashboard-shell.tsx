@@ -12,6 +12,11 @@ import { UserProfileMenu } from "@/components/dashboard/user-profile-menu";
 import { NotificationCenter } from "@/components/dashboard/notification-center";
 import { OnboardingSheet } from "@/components/onboarding/onboarding-sheet";
 import { dashboardLocale } from "@/locale/dashboard";
+import {
+  playUiSound,
+  isSoundMuted,
+  setSoundMuted,
+} from "@/lib/sound-effects";
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const { isLoaded: isClerkLoaded = true, isSignedIn = false } = useAuth();
@@ -25,6 +30,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const setSidebarCollapsed = useUIStore((s) => s.setSidebarCollapsed);
   const toggleSidebarCollapsed = useUIStore((s) => s.toggleSidebarCollapsed);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const [soundMuted, setSoundMutedState] = useState(() => isSoundMuted());
 
   // Hydrate & persist sidebar collapse state in localStorage, plus Cmd/Ctrl + B keyboard shortcut
   useEffect(() => {
@@ -37,6 +43,52 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       // ignore storage errors
     }
   }, [setSidebarCollapsed]);
+
+  const handleToggleSoundMute = () => {
+    const nextMuted = !soundMuted;
+    setSoundMutedState(nextMuted);
+    setSoundMuted(nextMuted);
+    if (!nextMuted) {
+      playUiSound("pop");
+    }
+  };
+
+  // Global delegated 2-tone tactile sound effects ("tick" on hover/drag, "pop" on click/drop)
+  useEffect(() => {
+    const isInteractive = (el: EventTarget | null): HTMLElement | null => {
+      if (!(el instanceof HTMLElement)) return null;
+      return el.closest(
+        'button, a, [role="tab"], [role="menuitem"], [draggable="true"], input[type="checkbox"], select'
+      );
+    };
+
+    let lastHoveredEl: HTMLElement | null = null;
+
+    const onPointerOver = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
+      const target = isInteractive(e.target);
+      if (target && target !== lastHoveredEl) {
+        lastHoveredEl = target;
+        playUiSound("tick");
+      } else if (!target) {
+        lastHoveredEl = null;
+      }
+    };
+
+    const onClick = (e: MouseEvent) => {
+      const target = isInteractive(e.target);
+      if (target) {
+        playUiSound("pop");
+      }
+    };
+
+    document.addEventListener("pointerover", onPointerOver, { passive: true });
+    document.addEventListener("click", onClick, { passive: true });
+    return () => {
+      document.removeEventListener("pointerover", onPointerOver);
+      document.removeEventListener("click", onClick);
+    };
+  }, []);
 
   const handleToggleSidebar = () => {
     const next = !isSidebarCollapsed;
@@ -193,7 +245,19 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             {isSidebarCollapsed ? "dock_to_right" : "left_panel_close"}
           </span>
         </button>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={handleToggleSoundMute}
+            data-testid="sound-mute-toggle"
+            aria-label={soundMuted ? "Unmute UI sounds" : "Mute UI sounds"}
+            title={soundMuted ? "Unmute UI sounds" : "Mute UI sounds"}
+            className="w-9 h-9 rounded-xl border border-slate-200/80 bg-slate-50/80 hover:bg-slate-100 text-slate-700 flex items-center justify-center transition-all active:scale-95"
+          >
+            <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
+              {soundMuted ? "volume_off" : "volume_up"}
+            </span>
+          </button>
           <NotificationCenter />
           <UserProfileMenu />
         </div>

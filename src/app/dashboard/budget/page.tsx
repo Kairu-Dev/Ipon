@@ -3,7 +3,7 @@
 // src/app/dashboard/budget/page.tsx
 // Budget page — centers the multi-color radial allocation ring in the middle,
 // flanked on the left and right by customizable category budget cards with per-category colors.
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "@convex/_generated/api";
 import { Id } from "@convex/_generated/dataModel";
@@ -18,6 +18,7 @@ import {
   AddCategoryModal,
 } from "@/components/budget";
 import { BUDGET_STRINGS as t } from "@/locale/budget";
+import { playUiSound } from "@/lib/sound-effects";
 import { ChevronDown, ChevronRight, Copy, Plus, RotateCcw, X } from "lucide-react";
 
 /** Pad a number to 2 digits — timezone-safe date formatting. */
@@ -56,6 +57,11 @@ export default function BudgetPage() {
   const [customColors, setCustomColors] = useState<Record<string, string>>({});
   const [orderedCategories, setOrderedCategories] = useState<string[] | null>(null);
   const [draggingCategory, setDraggingCategory] = useState<string | null>(null);
+  const [slideDirections, setSlideDirections] = useState<
+    Record<string, "up" | "down">
+  >({});
+  const slideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastDragSwapAtRef = useRef<number>(0);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [rowErrors, setRowErrors] = useState<Record<string, string | null>>({});
   const [isUnbudgetedOpen, setIsUnbudgetedOpen] = useState(false);
@@ -374,7 +380,8 @@ export default function BudgetPage() {
 
   const handleReorderCategory = async (
     sourceCategory: string,
-    targetCategory: string
+    targetCategory: string,
+    persistNow = true
   ) => {
     if (sourceCategory.toLowerCase() === targetCategory.toLowerCase()) return;
     const currentOrder = budgetedRows.map((r) => r.category);
@@ -391,6 +398,24 @@ export default function BudgetPage() {
     nextOrder.splice(toIdx, 0, moved);
     setOrderedCategories(nextOrder);
 
+    // Record which direction each displaced card slid ("up" or "down") so it visibly animates into place
+    const nextSlides: Record<string, "up" | "down"> = {};
+    nextOrder.forEach((cat, newIdx) => {
+      const oldIdx = currentOrder.indexOf(cat);
+      if (oldIdx !== -1 && oldIdx !== newIdx) {
+        nextSlides[cat] = newIdx < oldIdx ? "up" : "down";
+      }
+    });
+    setSlideDirections(nextSlides);
+    if (slideTimerRef.current) {
+      clearTimeout(slideTimerRef.current);
+    }
+    slideTimerRef.current = setTimeout(() => {
+      setSlideDirections({});
+    }, 650);
+
+    if (!persistNow) return;
+
     try {
       await reorderBudgetsMutation({
         month: currentMonth,
@@ -398,6 +423,18 @@ export default function BudgetPage() {
       });
     } catch {
       // Local order remains responsive even if mutation is mocked or offline
+    }
+  };
+
+  const handlePersistCurrentOrder = async () => {
+    const finalOrder = budgetedRows.map((r) => r.category);
+    try {
+      await reorderBudgetsMutation({
+        month: currentMonth,
+        orderedCategories: finalOrder,
+      });
+    } catch {
+      // ignore if mocked or offline
     }
   };
 
@@ -472,15 +509,47 @@ export default function BudgetPage() {
         isHighlighted={
           activeCategory?.toLowerCase() === row.category.toLowerCase()
         }
+        isBeingDragged={
+          draggingCategory?.toLowerCase() === row.category.toLowerCase()
+        }
+        slideDirection={slideDirections[row.category] ?? null}
         errorMessage={rowErrors[row.category]}
         onHoverChange={(hovering) =>
           setActiveCategory(hovering ? row.category : null)
         }
         draggable={budgetedRows.length > 1}
-        onDragStart={() => setDraggingCategory(row.category)}
+        onDragStart={() => {
+          lastDragSwapAtRef.current = 0;
+          setDraggingCategory(row.category);
+        }}
+        onDragEnter={() => {
+          // Smooth, unhurried automatic slide as user drags across another card (with 420ms anti-jitter cooldown)
+          if (
+            draggingCategory &&
+            draggingCategory.toLowerCase() !== row.category.toLowerCase()
+          ) {
+            const now = Date.now();
+            if (now - lastDragSwapAtRef.current < 420) return;
+            lastDragSwapAtRef.current = now;
+            playUiSound("tick");
+            void handleReorderCategory(draggingCategory, row.category, false);
+          }
+        }}
+        onDragEnd={() => {
+          if (draggingCategory) {
+            setDraggingCategory(null);
+            void handlePersistCurrentOrder();
+          }
+        }}
         onDrop={() => {
           if (draggingCategory) {
-            void handleReorderCategory(draggingCategory, row.category);
+            if (
+              draggingCategory.toLowerCase() !== row.category.toLowerCase()
+            ) {
+              void handleReorderCategory(draggingCategory, row.category, true);
+            } else {
+              void handlePersistCurrentOrder();
+            }
             setDraggingCategory(null);
           }
         }}
@@ -490,7 +559,8 @@ export default function BudgetPage() {
           if (rowIdx > 0) {
             void handleReorderCategory(
               row.category,
-              budgetedRows[rowIdx - 1].category
+              budgetedRows[rowIdx - 1].category,
+              true
             );
           }
         }}
@@ -498,7 +568,8 @@ export default function BudgetPage() {
           if (rowIdx < budgetedRows.length - 1) {
             void handleReorderCategory(
               row.category,
-              budgetedRows[rowIdx + 1].category
+              budgetedRows[rowIdx + 1].category,
+              true
             );
           }
         }}

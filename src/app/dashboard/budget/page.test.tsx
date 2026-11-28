@@ -240,5 +240,23 @@ describe("BudgetPage", () => {
       expect(leftWing).toHaveTextContent("Transportation");
       expect(rightWing).toHaveTextContent("Food & Dining");
     });
+
+    // Live drag-and-drop: dragging Transportation over Food & Dining slides it back immediately on dragEnter
+    const transCard = screen.getByTestId("budget-card-Transportation");
+    const foodCard = screen.getByTestId("budget-card-Food & Dining");
+
+    fireEvent.dragStart(transCard);
+    fireEvent.dragEnter(foodCard);
+
+    await waitFor(() => {
+      expect(leftWing).toHaveTextContent("Food & Dining");
+      expect(rightWing).toHaveTextContent("Transportation");
+      expect(screen.getByTestId("budget-card-Food & Dining")).toHaveAttribute(
+        "data-slide",
+        "up"
+      );
+    });
+
+    fireEvent.drop(foodCard);
   });
 });

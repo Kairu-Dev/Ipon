@@ -1,8 +1,8 @@
 "use client";
 
 // src/components/budget/budget-category-row.tsx
-// Compact, tactile Apple-grade budget category pill with drag-and-drop grip,
-// Up/Down keyboard reorder buttons, custom color swatch picker, bold tabular input, and hover sync.
+// Compact, tactile Apple-grade budget category pill with live-sliding drag-and-drop grip,
+// directional slide animation when swapped, Up/Down reorder buttons, and 2-tone audio feedback.
 import { useState } from "react";
 import { ICON_MAP } from "@/constants/icons";
 import {
@@ -14,6 +14,7 @@ import {
 import { formatCurrency } from "@/lib/formatters";
 import { BUDGET_STRINGS as t } from "@/locale/budget";
 import { getBudgetStatus, getBudgetPercentage } from "@/lib/finance";
+import { playUiSound } from "@/lib/sound-effects";
 import {
   MoreHorizontal,
   Trash2,
@@ -41,6 +42,10 @@ interface BudgetCategoryRowProps {
   isBudgeted?: boolean;
   /** Whether this category is currently highlighted on the center radial ring */
   isHighlighted?: boolean;
+  /** Whether this specific card is currently being dragged */
+  isBeingDragged?: boolean;
+  /** Direction this card just slid ("up" | "down" | null) for visual displacement feedback */
+  slideDirection?: "up" | "down" | null;
   /** Optional inline validation/error message */
   errorMessage?: string | null;
   /** Called when the limit input changes */
@@ -55,9 +60,11 @@ interface BudgetCategoryRowProps {
   onHoverChange?: (hovering: boolean) => void;
   /** Drag and drop & keyboard reordering props */
   draggable?: boolean;
-  onDragStart?: () => void;
+  onDragStart?: (e: React.DragEvent<HTMLDivElement>) => void;
+  onDragEnter?: (e: React.DragEvent<HTMLDivElement>) => void;
   onDragOver?: (e: React.DragEvent<HTMLDivElement>) => void;
-  onDrop?: () => void;
+  onDragEnd?: (e: React.DragEvent<HTMLDivElement>) => void;
+  onDrop?: (e: React.DragEvent<HTMLDivElement>) => void;
   onMoveUp?: () => void;
   onMoveDown?: () => void;
   canMoveUp?: boolean;
@@ -73,6 +80,8 @@ export function BudgetCategoryRow({
   description,
   isBudgeted = true,
   isHighlighted = false,
+  isBeingDragged = false,
+  slideDirection = null,
   errorMessage,
   onLimitChange,
   onLimitCommit,
@@ -81,7 +90,9 @@ export function BudgetCategoryRow({
   onHoverChange,
   draggable = false,
   onDragStart,
+  onDragEnter,
   onDragOver,
+  onDragEnd,
   onDrop,
   onMoveUp,
   onMoveDown,
@@ -89,7 +100,6 @@ export function BudgetCategoryRow({
   canMoveDown = false,
 }: BudgetCategoryRowProps) {
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
-  const [isDraggingOver, setIsDraggingOver] = useState(false);
   const Icon = ICON_MAP[icon as keyof typeof ICON_MAP] || MoreHorizontal;
   const subtitle = description || CATEGORY_SUBTITLES[category] || "Custom category";
   const limit = parseFloat(limitValue);
@@ -108,41 +118,65 @@ export function BudgetCategoryRow({
   return (
     <div
       data-testid={`budget-card-${category}`}
+      data-category={category}
+      data-slide={slideDirection ?? undefined}
       draggable={draggable}
-      onDragStart={onDragStart}
+      onDragStart={(e) => {
+        if (!draggable) return;
+        e.dataTransfer?.setData("text/plain", category);
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = "move";
+        }
+        playUiSound("tick");
+        onDragStart?.(e);
+      }}
+      onDragEnter={(e) => {
+        if (!draggable) return;
+        e.preventDefault();
+        onDragEnter?.(e);
+      }}
       onDragOver={(e) => {
         if (!draggable) return;
         e.preventDefault();
-        setIsDraggingOver(true);
+        if (e.dataTransfer) {
+          e.dataTransfer.dropEffect = "move";
+        }
         onDragOver?.(e);
       }}
-      onDragLeave={() => setIsDraggingOver(false)}
+      onDragEnd={(e) => {
+        if (!draggable) return;
+        onDragEnd?.(e);
+      }}
       onDrop={(e) => {
         if (!draggable) return;
         e.preventDefault();
-        setIsDraggingOver(false);
-        onDrop?.();
+        playUiSound("pop");
+        onDrop?.(e);
       }}
       onMouseEnter={() => onHoverChange?.(true)}
       onMouseLeave={() => onHoverChange?.(false)}
       className={cn(
-        "group bg-surface-container-lowest p-3.5 rounded-2xl border transition-all duration-150 space-y-2.5",
-        isDraggingOver
-          ? "border-primary ring-2 ring-primary/25 bg-primary/[0.04] scale-[1.01]"
-          : isHighlighted
-            ? "border-outline-variant shadow-md ring-1 ring-outline-variant/60"
-            : "border-outline-variant/60 shadow-2xs hover:border-outline-variant hover:shadow-xs"
+        "group bg-surface-container-lowest p-3.5 rounded-2xl border transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] space-y-2.5 will-change-transform",
+        isBeingDragged
+          ? "border-primary ring-2 ring-primary/35 bg-primary/[0.06] shadow-xl scale-[1.02] z-20"
+          : slideDirection === "up"
+            ? "animate-in fade-in-50 slide-in-from-bottom-6 duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] border-primary/50 shadow-md"
+            : slideDirection === "down"
+              ? "animate-in fade-in-50 slide-in-from-top-6 duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] border-primary/50 shadow-md"
+              : isHighlighted
+                ? "border-outline-variant shadow-md ring-1 ring-outline-variant/60"
+                : "border-outline-variant/60 shadow-2xs hover:border-outline-variant hover:shadow-xs"
       )}
     >
       <div className="flex items-center justify-between gap-2.5 flex-wrap sm:flex-nowrap">
         {/* Left: Drag Handle + Icon + Color Swatch Trigger + Name & Subtitle */}
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
           {draggable && (
-            <div className="flex flex-col items-center gap-0.5 shrink-0 text-on-surface-variant/60 group-hover:text-on-surface-variant">
+            <div className="flex flex-col items-center gap-0.5 shrink-0 text-on-surface-variant/70 group-hover:text-on-surface-variant">
               <div
                 aria-label={`Drag to reorder ${category}`}
                 title="Drag to reorder"
-                className="cursor-grab active:cursor-grabbing p-0.5 rounded hover:bg-surface-container-low"
+                className="cursor-grab active:cursor-grabbing p-1 rounded-md hover:bg-surface-container-low"
               >
                 <GripVertical className="w-4 h-4" />
               </div>
@@ -151,7 +185,10 @@ export function BudgetCategoryRow({
                   <button
                     type="button"
                     disabled={!canMoveUp}
-                    onClick={onMoveUp}
+                    onClick={() => {
+                      playUiSound("pop");
+                      onMoveUp();
+                    }}
                     aria-label={`Move ${category} up`}
                     title="Move up"
                     className="w-5 h-5 rounded flex items-center justify-center hover:bg-surface-container disabled:opacity-25"
@@ -163,7 +200,10 @@ export function BudgetCategoryRow({
                   <button
                     type="button"
                     disabled={!canMoveDown}
-                    onClick={onMoveDown}
+                    onClick={() => {
+                      playUiSound("pop");
+                      onMoveDown();
+                    }}
                     aria-label={`Move ${category} down`}
                     title="Move down"
                     className="w-5 h-5 rounded flex items-center justify-center hover:bg-surface-container disabled:opacity-25"
