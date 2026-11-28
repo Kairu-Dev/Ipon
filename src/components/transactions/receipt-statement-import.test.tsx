@@ -400,4 +400,79 @@ Date and Time,Description,Reference No.,Debit,Credit,Balance
       Array.from(presetSelect.options).some((o) => o.text === "Custom Dual Rule")
     ).toBe(false);
   });
+
+  it("detects STARTING BALANCE and ENDING BALANCE on an imported statement and lets the user toggle 'Include Starting Balance' to prevent balance drift", async () => {
+    mockExtractPdfStatementRows.mockImplementationOnce(
+      async (_file: File, options?: { onRawLinesExtracted?: (lines: unknown[]) => void }) => {
+        options?.onRawLinesExtracted?.([
+          {
+            lineNumber: 1,
+            text: "STARTING BALANCE 20000.00",
+            status: "header",
+          },
+          {
+            lineNumber: 2,
+            text: "2026-11-05 12:19 PM Payment to Jollibee 0000100000001 300.00 19700.00",
+            status: "matched",
+            matchedRowIndex: 0,
+          },
+          {
+            lineNumber: 3,
+            text: "ENDING BALANCE 19700.00",
+            status: "header",
+          },
+        ]);
+        return [
+          {
+            type: "expense",
+            title: "Jollibee",
+            amount: 300,
+            date: "2026-11-05",
+            category: "Food & Dining",
+            paymentMethod: "GCash",
+            uncertainFields: [],
+          },
+        ];
+      }
+    );
+
+    render(<AddTransactionModal />);
+
+    const statementInput = screen.getByTestId("statement-file-input") as HTMLInputElement;
+    const pdfFile = new File(["%PDF-1.4"], "gcash.pdf", {
+      type: "application/pdf",
+    });
+    fireEvent.change(statementInput, { target: { files: [pdfFile] } });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("statement-reconcile-banner")).toBeInTheDocument();
+    });
+
+    const banner = screen.getByTestId("statement-reconcile-banner");
+    expect(banner).toHaveTextContent("₱20,000.00");
+    expect(banner).toHaveTextContent("₱19,700.00");
+
+    // Toggle "Include Starting Balance" checkbox
+    const includeCheckbox = screen.getByLabelText("Include Starting Balance");
+    fireEvent.click(includeCheckbox);
+
+    // Selected count increases from 1 to 2 (carry-over income row + Jollibee expense row)
+    const importBtn = screen.getByRole("button", {
+      name: /Import Selected \(2\)/i,
+    });
+    fireEvent.click(importBtn);
+
+    await waitFor(() => {
+      expect(mockAddTransaction).toHaveBeenCalledTimes(2);
+    });
+    expect(mockAddTransaction).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        type: "income",
+        title: "Starting Balance (Statement Carry-Over)",
+        amount: 20000,
+        date: "2026-11-05",
+      })
+    );
+  });
 });

@@ -40,6 +40,18 @@ export const IMPORT_STRINGS = {
   MAPPER_AMOUNT_COL: "Single Amount",
   MAPPER_NONE_OPTION: "(None)",
 
+  // Starting & Ending Balance Reconciliation
+  RECONCILE_CARD_TITLE: "Statement Balance Reconciliation",
+  RECONCILE_STARTING_LABEL: "Starting Balance",
+  RECONCILE_ENDING_LABEL: "Statement Ending",
+  RECONCILE_TOGGLE_LABEL:
+    "Include Starting Balance (+₱{amount} on {date}) so your wallet balance matches this statement",
+  RECONCILE_CUSTOM_OPENING_LABEL:
+    "Add an opening wallet balance before this statement so your Remaining Balance doesn't drift negative:",
+  RECONCILE_OPENING_PLACEHOLDER: "Opening balance (e.g. 20000)",
+  RECONCILE_BTN_ADD_OPENING: "Include Opening Balance",
+  RECONCILE_ROW_TITLE: "Starting Balance (Statement Carry-Over)",
+
   // Error & fallback messages
   ERR_UNSUPPORTED_TYPE:
     "Unsupported file format. Please choose a JPG, PNG, WebP image, or a CSV / PDF statement.",

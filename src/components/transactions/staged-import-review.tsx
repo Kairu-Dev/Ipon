@@ -11,7 +11,12 @@ import {
   ParsedCsvTable,
   applyColumnMappingToRows,
 } from "@/lib/import/parse-statement-csv";
-import { RawStatementLineInfo } from "@/lib/import/local-document-parser";
+import {
+  RawStatementLineInfo,
+  extractStatementBalanceSummary,
+} from "@/lib/import/local-document-parser";
+import { Checkbox } from "@/components/ui/checkbox";
+import { formatCurrency } from "@/lib/formatters";
 import {
   loadStatementPresets,
   saveCustomStatementPreset,
@@ -102,6 +107,65 @@ export function StagedImportReview({
   );
   const [isSaving, setIsSaving] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [includeStartingBalance, setIncludeStartingBalance] = useState(false);
+  const [customOpeningInput, setCustomOpeningInput] = useState("");
+
+  const balanceSummary = useMemo(
+    () =>
+      extractStatementBalanceSummary(
+        rawLines.map((l) => l.text),
+        rows
+      ),
+    [rawLines, rows]
+  );
+
+  const handleToggleStartingBalance = (checked: boolean, overrideAmount?: number) => {
+    const targetAmt =
+      overrideAmount ?? balanceSummary.startingBalance ?? 0;
+    if (checked && targetAmt > 0) {
+      const targetDate =
+        balanceSummary.earliestDate ||
+        new Date().toISOString().slice(0, 10);
+      const defaultCat =
+        categories.find((c) => /allowance|salary|other/i.test(c.value))?.value ??
+        categories[0]?.value ??
+        "Others";
+      const defaultPm = paymentMethods.includes("GCash")
+        ? "GCash"
+        : (paymentMethods[0] ?? "Cash");
+
+      const carryOverRow: StagedImportRow = {
+        id: "staged-starting-balance",
+        selected: true,
+        type: "income",
+        title: im.RECONCILE_ROW_TITLE,
+        amount: targetAmt,
+        date: targetDate,
+        category: defaultCat,
+        paymentMethod: defaultPm,
+        note:
+          balanceSummary.endingBalance !== null
+            ? `Reconciles statement ending balance (${formatCurrency(balanceSummary.endingBalance, { showDecimals: true })})`
+            : "Statement opening balance carry-over",
+        uncertainFields: [],
+      };
+
+      setIncludeStartingBalance(true);
+      setRows((prev) => [
+        carryOverRow,
+        ...prev.filter((r) => r.id !== "staged-starting-balance"),
+      ]);
+      setSelectedByUser((prev) => ({
+        ...prev,
+        "staged-starting-balance": true,
+      }));
+    } else {
+      setIncludeStartingBalance(false);
+      setRows((prev) =>
+        prev.filter((r) => r.id !== "staged-starting-balance")
+      );
+    }
+  };
 
   const candidatesForDedup = useMemo(
     () =>
@@ -463,6 +527,94 @@ export function StagedImportReview({
             {progressText}
           </div>
         )}
+
+        {/* Statement Starting & Ending Balance Reconciliation Banner */}
+        <div
+          data-testid="statement-reconcile-banner"
+          className="p-3.5 rounded-xl bg-primary/[0.06] border border-primary/25 space-y-2.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-label-xs text-xs font-semibold text-primary uppercase tracking-wider">
+              {im.RECONCILE_CARD_TITLE}
+            </span>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {balanceSummary.startingBalance !== null && (
+                <span className="px-2 py-0.5 rounded-md bg-white border border-outline-variant/50 font-label-xs text-on-surface">
+                  {im.RECONCILE_STARTING_LABEL}:{" "}
+                  <strong>
+                    {formatCurrency(balanceSummary.startingBalance, {
+                      showDecimals: true,
+                    })}
+                  </strong>
+                </span>
+              )}
+              {balanceSummary.endingBalance !== null && (
+                <span className="px-2 py-0.5 rounded-md bg-white border border-outline-variant/50 font-label-xs text-on-surface">
+                  {im.RECONCILE_ENDING_LABEL}:{" "}
+                  <strong>
+                    {formatCurrency(balanceSummary.endingBalance, {
+                      showDecimals: true,
+                    })}
+                  </strong>
+                </span>
+              )}
+            </div>
+          </div>
+
+          {balanceSummary.startingBalance !== null ? (
+            <label className="flex items-start gap-2.5 cursor-pointer select-none pt-0.5">
+              <Checkbox
+                checked={includeStartingBalance}
+                onChange={(e) =>
+                  handleToggleStartingBalance(e.target.checked)
+                }
+                aria-label="Include Starting Balance"
+              />
+              <span className="font-body-sm text-xs text-on-surface leading-snug">
+                {im.RECONCILE_TOGGLE_LABEL.replace(
+                  "{amount}",
+                  balanceSummary.startingBalance.toLocaleString("en-PH", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })
+                ).replace(
+                  "{date}",
+                  balanceSummary.earliestDate || "statement start"
+                )}
+              </span>
+            </label>
+          ) : (
+            <div className="space-y-2">
+              <p className="font-body-sm text-xs text-on-surface-variant">
+                {im.RECONCILE_CUSTOM_OPENING_LABEL}
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  aria-label="Custom opening balance amount"
+                  value={customOpeningInput}
+                  onChange={(e) => setCustomOpeningInput(e.target.value)}
+                  placeholder={im.RECONCILE_OPENING_PLACEHOLDER}
+                  className="flex-1 min-w-[160px] min-h-9 px-3 py-1.5 bg-white border border-outline-variant rounded-lg font-body-sm text-xs text-on-surface"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const parsed = parseFloat(customOpeningInput);
+                    if (!isNaN(parsed) && parsed > 0) {
+                      handleToggleStartingBalance(true, parsed);
+                    }
+                  }}
+                  className="min-h-9 px-3 py-1.5 rounded-lg bg-primary text-on-primary font-label-xs text-xs hover:bg-primary-container transition-colors"
+                >
+                  {im.RECONCILE_BTN_ADD_OPENING}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
 
         {csvSource && mapping && (
           <div className="space-y-2">

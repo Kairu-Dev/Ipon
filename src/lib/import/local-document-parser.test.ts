@@ -3,6 +3,7 @@ import {
   parseReceiptOcrText,
   parseStatementLines,
   extractPdfStatementRows,
+  extractStatementBalanceSummary,
 } from "./local-document-parser";
 
 const SAMPLE_RECEIPT_OCR = `
@@ -180,5 +181,25 @@ describe("src/lib/import/local-document-parser (100% local, zero AI)", () => {
       amount: 20000,
     });
     expect(rows[0].title).toContain("Received from Union Bank");
+  });
+
+  it("extracts STARTING BALANCE and ENDING BALANCE from statement lines for balance reconciliation", () => {
+    const summary = extractStatementBalanceSummary(SAMPLE_GCASH_PDF_TEXT_LINES, [
+      {
+        type: "expense",
+        title: "Bancnet P2M Send",
+        amount: 245.72,
+        date: "2026-09-23",
+        category: "Others",
+        paymentMethod: "GCash",
+        uncertainFields: [],
+      },
+    ]);
+
+    expect(summary).toEqual({
+      startingBalance: 323.17,
+      endingBalance: 8.12,
+      earliestDate: "2026-09-23",
+    });
   });
 });

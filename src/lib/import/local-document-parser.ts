@@ -22,10 +22,72 @@ export interface RawStatementLineInfo {
   sourceId?: string;
 }
 
+export interface StatementBalanceSummary {
+  startingBalance: number | null;
+  endingBalance: number | null;
+  earliestDate: string | null;
+}
+
+/**
+ * Scans raw statement lines (PDF, OCR, or CSV lines) for STARTING BALANCE
+ * and ENDING BALANCE summary values so the user can optionally include the
+ * starting balance as a carry-over income entry during import review.
+ */
+export function extractStatementBalanceSummary(
+  lines: string[],
+  rows: ParsedStatementRow[] = []
+): StatementBalanceSummary {
+  let startingBalance: number | null = null;
+  let endingBalance: number | null = null;
+
+  for (const raw of lines) {
+    const cleaned = raw.replace(/["']/g, " ").replace(/\s+/g, " ").trim();
+    if (!cleaned) continue;
+
+    if (startingBalance === null) {
+      const startMatch = cleaned.match(
+        /STARTING\s+BALANCE[\s,;:₱PHP]*([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2}|[0-9]+\.[0-9]{2})/i
+      );
+      if (startMatch) {
+        const val = parseFloat(startMatch[1].replace(/,/g, ""));
+        if (Number.isFinite(val) && val > 0) {
+          startingBalance = Math.round(val * 100) / 100;
+        }
+      }
+    }
+
+    if (endingBalance === null) {
+      const endMatch = cleaned.match(
+        /ENDING\s+BALANCE[\s,;:₱PHP]*([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2}|[0-9]+\.[0-9]{2})/i
+      );
+      if (endMatch) {
+        const val = parseFloat(endMatch[1].replace(/,/g, ""));
+        if (Number.isFinite(val) && val >= 0) {
+          endingBalance = Math.round(val * 100) / 100;
+        }
+      }
+    }
+  }
+
+  const validDates = rows
+    .map((r) => r.date)
+    .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+    .sort();
+  const earliestDate = validDates[0] ?? null;
+
+  return {
+    startingBalance,
+    endingBalance,
+    earliestDate,
+  };
+}
+
 export interface StatementParseDetailedResult {
   rows: ParsedStatementRow[];
   rawLines: RawStatementLineInfo[];
   normalizedLines: string[];
+  startingBalance?: number | null;
+  endingBalance?: number | null;
 }
 
 function inferCategoryFromText(
@@ -470,10 +532,14 @@ export function parseStatementLinesWithMeta(
     }
   }
 
+  const summary = extractStatementBalanceSummary(rawLines, results);
+
   return {
     rows: results,
     rawLines: rawLineInfos,
     normalizedLines,
+    startingBalance: summary.startingBalance,
+    endingBalance: summary.endingBalance,
   };
 }
 
