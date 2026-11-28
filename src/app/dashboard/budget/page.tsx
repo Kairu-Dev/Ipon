@@ -1,16 +1,18 @@
 "use client";
 
 // src/app/dashboard/budget/page.tsx
-// Budget page — manages monthly spending limits per category with immediate per-row persistence,
-// undoable deletion, explicit "Copy last month", and a collapsible "No limit set" section.
+// Budget page — centers the multi-color radial allocation ring in the middle,
+// flanked on the left and right by customizable category budget cards with per-category colors.
 import { useState, useCallback } from "react";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "@convex/_generated/api";
 import { Id } from "@convex/_generated/dataModel";
-import { BUDGET_ELIGIBLE_CATEGORIES } from "@/constants/budget";
+import {
+  BUDGET_ELIGIBLE_CATEGORIES,
+  resolveBudgetColor,
+} from "@/constants/budget";
 import { calculateTotalBudget } from "@/lib/finance";
 import {
-  BudgetSummaryCard,
   IncomeAllocatedCard,
   BudgetCategoryRow,
   AddCategoryModal,
@@ -25,6 +27,7 @@ interface RemovedBudgetSnapshot {
   category: string;
   monthlyLimit: number;
   icon?: string;
+  color?: string;
   description?: string;
 }
 
@@ -49,6 +52,8 @@ export default function BudgetPage() {
 
   // Local draft edits keyed by category name while typing
   const [draftLimits, setDraftLimits] = useState<Record<string, string>>({});
+  const [customColors, setCustomColors] = useState<Record<string, string>>({});
+  const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [rowErrors, setRowErrors] = useState<Record<string, string | null>>({});
   const [isUnbudgetedOpen, setIsUnbudgetedOpen] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -75,11 +80,15 @@ export default function BudgetPage() {
     async (
       category: string,
       rawValue: string,
-      meta: { icon?: string; description?: string; persistedLimit?: number }
+      meta: {
+        icon?: string;
+        color?: string;
+        description?: string;
+        persistedLimit?: number;
+      }
     ) => {
       const trimmed = rawValue.trim();
 
-      // If left blank on an unbudgeted row, clear draft quietly
       if (trimmed === "") {
         if (meta.persistedLimit === undefined) {
           setDraftLimits((prev) => {
@@ -90,7 +99,6 @@ export default function BudgetPage() {
           setRowErrors((prev) => ({ ...prev, [category]: null }));
           return;
         }
-        // Blank on an already budgeted row is invalid — ask for > 0 or use delete
         setRowErrors((prev) => ({ ...prev, [category]: t.ERROR_BUDGET_ZERO }));
         return;
       }
@@ -103,7 +111,6 @@ export default function BudgetPage() {
 
       setRowErrors((prev) => ({ ...prev, [category]: null }));
 
-      // Skip mutation if unchanged from persisted value
       if (meta.persistedLimit !== undefined && parsed === meta.persistedLimit) {
         setDraftLimits((prev) => {
           const next = { ...prev };
@@ -119,6 +126,7 @@ export default function BudgetPage() {
           category,
           monthlyLimit: parsed,
           icon: meta.icon,
+          color: meta.color,
           description: meta.description,
         });
         setDraftLimits((prev) => {
@@ -137,12 +145,38 @@ export default function BudgetPage() {
     [currentMonth, setBudgetLimit]
   );
 
+  const handleColorChange = useCallback(
+    async (
+      category: string,
+      hexColor: string,
+      meta: { icon?: string; description?: string; persistedLimit?: number }
+    ) => {
+      setCustomColors((prev) => ({ ...prev, [category]: hexColor }));
+      if (meta.persistedLimit && meta.persistedLimit > 0) {
+        try {
+          await setBudgetLimit({
+            month: currentMonth,
+            category,
+            monthlyLimit: meta.persistedLimit,
+            icon: meta.icon,
+            color: hexColor,
+            description: meta.description,
+          });
+        } catch {
+          // Local color still updates smoothly even if network save fails
+        }
+      }
+    },
+    [currentMonth, setBudgetLimit]
+  );
+
   const handleDeleteRow = useCallback(
     async (row: {
       _id?: Id<"budgets">;
       category: string;
       monthlyLimit: number;
       icon?: string;
+      color?: string;
       description?: string;
     }) => {
       try {
@@ -161,6 +195,7 @@ export default function BudgetPage() {
           category: row.category,
           monthlyLimit: row.monthlyLimit,
           icon: row.icon,
+          color: row.color,
           description: row.description,
         });
         setStatusBanner(null);
@@ -184,6 +219,7 @@ export default function BudgetPage() {
         category: snap.category,
         monthlyLimit: snap.monthlyLimit,
         icon: snap.icon,
+        color: snap.color,
         description: snap.description,
       });
     } catch (err) {
@@ -237,7 +273,7 @@ export default function BudgetPage() {
         icon: resolvedIcon,
         description,
       }).catch(() => {
-        // Category may already exist in user's categories table
+        // Category may already exist
       });
 
       try {
@@ -274,7 +310,7 @@ export default function BudgetPage() {
     );
   }
 
-  // Build category catalog (user's expense categories excluding protected Savings/Uncategorized)
+  // Build category catalog
   const catalog =
     userCategories.length > 0
       ? userCategories.filter(
@@ -288,7 +324,7 @@ export default function BudgetPage() {
     catalog.map((c) => [c.value.toLowerCase(), c])
   );
 
-  // Build case-insensitive spent map lookup
+  // Case-insensitive spent map lookup
   const spentByLower = new Map<string, number>();
   for (const [cat, amt] of Object.entries(spentMap)) {
     const key = cat.toLowerCase();
@@ -296,13 +332,19 @@ export default function BudgetPage() {
   }
 
   // 1. Active budgeted rows for this month
-  const budgetedRows = budgets.map((b) => {
+  const budgetedRows = budgets.map((b, idx) => {
     const matchedCat = catalogByLower.get(b.category.toLowerCase());
     const draft = draftLimits[b.category];
+    const resolvedColor = resolveBudgetColor(
+      b.category,
+      customColors[b.category] ?? ("color" in b ? (b.color as string | undefined) : undefined),
+      idx
+    );
     return {
       _id: b._id,
       category: b.category,
       icon: matchedCat?.icon || b.icon || "more-horizontal",
+      color: resolvedColor,
       description:
         matchedCat && "description" in matchedCat && matchedCat.description
           ? matchedCat.description
@@ -319,9 +361,14 @@ export default function BudgetPage() {
   // 2. Unbudgeted categories (no budget row in currentMonth)
   const unbudgetedRows = catalog
     .filter((c) => !budgetedSet.has(c.value.toLowerCase()))
-    .map((c) => ({
+    .map((c, idx) => ({
       category: c.value,
       icon: c.icon,
+      color: resolveBudgetColor(
+        c.value,
+        customColors[c.value],
+        budgetedRows.length + idx
+      ),
       description: "description" in c ? c.description : undefined,
       limitValue: draftLimits[c.value] ?? "",
     }));
@@ -339,15 +386,72 @@ export default function BudgetPage() {
   const totalSpent = Object.values(spentMap).reduce((sum, v) => sum + v, 0);
   const totalIncome = totals.totalIncome;
 
+  const allocationSegments = budgetedRows.map((b) => {
+    const parsed = parseFloat(b.limitValue);
+    const effectiveLimit =
+      !isNaN(parsed) && parsed > 0 ? parsed : b.persistedLimit;
+    return {
+      category: b.category,
+      amount: effectiveLimit,
+      spent: spentByLower.get(b.category.toLowerCase()) || 0,
+      color: b.color,
+    };
+  });
+
+  // Split budgeted rows evenly between the Left and Right wings around the Center Circle
+  const midpoint = Math.ceil(budgetedRows.length / 2);
+  const leftWingRows = budgetedRows.slice(0, midpoint);
+  const rightWingRows = budgetedRows.slice(midpoint);
+
   const allExistingNames = [
     ...budgetedRows.map((r) => r.category),
     ...unbudgetedRows.map((r) => r.category),
   ];
 
+  const renderBudgetRow = (row: (typeof budgetedRows)[number]) => (
+    <BudgetCategoryRow
+      key={row.category}
+      category={row.category}
+      icon={row.icon}
+      color={row.color}
+      spent={spentByLower.get(row.category.toLowerCase()) || 0}
+      limitValue={row.limitValue}
+      description={row.description}
+      isBudgeted={true}
+      errorMessage={rowErrors[row.category]}
+      onLimitChange={(value) => handleDraftChange(row.category, value)}
+      onLimitCommit={(value) =>
+        void handleCommitLimit(row.category, value, {
+          icon: row.icon,
+          color: row.color,
+          description: row.description,
+          persistedLimit: row.persistedLimit,
+        })
+      }
+      onColorChange={(hex) =>
+        void handleColorChange(row.category, hex, {
+          icon: row.icon,
+          description: row.description,
+          persistedLimit: row.persistedLimit,
+        })
+      }
+      onDelete={() =>
+        void handleDeleteRow({
+          _id: row._id,
+          category: row.category,
+          monthlyLimit: row.persistedLimit,
+          icon: row.icon,
+          color: row.color,
+          description: row.description,
+        })
+      }
+    />
+  );
+
   return (
-    <div id="budget-page" className="pb-12">
+    <div id="budget-page" className="pb-12 space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h2 className="font-h1 text-h1 text-on-surface">{t.PAGE_TITLE}</h2>
           <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">
@@ -375,20 +479,20 @@ export default function BudgetPage() {
         </div>
       </div>
 
-      {/* Undo / Status Toast Banner */}
+      {/* Floating Bottom-Right Undo Toast Banner */}
       {undoSnapshot && (
         <div
           role="status"
-          className="mb-6 flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-inverse-surface text-inverse-on-surface shadow-md"
+          className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:bottom-6 right-4 md:right-8 z-50 flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-inverse-surface text-inverse-on-surface shadow-xl max-w-sm"
         >
-          <span className="font-body-sm">
+          <span className="font-body-sm text-xs sm:text-sm">
             {t.TOAST_REMOVED.replace("{category}", undoSnapshot.category)}
           </span>
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => void handleUndoRemove()}
-              className="min-h-9 px-3 py-1.5 rounded-lg bg-inverse-primary text-on-primary-fixed font-label-xs flex items-center gap-1"
+              className="min-h-8 px-3 py-1 rounded-lg bg-inverse-primary text-on-primary-fixed font-label-xs text-xs flex items-center gap-1"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               {t.BTN_UNDO}
@@ -397,7 +501,7 @@ export default function BudgetPage() {
               type="button"
               aria-label={t.BTN_DISMISS}
               onClick={() => setUndoSnapshot(null)}
-              className="min-w-9 min-h-9 flex items-center justify-center rounded-lg text-inverse-on-surface/80 hover:text-inverse-on-surface"
+              className="min-w-8 min-h-8 flex items-center justify-center rounded-lg text-inverse-on-surface/80 hover:text-inverse-on-surface"
             >
               <X className="w-4 h-4" />
             </button>
@@ -408,7 +512,7 @@ export default function BudgetPage() {
       {statusBanner && (
         <div
           role="alert"
-          className={`mb-6 flex items-center justify-between gap-3 px-4 py-3 rounded-xl border ${
+          className={`flex items-center justify-between gap-3 px-4 py-3 rounded-xl border ${
             statusBanner.type === "error"
               ? "bg-error-container/40 border-error text-error"
               : "bg-surface-container border-outline-variant text-on-surface"
@@ -426,48 +530,101 @@ export default function BudgetPage() {
         </div>
       )}
 
-      {/* Top Summary Bento */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-10">
-        <BudgetSummaryCard
-          totalBudgeted={totalBudgeted}
-          totalSpent={totalSpent}
-        />
-        <IncomeAllocatedCard
-          totalAllocated={totalBudgeted}
-          totalIncome={totalIncome}
-        />
-      </div>
+      {/* 3-Column Radial Budget Hub: [Left Budget Limits] | [CENTER ALLOCATION CIRCLE] | [Right Budget Limits] */}
+      <div className="space-y-3">
+        <div className="flex justify-between items-center">
+          <h3 className="font-h2 text-h2 text-on-surface">
+            {t.CATEGORIES_HEADING}
+          </h3>
+        </div>
 
-      {/* Budgeted Categories Section */}
-      <div className="space-y-6">
-        <div>
-          <div className="flex justify-between items-center mb-3">
-            <h3 className="font-h2 text-h2 text-on-surface">
-              {t.CATEGORIES_HEADING}
-            </h3>
-            <span className="font-label-xs text-label-xs text-on-surface-variant uppercase tracking-wider hidden sm:inline pr-14">
-              Monthly Limit
-            </span>
-          </div>
-
-          <div className="bg-surface-container-lowest rounded-xl border border-outline-variant shadow-sm overflow-hidden flex flex-col gap-[1px] bg-outline-variant/30">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Left Wing: First half of budgeted categories (Order 2 on mobile, Order 1 on desktop) */}
+          <div
+            data-testid="budget-left-wing"
+            className="order-2 lg:order-1 lg:col-span-4 space-y-3"
+          >
             {budgetedRows.length === 0 ? (
-              <div className="p-8 text-center bg-surface-container-lowest space-y-3">
-                <p className="text-on-surface font-label-md">{t.NO_BUDGETS}</p>
-                <p className="text-on-surface-variant font-body-sm">
+              <div className="p-6 text-center rounded-2xl bg-surface-container-lowest border border-dashed border-outline-variant/60 space-y-2">
+                <p className="text-on-surface font-label-md text-sm">
+                  {t.NO_BUDGETS}
+                </p>
+                <p className="text-on-surface-variant font-body-sm text-xs">
                   {t.NO_BUDGETS_HINT}
                 </p>
               </div>
             ) : (
-              budgetedRows.map((row) => (
+              leftWingRows.map(renderBudgetRow)
+            )}
+          </div>
+
+          {/* Centerpiece: Multi-Color Radial Allocation Hub (Order 1 on mobile, Order 2 Center on desktop) */}
+          <div
+            data-testid="budget-center-circle"
+            className="order-1 lg:order-2 lg:col-span-4 lg:sticky lg:top-20"
+          >
+            <IncomeAllocatedCard
+              totalAllocated={totalBudgeted}
+              totalIncome={totalIncome}
+              totalSpent={totalSpent}
+              segments={allocationSegments}
+              activeCategory={activeCategory}
+              onSelectCategory={setActiveCategory}
+            />
+          </div>
+
+          {/* Right Wing: Second half of budgeted categories (Order 3) */}
+          <div
+            data-testid="budget-right-wing"
+            className="order-3 lg:col-span-4 space-y-3"
+          >
+            {rightWingRows.length > 0 ? (
+              rightWingRows.map(renderBudgetRow)
+            ) : budgetedRows.length > 0 ? (
+              <div className="hidden lg:flex flex-col items-center justify-center p-6 text-center rounded-2xl bg-surface-container-low/30 border border-dashed border-outline-variant/50 min-h-[130px]">
+                <p className="font-body-sm text-xs text-on-surface-variant">
+                  Add or set limits on more categories below to balance your right wing.
+                </p>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </div>
+
+      {/* Collapsed "No limit set" Group */}
+      {unbudgetedRows.length > 0 && (
+        <div className="rounded-xl border border-outline-variant/60 bg-surface-container-low/50 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setIsUnbudgetedOpen((prev) => !prev)}
+            aria-expanded={isUnbudgetedOpen}
+            className="w-full min-h-12 px-4 py-3 flex items-center justify-between text-left hover:bg-surface-container-low transition-colors"
+          >
+            <span className="font-label-md text-on-surface flex items-center gap-2">
+              {isUnbudgetedOpen ? (
+                <ChevronDown className="w-4 h-4 text-on-surface-variant" />
+              ) : (
+                <ChevronRight className="w-4 h-4 text-on-surface-variant" />
+              )}
+              {t.UNBUDGETED_GROUP_LABEL.replace(
+                "{count}",
+                String(unbudgetedRows.length)
+              )}
+            </span>
+          </button>
+
+          {isUnbudgetedOpen && (
+            <div className="p-3 border-t border-outline-variant/40 grid grid-cols-1 md:grid-cols-2 gap-3">
+              {unbudgetedRows.map((row) => (
                 <BudgetCategoryRow
                   key={row.category}
                   category={row.category}
                   icon={row.icon}
+                  color={row.color}
                   spent={spentByLower.get(row.category.toLowerCase()) || 0}
                   limitValue={row.limitValue}
                   description={row.description}
-                  isBudgeted={true}
+                  isBudgeted={false}
                   errorMessage={rowErrors[row.category]}
                   onLimitChange={(value) =>
                     handleDraftChange(row.category, value)
@@ -475,75 +632,22 @@ export default function BudgetPage() {
                   onLimitCommit={(value) =>
                     void handleCommitLimit(row.category, value, {
                       icon: row.icon,
+                      color: row.color,
                       description: row.description,
-                      persistedLimit: row.persistedLimit,
                     })
                   }
-                  onDelete={() =>
-                    void handleDeleteRow({
-                      _id: row._id,
-                      category: row.category,
-                      monthlyLimit: row.persistedLimit,
+                  onColorChange={(hex) =>
+                    void handleColorChange(row.category, hex, {
                       icon: row.icon,
                       description: row.description,
                     })
                   }
                 />
-              ))
-            )}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
-
-        {/* Collapsed "No limit set" Group */}
-        {unbudgetedRows.length > 0 && (
-          <div className="rounded-xl border border-outline-variant/60 bg-surface-container-low/50 overflow-hidden">
-            <button
-              type="button"
-              onClick={() => setIsUnbudgetedOpen((prev) => !prev)}
-              aria-expanded={isUnbudgetedOpen}
-              className="w-full min-h-12 px-4 py-3 flex items-center justify-between text-left hover:bg-surface-container-low transition-colors"
-            >
-              <span className="font-label-md text-on-surface flex items-center gap-2">
-                {isUnbudgetedOpen ? (
-                  <ChevronDown className="w-4 h-4 text-on-surface-variant" />
-                ) : (
-                  <ChevronRight className="w-4 h-4 text-on-surface-variant" />
-                )}
-                {t.UNBUDGETED_GROUP_LABEL.replace(
-                  "{count}",
-                  String(unbudgetedRows.length)
-                )}
-              </span>
-            </button>
-
-            {isUnbudgetedOpen && (
-              <div className="border-t border-outline-variant/40 flex flex-col gap-[1px] bg-outline-variant/30">
-                {unbudgetedRows.map((row) => (
-                  <BudgetCategoryRow
-                    key={row.category}
-                    category={row.category}
-                    icon={row.icon}
-                    spent={spentByLower.get(row.category.toLowerCase()) || 0}
-                    limitValue={row.limitValue}
-                    description={row.description}
-                    isBudgeted={false}
-                    errorMessage={rowErrors[row.category]}
-                    onLimitChange={(value) =>
-                      handleDraftChange(row.category, value)
-                    }
-                    onLimitCommit={(value) =>
-                      void handleCommitLimit(row.category, value, {
-                        icon: row.icon,
-                        description: row.description,
-                      })
-                    }
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+      )}
 
       {/* Add Category Modal */}
       <AddCategoryModal

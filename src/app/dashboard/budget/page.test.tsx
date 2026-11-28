@@ -65,8 +65,8 @@ describe("BudgetPage", () => {
     // No Save Changes button
     expect(screen.queryByRole("button", { name: /Save Changes/i })).not.toBeInTheDocument();
 
-    // Budgeted category is visible immediately
-    expect(screen.getByText("Food & Dining")).toBeInTheDocument();
+    // Budgeted category is visible immediately (both in the row and in the radial ring legend)
+    expect(screen.getAllByText("Food & Dining").length).toBeGreaterThan(0);
     const foodInput = screen.getByLabelText("Food & Dining monthly limit") as HTMLInputElement;
     expect(foodInput.value).toBe("5000");
 
@@ -177,5 +177,55 @@ describe("BudgetPage", () => {
 
     render(<BudgetPage />);
     expect(screen.getAllByText(/Spent ₱1,250/i).length).toBeGreaterThan(0);
+  });
+
+  it("renders the radial allocation circle in the center flanked by left and right budget wings and allows per-category color customization", async () => {
+    mockBudgetsData = [
+      {
+        _id: "b_1",
+        category: "Food & Dining",
+        icon: "utensils",
+        monthlyLimit: 5000,
+        month: "2026-11",
+      },
+      {
+        _id: "b_2",
+        category: "Transportation",
+        icon: "bus",
+        monthlyLimit: 3000,
+        month: "2026-11",
+      },
+    ];
+
+    render(<BudgetPage />);
+
+    const leftWing = screen.getByTestId("budget-left-wing");
+    const centerCircle = screen.getByTestId("budget-center-circle");
+    const rightWing = screen.getByTestId("budget-right-wing");
+
+    expect(leftWing).toHaveTextContent("Food & Dining");
+    expect(centerCircle).toBeInTheDocument();
+    expect(rightWing).toHaveTextContent("Transportation");
+
+    // Open color swatch picker for Food & Dining and select Royal Violet (#7c3aed)
+    const colorTrigger = screen.getByRole("button", {
+      name: "Customize Food & Dining color",
+    });
+    fireEvent.click(colorTrigger);
+
+    const violetSwatch = screen.getByRole("button", {
+      name: "Set Food & Dining color to Royal Violet",
+    });
+    fireEvent.click(violetSwatch);
+
+    await waitFor(() => {
+      expect(mockSetBudgetLimit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          category: "Food & Dining",
+          color: "#7c3aed",
+          monthlyLimit: 5000,
+        })
+      );
+    });
   });
 });

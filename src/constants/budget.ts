@@ -18,6 +18,37 @@ export const CATEGORY_SUBTITLES: Record<string, string> = {
   "Others": "Miscellaneous expenses",
 };
 
+/** Curated multi-color palette for category budget customization & radial allocation ring. */
+export const BUDGET_COLOR_PALETTE = [
+  { key: "emerald", label: "Emerald", hex: "#006b2c" },
+  { key: "sky", label: "Ocean Blue", hex: "#0284c7" },
+  { key: "violet", label: "Royal Violet", hex: "#7c3aed" },
+  { key: "amber", label: "Warm Amber", hex: "#d97706" },
+  { key: "rose", label: "Coral Rose", hex: "#e11d48" },
+  { key: "teal", label: "Teal", hex: "#0d9488" },
+  { key: "indigo", label: "Indigo", hex: "#4f46e5" },
+  { key: "orange", label: "Sunset Orange", hex: "#ea580c" },
+] as const;
+
+export const DEFAULT_CATEGORY_COLORS: Record<string, string> = {
+  "Food & Dining": "#006b2c",
+  "Transportation": "#0284c7",
+  "Load & Bills": "#7c3aed",
+  "Rent": "#d97706",
+  "Shopping": "#e11d48",
+  "Others": "#0d9488",
+};
+
+export function resolveBudgetColor(category: string, customColor?: string, index = 0): string {
+  if (customColor && /^#[0-9a-fA-F]{6}$/.test(customColor)) {
+    return customColor;
+  }
+  if (DEFAULT_CATEGORY_COLORS[category]) {
+    return DEFAULT_CATEGORY_COLORS[category];
+  }
+  return BUDGET_COLOR_PALETTE[index % BUDGET_COLOR_PALETTE.length].hex;
+}
+
 export const BUDGET_STATUS_STYLES = {
   none: {
     bar:        "",

@@ -42,6 +42,7 @@ export const setBudgetLimit = mutation({
     category: v.string(),
     monthlyLimit: v.number(),
     icon: v.optional(v.string()),
+    color: v.optional(v.string()),
     description: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -82,6 +83,7 @@ export const setBudgetLimit = mutation({
         category: trimmedCategory,
         monthlyLimit: args.monthlyLimit,
         ...(args.icon !== undefined ? { icon: args.icon } : {}),
+        ...(args.color !== undefined ? { color: args.color } : {}),
         ...(args.description !== undefined
           ? { description: args.description }
           : {}),
@@ -103,6 +105,7 @@ export const setBudgetLimit = mutation({
       monthlyLimit: args.monthlyLimit,
       month: args.month,
       icon: args.icon,
+      color: args.color,
       description: args.description,
     });
 
@@ -170,6 +173,7 @@ export const removeBudget = mutation({
       monthlyLimit: target.monthlyLimit,
       month: target.month,
       icon: target.icon,
+      color: target.color,
       description: target.description,
     };
   },
@@ -225,6 +229,7 @@ export const copyBudgetsFromPreviousMonth = mutation({
         userId,
         category: prev.category,
         icon: prev.icon,
+        color: prev.color,
         description: prev.description,
         monthlyLimit: prev.monthlyLimit,
         month: args.month,
