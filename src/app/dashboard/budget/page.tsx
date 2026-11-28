@@ -685,7 +685,7 @@ export default function BudgetPage() {
         </div>
       )}
 
-      {/* 3-Column Radial Budget Hub: [Left Budget Limits (3.5/12)] | [CENTER ALLOCATION CIRCLE (5/12)] | [Right Budget Limits (3.5/12)] */}
+      {/* 3-Column Radial Budget Hub: [Left Wing (Scrollable)] | [CENTER ALLOCATION CIRCLE (Locked/Fixed)] | [Right Wing (Scrollable)] */}
       <div className="space-y-3">
         <div className="flex flex-wrap justify-between items-center gap-2">
           <h3 className="font-h2 text-h2 text-on-surface">
@@ -699,10 +699,10 @@ export default function BudgetPage() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Left Wing: First half of budgeted categories (Order 2 on mobile, Order 1 on desktop) */}
+          {/* Left Wing: Independent Scroll Pane on Desktop (Order 2 on mobile, Order 1 on desktop) */}
           <div
             data-testid="budget-left-wing"
-            className="order-2 lg:order-1 lg:col-span-4 xl:col-span-3.5 space-y-3"
+            className="order-2 lg:order-1 lg:col-span-4 lg:max-h-[calc(100dvh-14.5rem)] lg:overflow-y-auto lg:pr-1.5 scrollbar-hide space-y-3"
           >
             {budgetedRows.length === 0 ? (
               <div className="p-6 text-center rounded-2xl bg-surface-container-lowest border border-dashed border-outline-variant/60 space-y-2">
@@ -718,10 +718,10 @@ export default function BudgetPage() {
             )}
           </div>
 
-          {/* Centerpiece: Multi-Color Radial Allocation Hub (Order 1 on mobile, Order 2 Center on desktop) */}
+          {/* Centerpiece: Locked Multi-Color Radial Allocation Hub (Never scrolls away while side wings scroll) */}
           <div
             data-testid="budget-center-circle"
-            className="order-1 lg:order-2 lg:col-span-4 xl:col-span-5 lg:sticky lg:top-20"
+            className="order-1 lg:order-2 lg:col-span-4 lg:sticky lg:top-4 self-start"
           >
             <IncomeAllocatedCard
               totalAllocated={totalBudgeted}
@@ -733,10 +733,10 @@ export default function BudgetPage() {
             />
           </div>
 
-          {/* Right Wing: Second half of budgeted categories (Order 3) */}
+          {/* Right Wing: Independent Scroll Pane on Desktop (Order 3) */}
           <div
             data-testid="budget-right-wing"
-            className="order-3 lg:col-span-4 xl:col-span-3.5 space-y-3"
+            className="order-3 lg:col-span-4 lg:max-h-[calc(100dvh-14.5rem)] lg:overflow-y-auto lg:pl-1.5 scrollbar-hide space-y-3"
           >
             {rightWingRows.length > 0 ? (
               rightWingRows.map(renderBudgetRow)

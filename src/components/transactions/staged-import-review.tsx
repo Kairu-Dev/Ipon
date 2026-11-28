@@ -26,6 +26,7 @@ import {
 import { evaluateRuleAcrossLines } from "@/lib/import/grammar-induction";
 import { mapMatchedLines } from "@/lib/import/staged-import-utils";
 import { RawLineInspector } from "./raw-line-inspector";
+import { useUIStore } from "@/store/ui-store";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import {
@@ -370,7 +371,7 @@ export function StagedImportReview({
     setIsSavingPreset(false);
   };
 
-  const saveRows = async (targetRows: StagedImportRow[]) => {
+  const saveRows = (targetRows: StagedImportRow[]) => {
     if (targetRows.length === 0) return;
 
     const fallbackCat = categories[0]?.value ?? "Others";
@@ -385,28 +386,57 @@ export function StagedImportReview({
       }
     }
 
-    setIsSaving(true);
     setValidationError(null);
-    try {
-      for (const r of targetRows) {
-        await addTransaction({
-          type: r.type,
-          title: r.title.trim().slice(0, 50),
-          amount: r.amount,
-          category: r.category.trim() || fallbackCat,
-          paymentMethod: r.paymentMethod.trim() || fallbackPm,
-          date: r.date.trim(),
-          note: r.note?.trim() || undefined,
+    setIsSaving(true);
+
+    // Close the modal immediately so the user is never blocked while importing 50-200+ rows!
+    onImportSuccess();
+
+    const setBgTask = useUIStore.getState().setBackgroundImportTask;
+    const total = targetRows.length;
+    setBgTask({ status: "importing", completed: 0, total });
+
+    void (async () => {
+      try {
+        // Process in parallel batches of 10 so 170 rows complete in ~1s instead of 170 sequential round-trips
+        const BATCH_SIZE = 10;
+        let completed = 0;
+        for (let i = 0; i < targetRows.length; i += BATCH_SIZE) {
+          const slice = targetRows.slice(i, i + BATCH_SIZE);
+          await Promise.all(
+            slice.map((r) =>
+              addTransaction({
+                type: r.type,
+                title: r.title.trim().slice(0, 50),
+                amount: r.amount,
+                category: r.category.trim() || fallbackCat,
+                paymentMethod: r.paymentMethod.trim() || fallbackPm,
+                date: r.date.trim(),
+                note: r.note?.trim() || undefined,
+              })
+            )
+          );
+          completed += slice.length;
+          setBgTask({ status: "importing", completed, total });
+        }
+
+        setBgTask({ status: "done", completed: total, total });
+        setTimeout(() => {
+          const current = useUIStore.getState().backgroundImportTask;
+          if (current?.status === "done") {
+            useUIStore.getState().setBackgroundImportTask(null);
+          }
+        }, 4000);
+      } catch (err) {
+        setBgTask({
+          status: "error",
+          completed: 0,
+          total,
+          errorMessage:
+            err instanceof Error ? err.message : im.ERR_ROW_INCOMPLETE,
         });
       }
-      onImportSuccess();
-    } catch (err) {
-      setValidationError(
-        err instanceof Error ? err.message : im.ERR_ROW_INCOMPLETE
-      );
-    } finally {
-      setIsSaving(false);
-    }
+    })();
   };
 
   return (

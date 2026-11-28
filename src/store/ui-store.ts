@@ -46,6 +46,20 @@ interface UIState {
   isSidebarCollapsed: boolean;
   setSidebarCollapsed: (val: boolean) => void;
   toggleSidebarCollapsed: () => void;
+  backgroundImportTask: {
+    status: "importing" | "done" | "error";
+    completed: number;
+    total: number;
+    errorMessage?: string;
+  } | null;
+  setBackgroundImportTask: (
+    task: {
+      status: "importing" | "done" | "error";
+      completed: number;
+      total: number;
+      errorMessage?: string;
+    } | null
+  ) => void;
   // Resets all UI state — called by SessionWatcher on session expiry
   clearStore: () => void;
 }
@@ -71,6 +85,8 @@ export const useUIStore = create<UIState>((set) => ({
   setSidebarCollapsed: (val) => set({ isSidebarCollapsed: val }),
   toggleSidebarCollapsed: () =>
     set((state) => ({ isSidebarCollapsed: !state.isSidebarCollapsed })),
+  backgroundImportTask: null,
+  setBackgroundImportTask: (task) => set({ backgroundImportTask: task }),
   clearStore: () =>
     set({
       isAddTransactionModalOpen: false,
@@ -82,5 +98,6 @@ export const useUIStore = create<UIState>((set) => ({
       editingGoalId: null,
       deletingGoalId: null,
       isSidebarCollapsed: false,
+      backgroundImportTask: null,
     }),
 }));

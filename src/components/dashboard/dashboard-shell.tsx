@@ -29,6 +29,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const isSidebarCollapsed = useUIStore((s) => s.isSidebarCollapsed);
   const setSidebarCollapsed = useUIStore((s) => s.setSidebarCollapsed);
   const toggleSidebarCollapsed = useUIStore((s) => s.toggleSidebarCollapsed);
+  const backgroundImportTask = useUIStore((s) => s.backgroundImportTask);
+  const setBackgroundImportTask = useUIStore((s) => s.setBackgroundImportTask);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [soundMuted, setSoundMutedState] = useState(() => isSoundMuted());
 
@@ -522,6 +524,65 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               </div>
             </Link>
           </div>
+        </div>
+      )}
+
+      {/* Non-Blocking Background Import Progress Pill */}
+      {backgroundImportTask && (
+        <div
+          role="status"
+          data-testid="background-import-pill"
+          className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:bottom-6 left-4 right-18 md:left-auto md:right-8 z-50 flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-inverse-surface text-inverse-on-surface shadow-2xl border border-white/10 md:min-w-[290px] md:max-w-sm animate-in fade-in slide-in-from-bottom-3 duration-150"
+        >
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            {backgroundImportTask.status === "importing" ? (
+              <div className="w-5 h-5 border-2 border-inverse-primary border-t-transparent rounded-full animate-spin shrink-0" />
+            ) : (
+              <span
+                className="material-symbols-outlined text-inverse-primary text-[20px] shrink-0"
+                style={{ fontVariationSettings: "'FILL' 1" }}
+                aria-hidden="true"
+              >
+                {backgroundImportTask.status === "error" ? "error" : "check_circle"}
+              </span>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="font-label-md text-xs sm:text-sm font-bold truncate">
+                {backgroundImportTask.status === "importing"
+                  ? `Importing transactions (${backgroundImportTask.completed}/${backgroundImportTask.total})…`
+                  : backgroundImportTask.status === "done"
+                    ? `Imported ${backgroundImportTask.total} transaction(s)`
+                    : backgroundImportTask.errorMessage || "Import failed"}
+              </p>
+              {backgroundImportTask.status === "importing" && (
+                <div className="w-full h-1.5 bg-white/15 rounded-full overflow-hidden mt-1.5">
+                  <div
+                    className="h-full bg-inverse-primary rounded-full transition-all duration-150"
+                    style={{
+                      width: `${Math.round(
+                        (backgroundImportTask.completed /
+                          Math.max(backgroundImportTask.total, 1)) *
+                          100
+                      )}%`,
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+
+          {backgroundImportTask.status !== "importing" && (
+            <button
+              type="button"
+              aria-label="Dismiss import status"
+              onClick={() => setBackgroundImportTask(null)}
+              className="w-7 h-7 rounded-lg text-inverse-on-surface/75 hover:text-inverse-on-surface flex items-center justify-center shrink-0"
+            >
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                close
+              </span>
+            </button>
+          )}
         </div>
       )}
 
