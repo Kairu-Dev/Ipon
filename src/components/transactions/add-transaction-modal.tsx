@@ -651,7 +651,7 @@ export function AddTransactionModal() {
 
   return (
     <Dialog open={isAddTransactionModalOpen} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-md bg-surface p-0 overflow-hidden border-outline-variant/30 flex flex-col max-h-[90vh] rounded-2xl gap-0">
+      <DialogContent className="sm:max-w-md bg-surface p-0 overflow-hidden border-outline-variant/30 flex flex-col max-h-[90dvh] rounded-t-2xl sm:rounded-2xl gap-0">
         <DialogHeader className="px-6 pr-12 py-4 border-b border-outline-variant/50 flex justify-between items-center bg-white/50 rounded-t-2xl">
           <DialogTitle className="font-h3 text-h3 text-on-surface">
             {stagedRows
@@ -1192,7 +1192,7 @@ export function AddTransactionModal() {
             </div>
 
             {/* Submit */}
-            <div className="p-6 border-t border-outline-variant/50 bg-white/50 rounded-b-2xl mt-auto">
+            <div className="p-4 sm:p-6 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-6 border-t border-outline-variant/50 bg-white/50 rounded-b-2xl mt-auto">
               <button
                 type="submit"
                 disabled={isSubmitting}

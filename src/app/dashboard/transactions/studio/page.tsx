@@ -319,7 +319,7 @@ function StudioWorkspace({ session }: { session: StudioSession }) {
           <div
             ref={scrollRef}
             data-testid="studio-scroll-area"
-            className="p-3 sm:p-5 h-[calc(100vh-11.5rem)] min-h-[520px] overflow-auto"
+            className="p-3 sm:p-5 h-[calc(100dvh-14.5rem)] sm:h-[calc(100vh-11.5rem)] min-h-[420px] sm:min-h-[520px] overflow-auto"
           >
             {pdfSources.length > 0 ? (
               <StatementPdfViewer
@@ -355,8 +355,9 @@ function StudioWorkspace({ session }: { session: StudioSession }) {
           <aside
             data-testid="floating-studio-inspector"
             aria-label={t.STUDIO_BUILDER_HEADING}
-            className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:top-24 sm:bottom-auto z-50 sm:w-[400px] md:w-[430px] max-h-[80vh] overflow-y-auto rounded-2xl bg-surface-container-lowest/95 backdrop-blur-md border border-outline-variant/70 shadow-2xl p-4 space-y-3 animate-in fade-in zoom-in-95 slide-in-from-right-4 duration-150"
+            className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] left-3 right-3 sm:left-auto sm:right-6 sm:top-24 sm:bottom-auto z-50 sm:w-[400px] md:w-[430px] max-h-[68dvh] sm:max-h-[80vh] overflow-y-auto rounded-2xl bg-surface-container-lowest/95 backdrop-blur-md border border-outline-variant/70 shadow-2xl p-3.5 sm:p-4 space-y-3 animate-in fade-in zoom-in-95 slide-in-from-bottom-3 sm:slide-in-from-right-4 duration-150"
           >
+            <div className="sm:hidden w-10 h-1 bg-outline-variant/60 rounded-full mx-auto -mt-1 mb-1" />
             {inspectedLine ? (
               <div
                 data-testid="imported-line-details"

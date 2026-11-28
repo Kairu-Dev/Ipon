@@ -292,14 +292,14 @@ export function RegexSandboxCard({
           {t.RULE_MATCH_COUNT.replace("{count}", String(matches.length))}
         </Badge>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
           {onSavePresetClick && (
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={onSavePresetClick}
-              className="min-h-10 h-10 px-3 rounded-lg bg-white border-outline-variant text-on-surface font-label-xs text-xs hover:bg-surface-container-low"
+              className="min-h-10 h-10 px-3 rounded-lg bg-white border-outline-variant text-on-surface font-label-xs text-xs hover:bg-surface-container-low flex-1 sm:flex-initial"
             >
               {t.BTN_SAVE_AS_PRESET}
             </Button>
@@ -309,7 +309,7 @@ export function RegexSandboxCard({
             size="sm"
             disabled={matches.length === 0}
             onClick={onApplyRule}
-            className="min-h-10 h-10 px-4 rounded-lg bg-primary text-on-primary font-label-xs text-xs flex items-center gap-1.5 hover:bg-primary-container"
+            className="min-h-10 h-10 px-4 rounded-lg bg-primary text-on-primary font-label-xs text-xs flex items-center justify-center gap-1.5 hover:bg-primary-container flex-1 sm:flex-initial"
           >
             <Check className="w-3.5 h-3.5" />
             {t.BTN_APPLY_INDUCED_RULE.replace("{count}", String(matches.length))}

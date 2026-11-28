@@ -483,7 +483,7 @@ export default function BudgetPage() {
       {undoSnapshot && (
         <div
           role="status"
-          className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:bottom-6 right-4 md:right-8 z-50 flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-inverse-surface text-inverse-on-surface shadow-xl max-w-sm"
+          className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:bottom-6 left-4 right-18 md:left-auto md:right-8 z-50 flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-inverse-surface text-inverse-on-surface shadow-xl md:max-w-sm"
         >
           <span className="font-body-sm text-xs sm:text-sm">
             {t.TOAST_REMOVED.replace("{category}", undoSnapshot.category)}

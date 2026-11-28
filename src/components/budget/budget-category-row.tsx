@@ -94,9 +94,9 @@ export function BudgetCategoryRow({
                 type="button"
                 aria-label={`Customize ${category} color`}
                 onClick={() => setIsPaletteOpen((prev) => !prev)}
-                className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-surface-container-lowest border border-outline-variant shadow-xs flex items-center justify-center text-on-surface-variant hover:text-primary transition-transform hover:scale-110"
+                className="absolute -bottom-1 -right-1 w-7 h-7 sm:w-6 sm:h-6 rounded-full bg-surface-container-lowest border border-outline-variant shadow-xs flex items-center justify-center text-on-surface-variant hover:text-primary transition-transform hover:scale-110"
               >
-                <Palette className="w-3 h-3" />
+                <Palette className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
               </button>
             )}
           </div>
@@ -129,12 +129,13 @@ export function BudgetCategoryRow({
             <input
               aria-label={`${category} monthly limit`}
               className={cn(
-                "min-h-10 w-full sm:w-32 pl-7 pr-3 py-1.5 rounded-lg border font-body-sm text-sm text-right outline-none transition-all",
+                "min-h-11 sm:min-h-10 w-full sm:w-32 pl-7 pr-3 py-1.5 rounded-lg border font-body-sm text-sm text-right outline-none transition-all",
                 isZeroError
                   ? "bg-error-container/30 border-error text-error font-medium"
                   : `bg-surface text-on-surface ${styles.inputBorder} focus:border-primary focus:ring-1 focus:ring-primary`
               )}
               type="number"
+              inputMode="decimal"
               value={limitValue}
               onChange={(e) => onLimitChange(e.target.value)}
               onBlur={(e) => onLimitCommit?.(e.target.value)}
@@ -155,7 +156,7 @@ export function BudgetCategoryRow({
             <button
               type="button"
               onClick={onDelete}
-              className="delete-button min-w-10 min-h-10 flex items-center justify-center shrink-0"
+              className="delete-button min-w-11 min-h-11 sm:min-w-10 sm:min-h-10 flex items-center justify-center shrink-0"
               aria-label={`Delete ${category} budget`}
             >
               <Trash2 className="w-4 h-4" />
@@ -187,7 +188,7 @@ export function BudgetCategoryRow({
                     setIsPaletteOpen(false);
                   }}
                   className={cn(
-                    "w-6 h-6 rounded-full border-2 transition-transform",
+                    "w-8 h-8 sm:w-6 sm:h-6 rounded-full border-2 transition-transform",
                     isSelected
                       ? "border-on-surface scale-110 shadow-xs"
                       : "border-white hover:scale-110"

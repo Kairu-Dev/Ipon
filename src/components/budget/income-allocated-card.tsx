@@ -79,7 +79,7 @@ export function IncomeAllocatedCard({
   return (
     <div
       data-testid="budget-radial-hub"
-      className="bg-surface-container-lowest rounded-2xl p-6 border border-outline-variant/60 shadow-sm flex flex-col items-center justify-between text-center relative overflow-hidden"
+      className="bg-surface-container-lowest rounded-2xl p-4 sm:p-6 border border-outline-variant/60 shadow-sm flex flex-col items-center justify-between text-center relative overflow-hidden"
     >
       {/* Top Header + Status Pill */}
       <div className="w-full flex items-center justify-between gap-2 mb-3">
@@ -184,7 +184,7 @@ export function IncomeAllocatedCard({
                   onSelectCategory?.(isSelected ? null : seg.category)
                 }
                 className={cn(
-                  "px-2 py-1 rounded-full border text-[11px] font-label-xs flex items-center gap-1.5 transition-all",
+                  "min-h-8 px-2.5 py-1 rounded-full border text-[11px] font-label-xs flex items-center gap-1.5 transition-all",
                   isSelected
                     ? "bg-surface-container text-on-surface border-outline-variant shadow-2xs scale-105"
                     : "bg-surface-container-lowest text-on-surface-variant border-outline-variant/40 hover:border-outline-variant"

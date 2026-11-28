@@ -455,21 +455,21 @@ export function StagedImportReview({
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
             <Link
               href="/dashboard/transactions/studio"
               onClick={() => onOpenStudio?.({ rows, rawLines })}
-              className="min-h-11 px-3 py-1.5 rounded-lg bg-primary/10 border border-primary/30 text-primary font-label-xs text-xs flex items-center gap-1.5 hover:bg-primary/15 transition-colors"
+              className="min-h-11 px-3 py-1.5 rounded-lg bg-primary/10 border border-primary/30 text-primary font-label-xs text-xs flex items-center justify-center gap-1.5 hover:bg-primary/15 transition-colors flex-1 sm:flex-initial"
             >
-              <Maximize2 className="w-3.5 h-3.5" />
-              <span>{t.BTN_OPEN_RULE_STUDIO}</span>
+              <Maximize2 className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{t.BTN_OPEN_RULE_STUDIO}</span>
             </Link>
 
             <select
               aria-label={t.PRESET_SELECTOR_LABEL}
               value={selectedPresetId}
               onChange={(e) => handlePresetChange(e.target.value)}
-              className="min-h-11 px-2.5 py-1.5 bg-white border border-outline-variant rounded-lg font-label-xs text-xs text-on-surface"
+              className="min-h-11 px-2.5 py-1.5 bg-white border border-outline-variant rounded-lg font-label-xs text-xs text-on-surface flex-1 sm:flex-initial min-w-[140px]"
             >
               {presets.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -591,13 +591,14 @@ export function StagedImportReview({
               <div className="flex flex-wrap items-center gap-2">
                 <input
                   type="number"
+                  inputMode="decimal"
                   step="0.01"
                   min="0"
                   aria-label="Custom opening balance amount"
                   value={customOpeningInput}
                   onChange={(e) => setCustomOpeningInput(e.target.value)}
                   placeholder={im.RECONCILE_OPENING_PLACEHOLDER}
-                  className="flex-1 min-w-[160px] min-h-9 px-3 py-1.5 bg-white border border-outline-variant rounded-lg font-body-sm text-xs text-on-surface"
+                  className="flex-1 min-w-[160px] min-h-11 sm:min-h-9 px-3 py-1.5 bg-white border border-outline-variant rounded-lg font-body-sm text-xs text-on-surface"
                 />
                 <button
                   type="button"
@@ -607,7 +608,7 @@ export function StagedImportReview({
                       handleToggleStartingBalance(true, parsed);
                     }
                   }}
-                  className="min-h-9 px-3 py-1.5 rounded-lg bg-primary text-on-primary font-label-xs text-xs hover:bg-primary-container transition-colors"
+                  className="min-h-11 sm:min-h-9 px-3 py-1.5 rounded-lg bg-primary text-on-primary font-label-xs text-xs hover:bg-primary-container transition-colors"
                 >
                   {im.RECONCILE_BTN_ADD_OPENING}
                 </button>
@@ -963,7 +964,7 @@ export function StagedImportReview({
         )}
       </div>
 
-      <div className="p-4 sm:p-6 border-t border-outline-variant/50 bg-white/50 rounded-b-2xl flex flex-col sm:flex-row gap-2">
+      <div className="p-4 sm:p-6 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-6 border-t border-outline-variant/50 bg-white/50 rounded-b-2xl flex flex-col sm:flex-row gap-2">
         <button
           type="button"
           disabled={isSaving || selectedRows.length === 0}

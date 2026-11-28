@@ -310,11 +310,11 @@ export function TransactionList() {
 
   return (
     <div className="flex flex-col gap-3 relative">
-      {/* Floating Bottom-Right Undo / Error Snackbar (Zero layout shift at top) */}
+      {/* Floating Bottom-Right Undo / Error Snackbar (Zero layout shift at top, clears mobile Quick-Add FAB) */}
       {undoSnapshots && undoSnapshots.length > 0 && (
         <div
           role="status"
-          className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:bottom-6 right-4 md:right-8 z-50 flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-inverse-surface text-inverse-on-surface shadow-xl border border-white/10 max-w-sm animate-in fade-in slide-in-from-bottom-3 duration-150"
+          className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:bottom-6 left-4 right-18 md:left-auto md:right-8 z-50 flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-inverse-surface text-inverse-on-surface shadow-xl border border-white/10 md:max-w-sm animate-in fade-in slide-in-from-bottom-3 duration-150"
         >
           <span className="font-body-sm text-xs sm:text-sm truncate">
             {undoSnapshots.length === 1
@@ -351,7 +351,7 @@ export function TransactionList() {
       {actionError && (
         <div
           role="alert"
-          className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:bottom-6 right-4 md:right-8 z-50 flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-error-container border border-error text-on-error-container shadow-xl max-w-sm"
+          className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:bottom-6 left-4 right-18 md:left-auto md:right-8 z-50 flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-error-container border border-error text-on-error-container shadow-xl md:max-w-sm"
         >
           <span className="font-body-sm text-xs sm:text-sm">{actionError}</span>
           <Button
@@ -446,7 +446,7 @@ export function TransactionList() {
             {/* Category Pill Filter */}
             <div
               className={cn(
-                "inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border text-xs transition-colors",
+                "inline-flex items-center gap-1.5 min-h-9 sm:min-h-8 h-9 sm:h-8 px-2.5 rounded-md border text-xs transition-colors flex-1 sm:flex-initial min-w-[138px]",
                 categoryFilter !== "All Categories"
                   ? "bg-primary/10 border-primary/30 text-primary font-medium"
                   : "bg-surface-container-lowest border-outline-variant/60 text-on-surface-variant hover:border-outline-variant"
@@ -457,7 +457,7 @@ export function TransactionList() {
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
                 aria-label="Category filter"
-                className="bg-transparent font-label-xs text-xs outline-none cursor-pointer pr-1 text-current"
+                className="w-full bg-transparent font-label-xs text-xs outline-none cursor-pointer pr-1 text-current"
               >
                 <option value="All Categories">All Categories</option>
                 {displayedCategories.map((c) => (
@@ -471,7 +471,7 @@ export function TransactionList() {
             {/* Wallet Pill Filter */}
             <div
               className={cn(
-                "inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border text-xs transition-colors",
+                "inline-flex items-center gap-1.5 min-h-9 sm:min-h-8 h-9 sm:h-8 px-2.5 rounded-md border text-xs transition-colors flex-1 sm:flex-initial min-w-[130px]",
                 paymentMethodFilter !== "All Wallets"
                   ? "bg-primary/10 border-primary/30 text-primary font-medium"
                   : "bg-surface-container-lowest border-outline-variant/60 text-on-surface-variant hover:border-outline-variant"
@@ -482,7 +482,7 @@ export function TransactionList() {
                 value={paymentMethodFilter}
                 onChange={(e) => setPaymentMethodFilter(e.target.value)}
                 aria-label="Payment method filter"
-                className="bg-transparent font-label-xs text-xs outline-none cursor-pointer pr-1 text-current"
+                className="w-full bg-transparent font-label-xs text-xs outline-none cursor-pointer pr-1 text-current"
               >
                 <option value="All Wallets">{t.ALL_PAYMENT_METHODS}</option>
                 {displayedWallets.map((pm) => (
@@ -496,47 +496,47 @@ export function TransactionList() {
             {/* From Date Pill */}
             <div
               className={cn(
-                "inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border text-xs transition-colors",
+                "inline-flex items-center gap-1.5 min-h-9 sm:min-h-8 h-9 sm:h-8 px-2.5 rounded-md border text-xs transition-colors flex-1 sm:flex-initial min-w-[148px]",
                 startDate
                   ? "bg-primary/10 border-primary/30 text-primary font-medium"
                   : "bg-surface-container-lowest border-outline-variant/60 text-on-surface-variant"
               )}
             >
               <Calendar className="w-3 h-3 shrink-0 opacity-70" />
-              <span className="text-[11px] opacity-75">{t.LABEL_START_DATE}:</span>
+              <span className="text-[11px] opacity-75 shrink-0">{t.LABEL_START_DATE}:</span>
               <input
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
                 aria-label={t.LABEL_START_DATE}
-                className="bg-transparent font-label-xs text-xs outline-none cursor-pointer text-current"
+                className="w-full min-w-0 bg-transparent font-label-xs text-xs outline-none cursor-pointer text-current"
               />
             </div>
 
             {/* To Date Pill */}
             <div
               className={cn(
-                "inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border text-xs transition-colors",
+                "inline-flex items-center gap-1.5 min-h-9 sm:min-h-8 h-9 sm:h-8 px-2.5 rounded-md border text-xs transition-colors flex-1 sm:flex-initial min-w-[148px]",
                 endDate
                   ? "bg-primary/10 border-primary/30 text-primary font-medium"
                   : "bg-surface-container-lowest border-outline-variant/60 text-on-surface-variant"
               )}
             >
               <Calendar className="w-3 h-3 shrink-0 opacity-70" />
-              <span className="text-[11px] opacity-75">{t.LABEL_END_DATE}:</span>
+              <span className="text-[11px] opacity-75 shrink-0">{t.LABEL_END_DATE}:</span>
               <input
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
                 aria-label={t.LABEL_END_DATE}
-                className="bg-transparent font-label-xs text-xs outline-none cursor-pointer text-current"
+                className="w-full min-w-0 bg-transparent font-label-xs text-xs outline-none cursor-pointer text-current"
               />
             </div>
 
             {/* Sort Pill */}
             <div
               className={cn(
-                "inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border text-xs transition-colors",
+                "inline-flex items-center gap-1.5 min-h-9 sm:min-h-8 h-9 sm:h-8 px-2.5 rounded-md border text-xs transition-colors flex-1 sm:flex-initial min-w-[140px]",
                 sortBy !== "date_desc"
                   ? "bg-primary/10 border-primary/30 text-primary font-medium"
                   : "bg-surface-container-lowest border-outline-variant/60 text-on-surface-variant"
@@ -547,7 +547,7 @@ export function TransactionList() {
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortOption)}
                 aria-label={t.LABEL_SORT_BY}
-                className="bg-transparent font-label-xs text-xs outline-none cursor-pointer pr-1 text-current"
+                className="w-full bg-transparent font-label-xs text-xs outline-none cursor-pointer pr-1 text-current"
               >
                 <option value="date_desc">{t.SORT_DATE_DESC}</option>
                 <option value="date_asc">{t.SORT_DATE_ASC}</option>
@@ -562,7 +562,7 @@ export function TransactionList() {
                 variant="ghost"
                 size="sm"
                 onClick={handleClearFilters}
-                className="h-8 px-2.5 rounded-md font-label-xs text-xs text-on-surface-variant hover:text-primary ml-auto"
+                className="min-h-9 sm:min-h-8 h-9 sm:h-8 px-2.5 rounded-md font-label-xs text-xs text-on-surface-variant hover:text-primary ml-auto"
               >
                 <X className="w-3 h-3 mr-1" />
                 {t.BTN_CLEAR_FILTERS}
@@ -585,10 +585,10 @@ export function TransactionList() {
           <div>
             {/* Notion Database Column Header Row (Integrated Master Select-All Checkbox + Column Titles + Inline Bulk Action Pill) */}
             <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(120px,0.7fr)_88px] items-center gap-2 md:gap-3 px-3 sm:px-4 py-2 bg-surface-container-low/65 border-b border-outline-variant/40 text-on-surface-variant font-label-xs text-[11px] uppercase tracking-wider select-none">
-              <div className="flex items-center justify-between md:justify-start gap-2.5 min-w-0">
-                <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center justify-between md:justify-start gap-2 min-w-0">
+                <div className="flex items-center gap-2">
                   {selectableTransactions.length > 0 && (
-                    <label className="w-9 h-7 flex items-center justify-center cursor-pointer rounded-md hover:bg-surface-container/80 shrink-0">
+                    <label className="w-9 h-9 md:h-7 flex items-center justify-center cursor-pointer rounded-md hover:bg-surface-container/80 shrink-0">
                       <Checkbox
                         checked={allSelected}
                         indeterminate={someSelected}
@@ -600,7 +600,7 @@ export function TransactionList() {
                       />
                     </label>
                   )}
-                  <span>
+                  <span className="truncate">
                     {validSelectedIds.length > 0
                       ? t.LabelSelectedCount.replace(
                           "{count}",
@@ -612,13 +612,13 @@ export function TransactionList() {
 
                 {/* Inline contextual bulk-action toolbar inside header when rows are checked */}
                 {validSelectedIds.length > 0 && (
-                  <div className="flex items-center gap-1.5 normal-case tracking-normal">
+                  <div className="flex items-center gap-1.5 normal-case tracking-normal ml-auto md:ml-0">
                     <Button
                       type="button"
                       variant="ghost"
                       size="xs"
                       onClick={() => setSelectedIds(new Set())}
-                      className="h-7 px-2 text-xs text-on-surface-variant hover:text-on-surface"
+                      className="min-h-8 md:min-h-7 h-8 md:h-7 px-2 text-xs text-on-surface-variant hover:text-on-surface"
                     >
                       {t.BTN_CLEAR_SELECTION_TX}
                     </Button>
@@ -628,7 +628,7 @@ export function TransactionList() {
                       size="xs"
                       disabled={isBulkDeleting}
                       onClick={() => void handleBulkDelete()}
-                      className="h-7 px-2.5 rounded-md bg-error text-on-error hover:bg-error/90 font-label-xs text-xs flex items-center gap-1 shadow-2xs"
+                      className="min-h-8 md:min-h-7 h-8 md:h-7 px-2.5 rounded-md bg-error text-on-error hover:bg-error/90 font-label-xs text-xs flex items-center gap-1 shadow-2xs"
                     >
                       <Trash2 className="w-3 h-3" />
                       <span>
