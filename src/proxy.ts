@@ -25,6 +25,10 @@ export default clerkMiddleware(async (auth, req) => {
   if (!userId && isProtectedRoute) {
     return NextResponse.redirect(new URL("/login", req.url));
   }
+}, {
+  // Tolerate up to 60s of local system clock drift vs Clerk's auth servers
+  // to prevent `token-iat-in-the-future` login loops on Windows dev machines.
+  clockSkewInMs: 60_000,
 });
 
 // Matcher: run on all routes except static files and Next.js internals
