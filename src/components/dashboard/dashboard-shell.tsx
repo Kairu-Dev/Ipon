@@ -21,7 +21,49 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const setAddTransactionModalOpen = useUIStore((s) => s.setAddTransactionModalOpen);
+  const isSidebarCollapsed = useUIStore((s) => s.isSidebarCollapsed);
+  const setSidebarCollapsed = useUIStore((s) => s.setSidebarCollapsed);
+  const toggleSidebarCollapsed = useUIStore((s) => s.toggleSidebarCollapsed);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
+
+  // Hydrate & persist sidebar collapse state in localStorage, plus Cmd/Ctrl + B keyboard shortcut
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("ipon_sidebar_collapsed");
+      if (saved === "true") {
+        setSidebarCollapsed(true);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [setSidebarCollapsed]);
+
+  const handleToggleSidebar = () => {
+    const next = !isSidebarCollapsed;
+    toggleSidebarCollapsed();
+    try {
+      window.localStorage.setItem("ipon_sidebar_collapsed", String(next));
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        const next = !useUIStore.getState().isSidebarCollapsed;
+        useUIStore.getState().setSidebarCollapsed(next);
+        try {
+          window.localStorage.setItem("ipon_sidebar_collapsed", String(next));
+        } catch {
+          // ignore
+        }
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const isMoreRouteActive =
     pathname === "/dashboard/savings-goals" ||
@@ -134,58 +176,160 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="bg-background text-on-background font-body-base h-screen overflow-hidden">
       {/* TopAppBar */}
-      <header className="fixed top-0 right-0 w-[calc(100%-16rem)] h-16 border-b z-40 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-slate-200 dark:border-slate-800 hidden md:flex justify-end items-center px-8">
+      <header
+        className={`fixed top-0 right-0 ${
+          isSidebarCollapsed ? "w-[calc(100%-4.5rem)]" : "w-[calc(100%-16rem)]"
+        } h-16 border-b z-40 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-slate-200/80 dark:border-slate-800 hidden md:flex justify-between items-center px-6 lg:px-8 transition-all duration-200 ease-out`}
+      >
+        <button
+          type="button"
+          onClick={handleToggleSidebar}
+          data-testid="sidebar-collapse-toggle"
+          aria-label={isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          title={isSidebarCollapsed ? "Expand sidebar (Ctrl+B)" : "Collapse sidebar (Ctrl+B)"}
+          className="w-9 h-9 rounded-xl border border-slate-200/80 bg-slate-50/80 hover:bg-slate-100 text-slate-700 flex items-center justify-center transition-all active:scale-95"
+        >
+          <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+            {isSidebarCollapsed ? "dock_to_right" : "left_panel_close"}
+          </span>
+        </button>
         <div className="flex items-center gap-4">
           <NotificationCenter />
           <UserProfileMenu />
         </div>
       </header>
 
-      {/* SideNavBar */}
-      <nav className="h-screen w-64 border-r fixed left-0 top-0 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-sm dark:shadow-none hidden md:flex flex-col p-4 z-50">
-        <div className="mb-8 px-4 flex items-center gap-3">
-          <div className="w-8 h-8 bg-primary/10 text-primary border border-primary/20 rounded-lg flex items-center justify-center">
-            <span className="material-symbols-outlined text-lg" style={{ fontVariationSettings: "'FILL' 1" }} aria-hidden="true">spa</span>
+      {/* SideNavBar (Apple-style collapsible dock: 256px expanded <-> 72px icon rail) */}
+      <nav
+        data-testid="desktop-sidebar-nav"
+        data-collapsed={isSidebarCollapsed ? "true" : "false"}
+        className={`h-screen ${
+          isSidebarCollapsed ? "w-[4.5rem] px-2.5" : "w-64 px-4"
+        } py-4 border-r fixed left-0 top-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-slate-200/80 dark:border-slate-800 shadow-2xs dark:shadow-none hidden md:flex flex-col z-50 transition-all duration-200 ease-out`}
+      >
+        <div
+          className={`mb-7 ${
+            isSidebarCollapsed ? "justify-center px-0" : "justify-between px-2"
+          } flex items-center gap-2.5`}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 bg-primary/10 text-primary border border-primary/25 rounded-xl flex items-center justify-center shrink-0 shadow-2xs">
+              <span
+                className="material-symbols-outlined text-lg"
+                style={{ fontVariationSettings: "'FILL' 1" }}
+                aria-hidden="true"
+              >
+                spa
+              </span>
+            </div>
+            {!isSidebarCollapsed && (
+              <div className="min-w-0">
+                <div className="text-xl font-extrabold tracking-tight text-green-700 dark:text-green-500 font-h2 leading-tight">
+                  Ipon
+                </div>
+                <div className="text-slate-600 text-[11px] font-semibold font-label-xs truncate">
+                  Financial Growth
+                </div>
+              </div>
+            )}
           </div>
-          <div>
-            <div className="text-2xl font-bold tracking-tight text-green-600 dark:text-green-500 font-h2">Ipon</div>
-            <div className="text-slate-500 text-xs font-label-xs">Financial Growth</div>
-          </div>
+          {!isSidebarCollapsed && (
+            <button
+              type="button"
+              onClick={handleToggleSidebar}
+              aria-label="Minimize sidebar"
+              title="Minimize sidebar (Ctrl+B)"
+              className="w-8 h-8 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 flex items-center justify-center transition-colors shrink-0"
+            >
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                chevron_left
+              </span>
+            </button>
+          )}
         </div>
-        <div className="flex-1 flex flex-col gap-2 font-manrope antialiased text-sm font-medium">
-          <Link href="/dashboard" className={`${pathname === '/dashboard' ? 'bg-green-600 text-white' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'} rounded-lg px-4 py-2 flex items-center gap-3 transition-all active:scale-95 duration-150 ease-in-out`}>
-            <span className="material-symbols-outlined" style={{ fontVariationSettings: pathname === '/dashboard' ? "'FILL' 1" : "" }} aria-hidden="true">dashboard</span>
-            Dashboard
-          </Link>
-          <Link href="/dashboard/transactions" className={`${pathname === '/dashboard/transactions' ? 'bg-green-600 text-white' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'} rounded-lg px-4 py-2 flex items-center gap-3 transition-all active:scale-95 duration-150 ease-in-out`}>
-            <span className="material-symbols-outlined" style={{ fontVariationSettings: pathname === '/dashboard/transactions' ? "'FILL' 1" : "" }} aria-hidden="true">receipt_long</span>
-            Transactions
-          </Link>
-          <Link href="/dashboard/savings-goals" className={`${pathname === '/dashboard/savings-goals' ? 'bg-green-600 text-white' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'} rounded-lg px-4 py-2 flex items-center gap-3 transition-all active:scale-95 duration-150 ease-in-out`}>
-            <span className="material-symbols-outlined" style={{ fontVariationSettings: pathname === '/dashboard/savings-goals' ? "'FILL' 1" : "" }} aria-hidden="true">savings</span>
-            Savings Goals
-          </Link>
-          <Link href="/dashboard/budget" className={`${pathname === '/dashboard/budget' ? 'bg-green-600 text-white' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'} rounded-lg px-4 py-2 flex items-center gap-3 transition-all active:scale-95 duration-150 ease-in-out`}>
-            <span className="material-symbols-outlined" style={{ fontVariationSettings: pathname === '/dashboard/budget' ? "'FILL' 1" : "" }} aria-hidden="true">account_balance_wallet</span>
-            Budget
-          </Link>
-          <Link href="/dashboard/reports" className={`${pathname === '/dashboard/reports' ? 'bg-green-600 text-white' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'} rounded-lg px-4 py-2 flex items-center gap-3 transition-all active:scale-95 duration-150 ease-in-out`}>
-            <span className="material-symbols-outlined" style={{ fontVariationSettings: pathname === '/dashboard/reports' ? "'FILL' 1" : "" }} aria-hidden="true">bar_chart</span>
-            Reports
-          </Link>
-          <Link href="/dashboard/chat" className={`${pathname === '/dashboard/chat' ? 'bg-green-600 text-white' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'} rounded-lg px-4 py-2 flex items-center gap-3 transition-all active:scale-95 duration-150 ease-in-out`}>
-            <span className="material-symbols-outlined" style={{ fontVariationSettings: pathname === '/dashboard/chat' ? "'FILL' 1" : "" }} aria-hidden="true">chat</span>
-            Chat
-          </Link>
+
+        <div className="flex-1 flex flex-col gap-1.5 font-manrope antialiased text-sm font-semibold">
+          {[
+            { href: "/dashboard", icon: "dashboard", label: "Dashboard" },
+            { href: "/dashboard/transactions", icon: "receipt_long", label: "Transactions" },
+            { href: "/dashboard/savings-goals", icon: "savings", label: "Savings Goals" },
+            { href: "/dashboard/budget", icon: "account_balance_wallet", label: "Budget" },
+            { href: "/dashboard/reports", icon: "bar_chart", label: "Reports" },
+            { href: "/dashboard/chat", icon: "chat", label: "Chat" },
+          ].map((item) => {
+            const isActive =
+              item.href === "/dashboard"
+                ? pathname === "/dashboard"
+                : pathname?.startsWith(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                title={item.label}
+                aria-label={item.label}
+                className={`${
+                  isActive
+                    ? "bg-primary text-on-primary shadow-xs"
+                    : "text-slate-700 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800"
+                } ${
+                  isSidebarCollapsed ? "justify-center px-0 py-2.5" : "px-3.5 py-2.5"
+                } rounded-xl flex items-center gap-3 transition-all active:scale-95 duration-150 ease-in-out`}
+              >
+                <span
+                  className="material-symbols-outlined text-[21px] shrink-0"
+                  style={{ fontVariationSettings: isActive ? "'FILL' 1" : "" }}
+                  aria-hidden="true"
+                >
+                  {item.icon}
+                </span>
+                <span className={isSidebarCollapsed ? "sr-only" : "truncate"}>
+                  {item.label}
+                </span>
+              </Link>
+            );
+          })}
         </div>
-        <div className="mt-auto flex flex-col gap-2 font-manrope antialiased text-sm font-medium border-t border-slate-200 pt-4">
-          <Link href="/dashboard/settings" className="text-slate-600 dark:text-slate-400 px-4 py-2 flex items-center gap-3 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg transition-all active:scale-95 duration-150 ease-in-out">
-            <span className="material-symbols-outlined" aria-hidden="true">settings</span>
-            Settings
+
+        <div className="mt-auto flex flex-col gap-1.5 font-manrope antialiased text-sm font-semibold border-t border-slate-200/80 pt-3">
+          {isSidebarCollapsed && (
+            <button
+              type="button"
+              onClick={handleToggleSidebar}
+              aria-label="Expand sidebar"
+              title="Expand sidebar (Ctrl+B)"
+              className="text-slate-600 hover:text-slate-900 hover:bg-slate-100 py-2.5 rounded-xl flex items-center justify-center transition-all"
+            >
+              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+                chevron_right
+              </span>
+            </button>
+          )}
+          <Link
+            href="/dashboard/settings"
+            title="Settings"
+            aria-label="Settings"
+            className={`text-slate-700 dark:text-slate-300 ${
+              isSidebarCollapsed ? "justify-center px-0 py-2.5" : "px-3.5 py-2.5"
+            } flex items-center gap-3 hover:bg-slate-100/80 dark:hover:bg-slate-800 rounded-xl transition-all active:scale-95 duration-150 ease-in-out`}
+          >
+            <span className="material-symbols-outlined text-[21px] shrink-0" aria-hidden="true">
+              settings
+            </span>
+            <span className={isSidebarCollapsed ? "sr-only" : "truncate"}>Settings</span>
           </Link>
-          <button onClick={() => void signOut({ redirectUrl: "/login" })} className="text-slate-600 dark:text-slate-400 px-4 py-2 flex items-center gap-3 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg transition-all active:scale-95 duration-150 ease-in-out w-full text-left">
-            <span className="material-symbols-outlined" aria-hidden="true">logout</span>
-            Logout
+          <button
+            type="button"
+            title="Logout"
+            aria-label="Logout"
+            onClick={() => void signOut({ redirectUrl: "/login" })}
+            className={`text-slate-700 dark:text-slate-300 ${
+              isSidebarCollapsed ? "justify-center px-0 py-2.5" : "px-3.5 py-2.5 text-left"
+            } flex items-center gap-3 hover:bg-slate-100/80 dark:hover:bg-slate-800 rounded-xl transition-all active:scale-95 duration-150 ease-in-out w-full`}
+          >
+            <span className="material-symbols-outlined text-[21px] shrink-0" aria-hidden="true">
+              logout
+            </span>
+            <span className={isSidebarCollapsed ? "sr-only" : "truncate"}>Logout</span>
           </button>
         </div>
       </nav>
@@ -193,7 +337,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       {/* Main Content Canvas */}
       <main
         data-testid="dashboard-main-canvas"
-        className="md:ml-64 pt-4 md:pt-20 px-4 sm:px-6 md:px-8 lg:px-10 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] md:pb-8 h-full overflow-y-auto overflow-x-hidden"
+        className={`${
+          isSidebarCollapsed ? "md:ml-[4.5rem]" : "md:ml-64"
+        } pt-4 md:pt-20 px-4 sm:px-6 md:px-8 lg:px-10 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] md:pb-8 h-full overflow-y-auto overflow-x-hidden transition-all duration-200 ease-out`}
       >
         <div className="w-full max-w-[1600px] mx-auto space-y-8 md:space-y-10">
           {children}

@@ -43,6 +43,9 @@ interface UIState {
   setEditingGoalId: (id: Id<"goals"> | null) => void;
   deletingGoalId: Id<"goals"> | null;
   setDeletingGoalId: (id: Id<"goals"> | null) => void;
+  isSidebarCollapsed: boolean;
+  setSidebarCollapsed: (val: boolean) => void;
+  toggleSidebarCollapsed: () => void;
   // Resets all UI state — called by SessionWatcher on session expiry
   clearStore: () => void;
 }
@@ -64,6 +67,10 @@ export const useUIStore = create<UIState>((set) => ({
   setEditingGoalId: (id) => set({ editingGoalId: id }),
   deletingGoalId: null,
   setDeletingGoalId: (id) => set({ deletingGoalId: id }),
+  isSidebarCollapsed: false,
+  setSidebarCollapsed: (val) => set({ isSidebarCollapsed: val }),
+  toggleSidebarCollapsed: () =>
+    set((state) => ({ isSidebarCollapsed: !state.isSidebarCollapsed })),
   clearStore: () =>
     set({
       isAddTransactionModalOpen: false,
@@ -74,5 +81,6 @@ export const useUIStore = create<UIState>((set) => ({
       selectedGoalId: null,
       editingGoalId: null,
       deletingGoalId: null,
+      isSidebarCollapsed: false,
     }),
 }));

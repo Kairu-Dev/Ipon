@@ -8,6 +8,7 @@ import { getFunctionName } from "convex/server";
 const mockSetBudgetLimit = vi.fn().mockResolvedValue("budget_1");
 const mockRemoveBudget = vi.fn().mockResolvedValue({ removed: true });
 const mockCopyBudgets = vi.fn().mockResolvedValue({ copiedCount: 2 });
+const mockReorderBudgets = vi.fn().mockResolvedValue({ reordered: 2 });
 const mockCreateCategory = vi.fn().mockResolvedValue("cat_new");
 
 let mockBudgetsData: Array<Record<string, unknown>> = [];
@@ -29,6 +30,7 @@ vi.mock("convex/react", () => ({
     if (name === getFunctionName(api.budgets.setBudgetLimit)) return mockSetBudgetLimit;
     if (name === getFunctionName(api.budgets.removeBudget)) return mockRemoveBudget;
     if (name === getFunctionName(api.budgets.copyBudgetsFromPreviousMonth)) return mockCopyBudgets;
+    if (name === getFunctionName(api.budgets.reorderBudgets)) return mockReorderBudgets;
     if (name === getFunctionName(api.categories.create)) return mockCreateCategory;
     return vi.fn();
   },
@@ -226,6 +228,17 @@ describe("BudgetPage", () => {
           monthlyLimit: 5000,
         })
       );
+    });
+
+    // Reorder categories between left and right wings via move down button
+    const moveDownBtn = screen.getByRole("button", {
+      name: "Move Food & Dining down",
+    });
+    fireEvent.click(moveDownBtn);
+
+    await waitFor(() => {
+      expect(leftWing).toHaveTextContent("Transportation");
+      expect(rightWing).toHaveTextContent("Food & Dining");
     });
   });
 });

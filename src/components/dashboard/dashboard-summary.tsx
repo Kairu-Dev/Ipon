@@ -64,66 +64,66 @@ export function DashboardSummary() {
   const safeToSpend = calculateSafeToSpend(remaining);
 
   return (
-    <section className="grid grid-cols-1 md:grid-cols-3 gap-6">
+    <section className="grid grid-cols-1 md:grid-cols-3 gap-5">
       {/* Total Income */}
-      <div className="bg-surface-container-lowest border border-slate-200 rounded-xl p-[24px] shadow-sm flex flex-col justify-between">
+      <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-6 shadow-xs hover:shadow-sm transition-shadow flex flex-col justify-between">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="font-label-md text-label-md text-secondary">{dashboardLocale.summary.totalIncome}</h3>
-          <div className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center text-primary">
-            <span className="material-symbols-outlined text-sm">arrow_downward</span>
+          <h3 className="font-label-md text-label-md font-bold text-secondary">{dashboardLocale.summary.totalIncome}</h3>
+          <div className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
+            <span className="material-symbols-outlined text-base">arrow_downward</span>
           </div>
         </div>
         <div>
-          <div className="font-display text-display text-on-surface mb-1">{formatCurrency(income)}</div>
+          <div className="font-display text-display font-extrabold text-on-surface mb-1 tabular-nums">{formatCurrency(income)}</div>
           <TrendIndicator value={trend?.incomeTrend} />
         </div>
       </div>
 
       {/* Total Expenses */}
-      <div className="bg-surface-container-lowest border border-slate-200 rounded-xl p-[24px] shadow-sm flex flex-col justify-between">
+      <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-6 shadow-xs hover:shadow-sm transition-shadow flex flex-col justify-between">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="font-label-md text-label-md text-secondary">{dashboardLocale.summary.totalExpenses}</h3>
-          <div className="w-8 h-8 rounded-full bg-error-container flex items-center justify-center text-error">
-            <span className="material-symbols-outlined text-sm">arrow_upward</span>
+          <h3 className="font-label-md text-label-md font-bold text-secondary">{dashboardLocale.summary.totalExpenses}</h3>
+          <div className="w-9 h-9 rounded-xl bg-error-container/70 border border-error/20 flex items-center justify-center text-error">
+            <span className="material-symbols-outlined text-base">arrow_upward</span>
           </div>
         </div>
         <div>
-          <div className="font-display text-display text-on-surface mb-1">{formatCurrency(expense)}</div>
+          <div className="font-display text-display font-extrabold text-on-surface mb-1 tabular-nums">{formatCurrency(expense)}</div>
           <TrendIndicator value={trend?.expenseTrend} />
         </div>
       </div>
 
       {/* Remaining Balance */}
       <div
-        className={`rounded-xl p-[24px] flex flex-col justify-between transition-colors ${
+        className={`rounded-2xl p-6 flex flex-col justify-between transition-all ${
           remaining < 0
-            ? "bg-error-container/40 border border-error/30 shadow-sm text-on-surface"
+            ? "bg-error-container/40 border border-error/30 shadow-xs text-on-surface"
             : "bg-primary shadow-md text-on-primary"
         }`}
       >
         <div className="flex items-center justify-between mb-4">
           <InfoTooltip content={dashboardLocale.tooltips.remainingBalance} side="top">
             <h3
-              className={`font-label-md text-label-md ${
-                remaining < 0 ? "text-error font-medium" : "text-primary-fixed-dim opacity-90"
+              className={`font-label-md text-label-md font-bold ${
+                remaining < 0 ? "text-error" : "text-primary-fixed-dim opacity-95"
               }`}
             >
               {dashboardLocale.summary.remainingBalance}
             </h3>
           </InfoTooltip>
           <div
-            className={`w-8 h-8 rounded-full flex items-center justify-center ${
+            className={`w-9 h-9 rounded-xl flex items-center justify-center ${
               remaining < 0
                 ? "bg-error-container text-error"
                 : "bg-white/20 text-on-primary backdrop-blur-sm"
             }`}
           >
-            <span className="material-symbols-outlined text-sm">account_balance_wallet</span>
+            <span className="material-symbols-outlined text-base">account_balance_wallet</span>
           </div>
         </div>
         <div>
           <div
-            className={`font-display text-display mb-1 ${
+            className={`font-display text-display font-extrabold mb-1 tabular-nums ${
               remaining < 0 ? "text-error" : "text-on-primary"
             }`}
           >
@@ -131,8 +131,8 @@ export function DashboardSummary() {
           </div>
           <InfoTooltip content={dashboardLocale.tooltips.safeToSpend} side="bottom">
             <span
-              className={`font-body-sm text-body-sm ${
-                remaining < 0 ? "text-secondary" : "text-primary-fixed-dim opacity-90"
+              className={`font-body-sm text-body-sm font-semibold tabular-nums ${
+                remaining < 0 ? "text-secondary" : "text-primary-fixed-dim opacity-95"
               }`}
             >
               {dashboardLocale.summary.safeToSpend}: {formatCurrency(safeToSpend)}

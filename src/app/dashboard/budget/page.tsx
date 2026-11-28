@@ -48,11 +48,14 @@ export default function BudgetPage() {
   const setBudgetLimit = useMutation(api.budgets.setBudgetLimit);
   const removeBudget = useMutation(api.budgets.removeBudget);
   const copyFromPrevMonth = useMutation(api.budgets.copyBudgetsFromPreviousMonth);
+  const reorderBudgetsMutation = useMutation(api.budgets.reorderBudgets);
   const createCategory = useMutation(api.categories.create);
 
   // Local draft edits keyed by category name while typing
   const [draftLimits, setDraftLimits] = useState<Record<string, string>>({});
   const [customColors, setCustomColors] = useState<Record<string, string>>({});
+  const [orderedCategories, setOrderedCategories] = useState<string[] | null>(null);
+  const [draggingCategory, setDraggingCategory] = useState<string | null>(null);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [rowErrors, setRowErrors] = useState<Record<string, string | null>>({});
   const [isUnbudgetedOpen, setIsUnbudgetedOpen] = useState(false);
@@ -332,7 +335,7 @@ export default function BudgetPage() {
   }
 
   // 1. Active budgeted rows for this month
-  const budgetedRows = budgets.map((b, idx) => {
+  const rawBudgetedRows = budgets.map((b, idx) => {
     const matchedCat = catalogByLower.get(b.category.toLowerCase());
     const draft = draftLimits[b.category];
     const resolvedColor = resolveBudgetColor(
@@ -353,6 +356,50 @@ export default function BudgetPage() {
       limitValue: draft !== undefined ? draft : String(b.monthlyLimit),
     };
   });
+
+  const budgetedRows = orderedCategories
+    ? [...rawBudgetedRows].sort((a, b) => {
+        const idxA = orderedCategories.findIndex(
+          (c) => c.toLowerCase() === a.category.toLowerCase()
+        );
+        const idxB = orderedCategories.findIndex(
+          (c) => c.toLowerCase() === b.category.toLowerCase()
+        );
+        if (idxA === -1 && idxB === -1) return 0;
+        if (idxA === -1) return 1;
+        if (idxB === -1) return -1;
+        return idxA - idxB;
+      })
+    : rawBudgetedRows;
+
+  const handleReorderCategory = async (
+    sourceCategory: string,
+    targetCategory: string
+  ) => {
+    if (sourceCategory.toLowerCase() === targetCategory.toLowerCase()) return;
+    const currentOrder = budgetedRows.map((r) => r.category);
+    const fromIdx = currentOrder.findIndex(
+      (c) => c.toLowerCase() === sourceCategory.toLowerCase()
+    );
+    const toIdx = currentOrder.findIndex(
+      (c) => c.toLowerCase() === targetCategory.toLowerCase()
+    );
+    if (fromIdx === -1 || toIdx === -1) return;
+
+    const nextOrder = [...currentOrder];
+    const [moved] = nextOrder.splice(fromIdx, 1);
+    nextOrder.splice(toIdx, 0, moved);
+    setOrderedCategories(nextOrder);
+
+    try {
+      await reorderBudgetsMutation({
+        month: currentMonth,
+        orderedCategories: nextOrder,
+      });
+    } catch {
+      // Local order remains responsive even if mutation is mocked or offline
+    }
+  };
 
   const budgetedSet = new Set(
     budgets.map((b) => b.category.toLowerCase())
@@ -408,45 +455,82 @@ export default function BudgetPage() {
     ...unbudgetedRows.map((r) => r.category),
   ];
 
-  const renderBudgetRow = (row: (typeof budgetedRows)[number]) => (
-    <BudgetCategoryRow
-      key={row.category}
-      category={row.category}
-      icon={row.icon}
-      color={row.color}
-      spent={spentByLower.get(row.category.toLowerCase()) || 0}
-      limitValue={row.limitValue}
-      description={row.description}
-      isBudgeted={true}
-      errorMessage={rowErrors[row.category]}
-      onLimitChange={(value) => handleDraftChange(row.category, value)}
-      onLimitCommit={(value) =>
-        void handleCommitLimit(row.category, value, {
-          icon: row.icon,
-          color: row.color,
-          description: row.description,
-          persistedLimit: row.persistedLimit,
-        })
-      }
-      onColorChange={(hex) =>
-        void handleColorChange(row.category, hex, {
-          icon: row.icon,
-          description: row.description,
-          persistedLimit: row.persistedLimit,
-        })
-      }
-      onDelete={() =>
-        void handleDeleteRow({
-          _id: row._id,
-          category: row.category,
-          monthlyLimit: row.persistedLimit,
-          icon: row.icon,
-          color: row.color,
-          description: row.description,
-        })
-      }
-    />
-  );
+  const renderBudgetRow = (row: (typeof budgetedRows)[number]) => {
+    const rowIdx = budgetedRows.findIndex(
+      (r) => r.category.toLowerCase() === row.category.toLowerCase()
+    );
+    return (
+      <BudgetCategoryRow
+        key={row.category}
+        category={row.category}
+        icon={row.icon}
+        color={row.color}
+        spent={spentByLower.get(row.category.toLowerCase()) || 0}
+        limitValue={row.limitValue}
+        description={row.description}
+        isBudgeted={true}
+        isHighlighted={
+          activeCategory?.toLowerCase() === row.category.toLowerCase()
+        }
+        errorMessage={rowErrors[row.category]}
+        onHoverChange={(hovering) =>
+          setActiveCategory(hovering ? row.category : null)
+        }
+        draggable={budgetedRows.length > 1}
+        onDragStart={() => setDraggingCategory(row.category)}
+        onDrop={() => {
+          if (draggingCategory) {
+            void handleReorderCategory(draggingCategory, row.category);
+            setDraggingCategory(null);
+          }
+        }}
+        canMoveUp={rowIdx > 0}
+        canMoveDown={rowIdx < budgetedRows.length - 1}
+        onMoveUp={() => {
+          if (rowIdx > 0) {
+            void handleReorderCategory(
+              row.category,
+              budgetedRows[rowIdx - 1].category
+            );
+          }
+        }}
+        onMoveDown={() => {
+          if (rowIdx < budgetedRows.length - 1) {
+            void handleReorderCategory(
+              row.category,
+              budgetedRows[rowIdx + 1].category
+            );
+          }
+        }}
+        onLimitChange={(value) => handleDraftChange(row.category, value)}
+        onLimitCommit={(value) =>
+          void handleCommitLimit(row.category, value, {
+            icon: row.icon,
+            color: row.color,
+            description: row.description,
+            persistedLimit: row.persistedLimit,
+          })
+        }
+        onColorChange={(hex) =>
+          void handleColorChange(row.category, hex, {
+            icon: row.icon,
+            description: row.description,
+            persistedLimit: row.persistedLimit,
+          })
+        }
+        onDelete={() =>
+          void handleDeleteRow({
+            _id: row._id,
+            category: row.category,
+            monthlyLimit: row.persistedLimit,
+            icon: row.icon,
+            color: row.color,
+            description: row.description,
+          })
+        }
+      />
+    );
+  };
 
   return (
     <div id="budget-page" className="pb-12 space-y-6">
@@ -530,19 +614,24 @@ export default function BudgetPage() {
         </div>
       )}
 
-      {/* 3-Column Radial Budget Hub: [Left Budget Limits] | [CENTER ALLOCATION CIRCLE] | [Right Budget Limits] */}
+      {/* 3-Column Radial Budget Hub: [Left Budget Limits (3.5/12)] | [CENTER ALLOCATION CIRCLE (5/12)] | [Right Budget Limits (3.5/12)] */}
       <div className="space-y-3">
-        <div className="flex justify-between items-center">
+        <div className="flex flex-wrap justify-between items-center gap-2">
           <h3 className="font-h2 text-h2 text-on-surface">
             {t.CATEGORIES_HEADING}
           </h3>
+          {budgetedRows.length > 1 && (
+            <span className="font-label-xs text-xs text-on-surface-variant">
+              Drag cards or use arrows to rearrange left & right wings
+            </span>
+          )}
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left Wing: First half of budgeted categories (Order 2 on mobile, Order 1 on desktop) */}
           <div
             data-testid="budget-left-wing"
-            className="order-2 lg:order-1 lg:col-span-4 space-y-3"
+            className="order-2 lg:order-1 lg:col-span-4 xl:col-span-3.5 space-y-3"
           >
             {budgetedRows.length === 0 ? (
               <div className="p-6 text-center rounded-2xl bg-surface-container-lowest border border-dashed border-outline-variant/60 space-y-2">
@@ -561,7 +650,7 @@ export default function BudgetPage() {
           {/* Centerpiece: Multi-Color Radial Allocation Hub (Order 1 on mobile, Order 2 Center on desktop) */}
           <div
             data-testid="budget-center-circle"
-            className="order-1 lg:order-2 lg:col-span-4 lg:sticky lg:top-20"
+            className="order-1 lg:order-2 lg:col-span-4 xl:col-span-5 lg:sticky lg:top-20"
           >
             <IncomeAllocatedCard
               totalAllocated={totalBudgeted}
@@ -576,7 +665,7 @@ export default function BudgetPage() {
           {/* Right Wing: Second half of budgeted categories (Order 3) */}
           <div
             data-testid="budget-right-wing"
-            className="order-3 lg:col-span-4 space-y-3"
+            className="order-3 lg:col-span-4 xl:col-span-3.5 space-y-3"
           >
             {rightWingRows.length > 0 ? (
               rightWingRows.map(renderBudgetRow)

@@ -793,7 +793,7 @@ export function StagedImportReview({
             }}
           />
         ) : (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {rows.map((row, idx) => {
             const isDup = duplicateSet.has(idx);
             const checked = isRowSelected(row, idx);
@@ -803,42 +803,28 @@ export function StagedImportReview({
               <div
                 key={row.id}
                 className={cn(
-                  "p-3 rounded-xl border space-y-2.5 transition-all",
+                  "p-3 sm:px-4 sm:py-3 rounded-xl border transition-all space-y-2 lg:space-y-0 lg:grid lg:grid-cols-[72px_minmax(180px,1.6fr)_128px_138px_108px_136px_124px] lg:items-center lg:gap-2.5",
                   checked
                     ? "bg-white border-outline-variant/80 shadow-xs"
                     : "bg-surface-container-low/60 border-outline-variant/40 opacity-75"
                 )}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <label className="flex items-center gap-2 min-h-11 cursor-pointer">
+                <div className="flex items-center justify-between lg:justify-start gap-2">
+                  <label className="flex items-center gap-2 min-h-10 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={checked}
                       onChange={() => toggleRowSelection(row, idx)}
                       className="w-5 h-5 accent-primary rounded"
                     />
-                    <span className="font-label-xs text-on-surface">
+                    <span className="font-label-xs text-xs font-bold text-on-surface tabular-nums">
                       #{idx + 1}
                     </span>
                   </label>
-
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {isDup && (
-                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 font-label-xs text-[11px] flex items-center gap-1">
-                        <AlertTriangle className="w-3 h-3" />
-                        {im.BADGE_DUPLICATE}
-                      </span>
-                    )}
-                    {hasUncertain && (
-                      <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-label-xs text-[11px]">
-                        {im.BADGE_UNCERTAIN}
-                      </span>
-                    )}
-                  </div>
                 </div>
 
-                {/* Mobile-first vertical/2-col grid without horizontal scroll at 360px */}
-                <div className="grid grid-cols-1 gap-2">
+                {/* Title + duplicate/uncertain pill */}
+                <div className="space-y-1 min-w-0">
                   <input
                     type="text"
                     aria-label={`Row title ${idx + 1}`}
@@ -848,18 +834,35 @@ export function StagedImportReview({
                     }
                     placeholder="Title"
                     className={cn(
-                      "w-full min-h-11 px-3 py-2 bg-white border rounded-lg font-body-sm text-on-surface",
+                      "w-full min-h-10 px-3 py-1.5 bg-white border rounded-lg font-body-sm text-sm font-semibold text-on-surface",
                       row.uncertainFields.includes("title")
                         ? "border-amber-500 bg-amber-50/40"
                         : "border-outline-variant"
                     )}
                   />
+                  {(isDup || hasUncertain) && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {isDup && (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 font-label-xs text-[10px] flex items-center gap-1">
+                          <AlertTriangle className="w-3 h-3" />
+                          {im.BADGE_DUPLICATE}
+                        </span>
+                      )}
+                      {hasUncertain && (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-label-xs text-[10px]">
+                          {im.BADGE_UNCERTAIN}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
+                {/* Amount & Date (2-col on mobile, inline cells on lg) */}
+                <div className="grid grid-cols-2 gap-2 lg:contents">
                   <div>
                     <input
                       type="number"
+                      inputMode="decimal"
                       step="0.01"
                       min="0"
                       aria-label={`Row amount ${idx + 1}`}
@@ -873,7 +876,7 @@ export function StagedImportReview({
                       }
                       placeholder="0.00"
                       className={cn(
-                        "w-full min-h-11 px-2.5 py-2 bg-white border rounded-lg font-body-sm text-on-surface",
+                        "w-full min-h-10 px-2.5 py-1.5 bg-white border rounded-lg font-currency text-sm font-bold text-right text-on-surface tabular-nums",
                         row.uncertainFields.includes("amount")
                           ? "border-amber-500 bg-amber-50/40"
                           : "border-outline-variant"
@@ -889,7 +892,7 @@ export function StagedImportReview({
                         updateRowField(row.id, "date", e.target.value)
                       }
                       className={cn(
-                        "w-full min-h-11 px-2.5 py-2 bg-white border rounded-lg font-body-sm text-on-surface",
+                        "w-full min-h-10 px-2.5 py-1.5 bg-white border rounded-lg font-body-sm text-xs font-semibold text-on-surface tabular-nums",
                         row.uncertainFields.includes("date")
                           ? "border-amber-500 bg-amber-50/40"
                           : "border-outline-variant"
@@ -898,7 +901,8 @@ export function StagedImportReview({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2">
+                {/* Type, Category, Wallet (3-col on mobile, inline cells on lg) */}
+                <div className="grid grid-cols-3 gap-2 lg:contents">
                   <select
                     aria-label={`Row type ${idx + 1}`}
                     value={row.type}
@@ -909,7 +913,7 @@ export function StagedImportReview({
                         e.target.value as "income" | "expense"
                       )
                     }
-                    className="w-full min-h-11 px-2 py-2 bg-white border border-outline-variant rounded-lg font-body-sm text-xs text-on-surface"
+                    className="w-full min-h-10 px-2 py-1.5 bg-white border border-outline-variant rounded-lg font-body-sm text-xs font-semibold text-on-surface"
                   >
                     <option value="expense">Expense</option>
                     <option value="income">Income</option>
@@ -922,7 +926,7 @@ export function StagedImportReview({
                       updateRowField(row.id, "category", e.target.value)
                     }
                     className={cn(
-                      "w-full min-h-11 px-2 py-2 bg-white border rounded-lg font-body-sm text-xs text-on-surface",
+                      "w-full min-h-10 px-2 py-1.5 bg-white border rounded-lg font-body-sm text-xs font-semibold text-on-surface",
                       row.uncertainFields.includes("category")
                         ? "border-amber-500 bg-amber-50/40"
                         : "border-outline-variant"
@@ -943,7 +947,7 @@ export function StagedImportReview({
                       updateRowField(row.id, "paymentMethod", e.target.value)
                     }
                     className={cn(
-                      "w-full min-h-11 px-2 py-2 bg-white border rounded-lg font-body-sm text-xs text-on-surface",
+                      "w-full min-h-10 px-2 py-1.5 bg-white border rounded-lg font-body-sm text-xs font-semibold text-on-surface",
                       row.uncertainFields.includes("paymentMethod")
                         ? "border-amber-500 bg-amber-50/40"
                         : "border-outline-variant"

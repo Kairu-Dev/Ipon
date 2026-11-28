@@ -52,6 +52,7 @@ export default function ChatPage() {
   const sendMessage = useAction(api.chat.sendMessage);
   const executeActionMutation = useAction(api.chat.executeAction);
   const undoActionMutation = useMutation(api.chat.undoAction);
+  const clearChatHistoryMutation = useMutation(api.chat.clearChatHistory);
 
   const [localMessages, setLocalMessages] = useState<LocalMessage[]>([]);
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
@@ -94,12 +95,35 @@ export default function ChatPage() {
       role: m.role,
       content: m.content,
     }));
-    const dbContents = new Set(dbMessages.map((m) => `${m.role}:${m.content}`));
-    const uniqueLocal = localMessages.filter(
-      (lm) => !dbContents.has(`${lm.role}:${lm.content}`)
-    );
+    // Once chatHistory resolves from Convex, only keep optimistic local messages that aren't persisted yet
+    const remainingCounts = new Map<string, number>();
+    for (const m of dbMessages) {
+      const key = `${m.role}:${m.content}`;
+      remainingCounts.set(key, (remainingCounts.get(key) ?? 0) + 1);
+    }
+    const uniqueLocal = localMessages.filter((lm) => {
+      const key = `${lm.role}:${lm.content}`;
+      const count = remainingCounts.get(key) ?? 0;
+      if (count > 0) {
+        remainingCounts.set(key, count - 1);
+        return false;
+      }
+      return true;
+    });
     return [...dbMessages, ...uniqueLocal];
   }, [chatHistory, localMessages]);
+
+  const handleClearChat = useCallback(async () => {
+    setPendingAction(null);
+    setLastExecutedAction(null);
+    setLocalMessages([]);
+    setError(null);
+    try {
+      await clearChatHistoryMutation({});
+    } catch {
+      // ignore if mocked or offline
+    }
+  }, [clearChatHistoryMutation]);
 
   const handleSend = useCallback(
     async (message: string) => {
@@ -232,17 +256,37 @@ export default function ChatPage() {
     <div id="chat-page">
       {/* Left: Chat Thread */}
       <div className="left-panel relative pb-24 h-[calc(100vh-6rem)] flex flex-col">
-        {/* Mobile Header (Chat Page Only) */}
-        <div className="lg:hidden flex justify-between items-center px-6 pt-2 pb-4">
-          <h1 className="font-h3 text-h3 text-on-surface">Ipon AI</h1>
-          <Sheet>
-            <SheetTrigger render={<button className="text-on-surface-variant hover:text-primary transition-colors p-2 hover:bg-primary/5 rounded-full" type="button" aria-label="View Monthly Context" />}>
-              <span className="material-symbols-outlined text-xl" aria-hidden="true">analytics</span>
-            </SheetTrigger>
-            <SheetContent side="right" className="w-[85vw] sm:w-[400px] overflow-y-auto pt-10">
-              <MonthlyChatContext currentMonth={currentMonth} />
-            </SheetContent>
-          </Sheet>
+        {/* Top Chat Bar (Desktop & Mobile): Title + A2UI Badge + Reset Conversation + Mobile Context Sheet */}
+        <div className="flex justify-between items-center px-4 sm:px-6 py-3 border-b border-slate-200/80 bg-surface-container-lowest">
+          <div className="flex items-center gap-2.5">
+            <h1 className="font-h3 text-lg sm:text-h3 font-extrabold text-on-surface">
+              Ipon AI
+            </h1>
+            <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-label-xs text-[10px] font-bold uppercase tracking-wider">
+              Google A2UI
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            {allMessages.length > 0 && (
+              <button
+                type="button"
+                onClick={() => void handleClearChat()}
+                className="min-h-9 px-3 py-1.5 rounded-xl border border-outline-variant/60 bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface font-label-xs text-xs font-bold transition-colors"
+              >
+                New Chat
+              </button>
+            )}
+            <div className="lg:hidden">
+              <Sheet>
+                <SheetTrigger render={<button className="text-on-surface-variant hover:text-primary transition-colors p-2 hover:bg-primary/5 rounded-full" type="button" aria-label="View Monthly Context" />}>
+                  <span className="material-symbols-outlined text-xl" aria-hidden="true">analytics</span>
+                </SheetTrigger>
+                <SheetContent side="right" className="w-[85vw] sm:w-[400px] overflow-y-auto pt-10">
+                  <MonthlyChatContext currentMonth={currentMonth} />
+                </SheetContent>
+              </Sheet>
+            </div>
+          </div>
         </div>
 
         {/* Suggestion Chips */}

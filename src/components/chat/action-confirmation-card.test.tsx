@@ -55,4 +55,43 @@ describe("ActionConfirmationCard", () => {
     expect(screen.queryByRole("button", { name: /Undo/i })).not.toBeInTheDocument();
     expect(screen.getByText(/Undo expired/i)).toBeInTheDocument();
   });
+
+  it("opens the Google A2UI interactive modal surface for pending actions and submits edited parameters", () => {
+    const onConfirm = vi.fn();
+
+    render(
+      <ActionConfirmationCard
+        action={{
+          actionType: "addTransaction",
+          params: {
+            title: "Jollibee",
+            amount: 180,
+            category: "Food & Dining",
+            paymentMethod: "Cash",
+            date: "2026-11-28",
+          },
+        }}
+        onConfirm={onConfirm}
+        onCancel={vi.fn()}
+        isExecuting={false}
+      />
+    );
+
+    const modal = screen.getByTestId("a2ui-action-modal");
+    expect(modal).toBeInTheDocument();
+
+    const amountInput = screen.getByLabelText("A2UI Action Amount");
+    fireEvent.change(amountInput, { target: { value: "250" } });
+
+    const confirmButtons = screen.getAllByRole("button", { name: /Yes, do it/i });
+    fireEvent.click(confirmButtons[confirmButtons.length - 1]);
+
+    expect(onConfirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Jollibee",
+        amount: 250,
+        category: "Food & Dining",
+      })
+    );
+  });
 });

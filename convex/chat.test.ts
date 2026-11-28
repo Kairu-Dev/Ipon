@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, beforeEach } from "vitest";
 import { undoAction, UNDO_WINDOW_MS } from "./chat";
+import { normalizeChatHistory } from "./lib/gemini/chat";
 
 function createMockCtx(clerkId = "clerk_user_1") {
   let idCounter = 1;
@@ -189,5 +190,22 @@ describe("convex/chat undoAction", () => {
         createdAt: Date.now() - 1000,
       })
     ).rejects.toThrow(/already deleted/i);
+  });
+
+  it("normalizes long chat histories by coalescing consecutive same-role turns and stripping internal ||| tags", () => {
+    const normalized = normalizeChatHistory([
+      { role: "model", parts: [{ text: "Welcome!" }] },
+      { role: "user", parts: [{ text: "Log 200 for lunch" }] },
+      { role: "model", parts: [{ text: "[SYSTEM: Generated A2UI confirmation surface]" }] },
+      { role: "model", parts: [{ text: 'Done! ₱200 logged.\n\n|||GOAL_PROGRESS|||{"goalId":null}|||END|||' }] },
+      { role: "user", parts: [{ text: "Wait I meant 250" }] },
+    ]);
+
+    expect(normalized).toHaveLength(2);
+    expect(normalized[0].role).toBe("user");
+    expect(normalized[0].parts[0].text).toBe("Log 200 for lunch");
+    expect(normalized[1].role).toBe("model");
+    expect(normalized[1].parts[0].text).toContain("Done! ₱200 logged.");
+    expect(normalized[1].parts[0].text).not.toContain("|||GOAL_PROGRESS|||");
   });
 });

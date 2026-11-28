@@ -24,12 +24,19 @@ export const getBudgets = query({
     const userId = await getCurrentUserId(ctx);
     if (!userId) return [];
 
-    return await ctx.db
+    const rows = await ctx.db
       .query("budgets")
       .withIndex("by_user_and_month", (q) =>
         q.eq("userId", userId).eq("month", args.month)
       )
       .collect();
+
+    return rows.sort((a, b) => {
+      const orderA = a.sortOrder ?? Number.MAX_SAFE_INTEGER;
+      const orderB = b.sortOrder ?? Number.MAX_SAFE_INTEGER;
+      if (orderA !== orderB) return orderA - orderB;
+      return a._creationTime - b._creationTime;
+    });
   },
 });
 
@@ -44,6 +51,7 @@ export const setBudgetLimit = mutation({
     icon: v.optional(v.string()),
     color: v.optional(v.string()),
     description: v.optional(v.string()),
+    sortOrder: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     if (!MONTH_REGEX.test(args.month)) {
@@ -87,6 +95,7 @@ export const setBudgetLimit = mutation({
         ...(args.description !== undefined
           ? { description: args.description }
           : {}),
+        ...(args.sortOrder !== undefined ? { sortOrder: args.sortOrder } : {}),
       });
 
       await logActivity(ctx, {
@@ -107,6 +116,7 @@ export const setBudgetLimit = mutation({
       icon: args.icon,
       color: args.color,
       description: args.description,
+      sortOrder: args.sortOrder ?? existingMonthBudgets.length,
     });
 
     await logActivity(ctx, {
@@ -233,6 +243,7 @@ export const copyBudgetsFromPreviousMonth = mutation({
         description: prev.description,
         monthlyLimit: prev.monthlyLimit,
         month: args.month,
+        sortOrder: prev.sortOrder,
       });
       existingCategories.add(prev.category.toLowerCase());
       copiedCount++;
@@ -248,6 +259,41 @@ export const copyBudgetsFromPreviousMonth = mutation({
     }
 
     return { copiedCount, previousMonth: prevMonthKey };
+  },
+});
+
+/**
+ * Persists a user-arranged drag-and-drop sort order for the given month's budget rows.
+ */
+export const reorderBudgets = mutation({
+  args: {
+    month: v.string(),
+    orderedCategories: v.array(v.string()),
+  },
+  handler: async (ctx, args) => {
+    if (!MONTH_REGEX.test(args.month)) {
+      throw new ConvexError("Invalid month format. Expected YYYY-MM.");
+    }
+    const userId = await requireUserId(ctx);
+    const monthBudgets = await ctx.db
+      .query("budgets")
+      .withIndex("by_user_and_month", (q) =>
+        q.eq("userId", userId).eq("month", args.month)
+      )
+      .collect();
+
+    const byLower = new Map(
+      monthBudgets.map((b) => [b.category.toLowerCase(), b])
+    );
+
+    for (let i = 0; i < args.orderedCategories.length; i++) {
+      const cat = args.orderedCategories[i].toLowerCase();
+      const target = byLower.get(cat);
+      if (target) {
+        await ctx.db.patch(target._id, { sortOrder: i });
+      }
+    }
+    return { reordered: args.orderedCategories.length };
   },
 });
 

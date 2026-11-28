@@ -651,7 +651,12 @@ export function AddTransactionModal() {
 
   return (
     <Dialog open={isAddTransactionModalOpen} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-md bg-surface p-0 overflow-hidden border-outline-variant/30 flex flex-col max-h-[90dvh] rounded-t-2xl sm:rounded-2xl gap-0">
+      <DialogContent
+        className={cn(
+          "bg-surface p-0 overflow-hidden border-outline-variant/40 flex flex-col max-h-[90dvh] rounded-t-2xl sm:rounded-2xl gap-0 transition-all duration-200",
+          stagedRows ? "sm:max-w-4xl lg:max-w-5xl" : "sm:max-w-md"
+        )}
+      >
         <DialogHeader className="px-6 pr-12 py-4 border-b border-outline-variant/50 flex justify-between items-center bg-white/50 rounded-t-2xl">
           <DialogTitle className="font-h3 text-h3 text-on-surface">
             {stagedRows

@@ -52,8 +52,8 @@ export const getRecentHistory = internalQuery({
 export const getContextForAI = internalQuery({
   args: { userId: v.id("users"), month: v.string() },
   handler: async (ctx, args) => {
-    // Fetch real data in parallel
-    const [transactions, budgets, goals] = await Promise.all([
+    // Fetch real data in parallel (including user's custom categories & payment methods)
+    const [transactions, budgets, goals, userCategories, userPaymentMethods] = await Promise.all([
       ctx.db
         .query("transactions")
         .withIndex("by_user_and_date", (q) =>
@@ -72,7 +72,25 @@ export const getContextForAI = internalQuery({
         .query("goals")
         .withIndex("by_user", (q) => q.eq("userId", args.userId))
         .collect(),
+      ctx.db
+        .query("categories")
+        .withIndex("by_user", (q) => q.eq("userId", args.userId))
+        .collect(),
+      ctx.db
+        .query("paymentMethods")
+        .withIndex("by_user", (q) => q.eq("userId", args.userId))
+        .collect(),
     ]);
+
+    const activeExpenseCategories = userCategories
+      .filter((c) => !c.archivedAt && c.type === "expense" && c.name !== SAVINGS_CATEGORY)
+      .map((c) => c.name);
+    const activeIncomeCategories = userCategories
+      .filter((c) => !c.archivedAt && c.type === "income")
+      .map((c) => c.name);
+    const activePaymentMethods = userPaymentMethods
+      .filter((m) => !m.archivedAt && m.name !== "Main Savings")
+      .map((m) => m.name);
 
     // Compute totals (exclude Savings from expenses — those are goal contributions)
     let totalIncome = 0;
@@ -119,6 +137,9 @@ export const getContextForAI = internalQuery({
           deadline: g.deadline,
         })),
       spentPerCategory: categoryTotals,
+      customExpenseCategories: activeExpenseCategories,
+      customIncomeCategories: activeIncomeCategories,
+      customPaymentMethods: activePaymentMethods,
     };
   },
 });
@@ -233,12 +254,30 @@ function buildChatSystemPrompt(contextData: {
   budgets: { category: string; limit: number; spent: number }[];
   goals: { _id: string; name: string; target: number; saved: number; deadline: string }[];
   spentPerCategory: Record<string, number>;
+  customExpenseCategories?: string[];
+  customIncomeCategories?: string[];
+  customPaymentMethods?: string[];
 }): string {
+  const expenseCatList =
+    contextData.customExpenseCategories && contextData.customExpenseCategories.length > 0
+      ? Array.from(new Set([...VALID_EXPENSE_CATEGORIES, ...contextData.customExpenseCategories]))
+      : VALID_EXPENSE_CATEGORIES;
+  const incomeCatList =
+    contextData.customIncomeCategories && contextData.customIncomeCategories.length > 0
+      ? Array.from(new Set([...VALID_INCOME_CATEGORIES, ...contextData.customIncomeCategories]))
+      : VALID_INCOME_CATEGORIES;
+  const paymentMethodList =
+    contextData.customPaymentMethods && contextData.customPaymentMethods.length > 0
+      ? Array.from(new Set([...VALID_PAYMENT_METHODS, ...contextData.customPaymentMethods]))
+      : VALID_PAYMENT_METHODS;
+  const phtNow = new Date(Date.now() + 8 * 60 * 60 * 1000);
+  const phtDateIso = phtNow.toISOString().split("T")[0];
+
   return `You are Ipon, a personal budgeting assistant for Filipino users.
 You have access to the user's real financial data provided below.
 
 === FINANCIAL CONTEXT ===
-Today's Date: ${new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
+Today's Date (Philippine Time, YYYY-MM-DD): ${phtDateIso} (${phtNow.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone: "UTC" })})
 Total Income this month: ₱${contextData.totals.totalIncome.toLocaleString()}
 Total Expenses this month: ₱${contextData.totals.totalExpenses.toLocaleString()}
 Remaining Balance: ₱${contextData.totals.remainingBalance.toLocaleString()}
@@ -346,9 +385,9 @@ When user asks to "show all my budget limits" or similar:
 - Use bullet points (•) for general lists ONLY — never for budget numbers
 - No emojis anywhere
 
-Valid expense categories: ${VALID_EXPENSE_CATEGORIES.join(", ")}
-Valid income categories: ${VALID_INCOME_CATEGORIES.join(", ")}
-Valid payment methods: ${VALID_PAYMENT_METHODS.join(", ")}`;
+Valid expense categories: ${expenseCatList.join(", ")}
+Valid income categories: ${incomeCatList.join(", ")}
+Valid payment methods: ${paymentMethodList.join(", ")}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -441,7 +480,7 @@ export const sendMessage = action({
       await ctx.runMutation(internal.chat.saveMessage, {
         userId,
         role: "assistant",
-        content: `[SYSTEM: Generated confirmation card for ${name} action.]`,
+        content: `[SYSTEM: Generated A2UI confirmation surface for ${name} with parameters ${JSON.stringify(functionArgs)}.]`,
       });
 
       // Thread the user-selected month through so executeAction uses the right month
@@ -885,15 +924,36 @@ export const clearOldMessages = internalMutation({
   },
 });
 
+/**
+ * Allows the user to clear their current AI conversation history when starting a fresh topic.
+ */
+export const clearChatHistory = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await requireUserId(ctx);
+    const msgs = await ctx.db
+      .query("chatMessages")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+    for (const m of msgs) {
+      await ctx.db.delete(m._id);
+    }
+    return { clearedCount: msgs.length };
+  },
+});
+
 export const getBudgetRecord = internalQuery({
   args: { userId: v.id("users"), category: v.string(), month: v.string() },
   handler: async (ctx, args) => {
-    return await ctx.db
+    const monthBudgets = await ctx.db
       .query("budgets")
       .withIndex("by_user_and_month", (q) =>
         q.eq("userId", args.userId).eq("month", args.month)
       )
-      .filter((q) => q.eq(q.field("category"), args.category))
-      .first();
+      .collect();
+    const targetLower = args.category.trim().toLowerCase();
+    return (
+      monthBudgets.find((b) => b.category.toLowerCase() === targetLower) ?? null
+    );
   },
 });

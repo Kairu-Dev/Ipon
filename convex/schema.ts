@@ -92,6 +92,7 @@ export default defineSchema({
         description: v.optional(v.string()),
         monthlyLimit: v.number(),
         month: v.string(),
+        sortOrder: v.optional(v.number()),
     })
         .index("by_user", ["userId"])
         .index("by_user_and_month", ["userId", "month"]),

@@ -59,8 +59,8 @@ export function GoalCard({ goal }: { goal: Doc<"goals"> }) {
   return (
     <div
       onClick={handleCardClick}
-      className={`bg-surface-container-lowest rounded-xl p-4 sm:p-6 shadow-sm relative flex flex-col group hover:shadow-md transition-shadow cursor-pointer ${
-        isCompletedState ? "border border-primary/30" : "border border-slate-200"
+      className={`bg-surface-container-lowest rounded-2xl p-5 sm:p-6 shadow-xs relative flex flex-col group hover:shadow-md transition-all cursor-pointer ${
+        isCompletedState ? "border border-primary/40" : "border border-outline-variant/60"
       }`}
     >
       {/* Top right status badge + ⋯ actions menu */}
@@ -183,14 +183,14 @@ export function GoalCard({ goal }: { goal: Doc<"goals"> }) {
 
       <div className="mt-auto">
         <div className="flex justify-between items-end mb-2">
-          <span className="font-body-sm text-body-sm text-on-surface-variant">
+          <span className="font-body-sm text-body-sm font-semibold text-on-surface-variant">
             {t.LABEL_SAVED}
           </span>
-          <div className="text-right">
-            <span className="font-currency text-currency text-primary">
+          <div className="text-right tabular-nums">
+            <span className="font-currency text-currency font-extrabold text-primary">
               {formatCurrency(goal.savedAmount)}
             </span>
-            <span className="font-body-sm text-body-sm text-on-surface-variant">
+            <span className="font-body-sm text-body-sm font-semibold text-on-surface-variant">
               {" "}
               / {formatCurrency(goal.targetAmount)}
             </span>

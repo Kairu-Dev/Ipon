@@ -141,4 +141,18 @@ describe("DashboardShell", () => {
     expect(mainCanvas.className).not.toContain("mx-auto");
     expect(mainCanvas.className).not.toContain("max-w-[1280px]");
   });
+
+  it("toggles the desktop sidebar between expanded (256px) and collapsed icon rail (72px)", () => {
+    mockUseConvexAuth.mockReturnValue({ isAuthenticated: true, isLoading: false });
+    render(<DashboardShell>Content</DashboardShell>);
+
+    const sidebarNav = screen.getByTestId("desktop-sidebar-nav");
+    const mainCanvas = screen.getByTestId("dashboard-main-canvas");
+    expect(sidebarNav).toHaveAttribute("data-collapsed", "false");
+    expect(mainCanvas.className).toContain("md:ml-64");
+
+    fireEvent.click(screen.getByTestId("sidebar-collapse-toggle"));
+    expect(sidebarNav).toHaveAttribute("data-collapsed", "true");
+    expect(mainCanvas.className).toContain("md:ml-[4.5rem]");
+  });
 });
