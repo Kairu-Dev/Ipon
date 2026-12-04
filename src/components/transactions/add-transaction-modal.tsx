@@ -61,6 +61,7 @@ export function AddTransactionModal() {
   const hydratedTxIdRef = useRef<string | null>(null);
 
   const addTransaction = useMutation(api.transactions.addTransaction);
+  const createTransfer = useMutation(api.transactions.createTransfer);
   const updateTransaction = useMutation(api.transactions.updateTransaction);
   const suggestCategory = useAction(api.transactions.suggestCategory);
   const createCategory = useMutation(api.categories.create);
@@ -82,6 +83,14 @@ export function AddTransactionModal() {
   const [stagedRawLines, setStagedRawLines] = useState<RawStatementLineInfo[]>([]);
   const [stagedPdfFiles, setStagedPdfFiles] = useState<Record<string, File>>({});
   const [stagedRevision, setStagedRevision] = useState(0);
+  const [isTransferMode, setIsTransferMode] = useState(false);
+  const [transferFrom, setTransferFrom] = useState("Cash");
+  const [transferTo, setTransferTo] = useState("GCash");
+  const [transferAmount, setTransferAmount] = useState("");
+  const [transferDate, setTransferDate] = useState(getLocalDateString());
+  const [transferNote, setTransferNote] = useState("");
+  const [transferError, setTransferError] = useState<string | null>(null);
+  const [isSubmittingTransfer, setIsSubmittingTransfer] = useState(false);
 
   // Pick up rows coming back from the Statement Rule Studio page (in-memory handoff only).
   useEffect(() => {
@@ -646,6 +655,10 @@ export function AddTransactionModal() {
       setStagedRawLines([]);
       setStagedPdfFiles({});
       setCsvSourceState(null);
+      setIsTransferMode(false);
+      setTransferAmount("");
+      setTransferNote("");
+      setTransferError(null);
     }
   };
 
@@ -657,7 +670,7 @@ export function AddTransactionModal() {
           stagedRows ? "sm:max-w-4xl lg:max-w-5xl" : "sm:max-w-md"
         )}
       >
-        <DialogHeader className="px-6 pr-12 py-4 border-b border-outline-variant/50 flex justify-between items-center bg-white/50 rounded-t-2xl">
+        <DialogHeader className="px-6 pr-12 py-4 border-b border-outline-variant/50 flex justify-between items-center bg-surface-container-lowest rounded-t-2xl">
           <DialogTitle className="font-h3 text-h3 text-on-surface">
             {stagedRows
               ? im.REVIEW_TITLE
@@ -706,7 +719,7 @@ export function AddTransactionModal() {
                     <button
                       type="button"
                       onClick={() => receiptCameraInputRef.current?.click()}
-                      className="min-h-11 px-2.5 py-2 rounded-xl bg-white border border-outline-variant text-on-surface font-label-xs flex flex-col items-center justify-center gap-1 hover:border-primary/60 hover:bg-primary/5 transition-all"
+                      className="min-h-11 px-2.5 py-2 rounded-xl bg-surface-container-lowest border border-outline-variant text-on-surface font-label-xs flex flex-col items-center justify-center gap-1 hover:border-primary/60 hover:bg-primary/5 transition-all"
                     >
                       <Camera className="w-4 h-4 text-primary" />
                       <span>{im.BTN_SCAN_RECEIPT}</span>
@@ -715,7 +728,7 @@ export function AddTransactionModal() {
                     <button
                       type="button"
                       onClick={() => screenshotInputRef.current?.click()}
-                      className="min-h-11 px-2.5 py-2 rounded-xl bg-white border border-outline-variant text-on-surface font-label-xs flex flex-col items-center justify-center gap-1 hover:border-primary/60 hover:bg-primary/5 transition-all"
+                      className="min-h-11 px-2.5 py-2 rounded-xl bg-surface-container-lowest border border-outline-variant text-on-surface font-label-xs flex flex-col items-center justify-center gap-1 hover:border-primary/60 hover:bg-primary/5 transition-all"
                     >
                       <ImageIcon className="w-4 h-4 text-primary" />
                       <span>{im.BTN_UPLOAD_SCREENSHOT}</span>
@@ -724,7 +737,7 @@ export function AddTransactionModal() {
                     <button
                       type="button"
                       onClick={() => statementFileInputRef.current?.click()}
-                      className="min-h-11 px-2.5 py-2 rounded-xl bg-white border border-outline-variant text-on-surface font-label-xs flex flex-col items-center justify-center gap-1 hover:border-primary/60 hover:bg-primary/5 transition-all"
+                      className="min-h-11 px-2.5 py-2 rounded-xl bg-surface-container-lowest border border-outline-variant text-on-surface font-label-xs flex flex-col items-center justify-center gap-1 hover:border-primary/60 hover:bg-primary/5 transition-all"
                     >
                       <FileSpreadsheet className="w-4 h-4 text-primary" />
                       <span>{im.BTN_IMPORT_STATEMENT}</span>
@@ -803,19 +816,155 @@ export function AddTransactionModal() {
               <div className="flex p-1 bg-surface-container rounded-lg border border-outline-variant/30">
                 <button
                   type="button"
-                  onClick={() => { setValue("type", "expense"); setValue("category", ""); setAiSuggestion(null); }}
-                  className={cn("flex-1 min-h-11 py-2 text-center rounded-md font-label-md transition-all", type === "expense" ? "bg-primary text-on-primary shadow-sm" : "text-secondary hover:text-on-surface")}
+                  onClick={() => { setIsTransferMode(false); setValue("type", "expense"); setValue("category", ""); setAiSuggestion(null); }}
+                  className={cn("flex-1 min-h-11 py-2 text-center rounded-md font-label-md transition-all", !isTransferMode && type === "expense" ? "bg-primary text-on-primary shadow-sm" : "text-secondary hover:text-on-surface")}
                 >
                   {t.TYPE_EXPENSE}
                 </button>
                 <button
                   type="button"
-                  onClick={() => { setValue("type", "income"); setValue("category", ""); setAiSuggestion(null); }}
-                  className={cn("flex-1 min-h-11 py-2 text-center rounded-md font-label-md transition-all", type === "income" ? "bg-primary text-on-primary shadow-sm" : "text-secondary hover:text-on-surface")}
+                  onClick={() => { setIsTransferMode(false); setValue("type", "income"); setValue("category", ""); setAiSuggestion(null); }}
+                  className={cn("flex-1 min-h-11 py-2 text-center rounded-md font-label-md transition-all", !isTransferMode && type === "income" ? "bg-primary text-on-primary shadow-sm" : "text-secondary hover:text-on-surface")}
                 >
                   {t.TYPE_INCOME}
                 </button>
+                {!isEditMode && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsTransferMode(true);
+                      setTransferError(null);
+                      if (paymentMethods.length >= 2) {
+                        setTransferFrom(paymentMethods[0]);
+                        setTransferTo(paymentMethods[1]);
+                      }
+                    }}
+                    className={cn("flex-1 min-h-11 py-2 text-center rounded-md font-label-md transition-all", isTransferMode ? "bg-primary text-on-primary shadow-sm" : "text-secondary hover:text-on-surface")}
+                  >
+                    {t.TYPE_TRANSFER}
+                  </button>
+                )}
               </div>
+
+              {isTransferMode && !isEditMode ? (
+                <div className="space-y-4 py-2">
+                  {transferError && (
+                    <p role="alert" className="text-error font-body-sm bg-error-container/30 px-3 py-2 rounded-lg">
+                      {transferError}
+                    </p>
+                  )}
+                  <div className="space-y-1">
+                    <label htmlFor="transfer-amount" className="font-label-md text-on-surface">
+                      {t.LABEL_AMOUNT} (₱)
+                    </label>
+                    <input
+                      id="transfer-amount"
+                      type="number"
+                      inputMode="decimal"
+                      step="0.01"
+                      min="0"
+                      value={transferAmount}
+                      onChange={(e) => setTransferAmount(e.target.value)}
+                      placeholder="0.00"
+                      className="w-full min-h-11 px-3 py-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-currency text-lg text-on-surface tabular-nums"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label htmlFor="transfer-from" className="font-label-md text-on-surface">
+                        {t.LABEL_FROM_WALLET}
+                      </label>
+                      <select
+                        id="transfer-from"
+                        value={transferFrom}
+                        onChange={(e) => setTransferFrom(e.target.value)}
+                        className="w-full min-h-11 px-3 py-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-on-surface"
+                      >
+                        {paymentMethods.map((pm) => (
+                          <option key={pm} value={pm}>{pm}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor="transfer-to" className="font-label-md text-on-surface">
+                        {t.LABEL_TO_WALLET}
+                      </label>
+                      <select
+                        id="transfer-to"
+                        value={transferTo}
+                        onChange={(e) => setTransferTo(e.target.value)}
+                        className="w-full min-h-11 px-3 py-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-on-surface"
+                      >
+                        {paymentMethods.map((pm) => (
+                          <option key={pm} value={pm}>{pm}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="transfer-date" className="font-label-md text-on-surface">
+                      {t.LABEL_DATE}
+                    </label>
+                    <input
+                      id="transfer-date"
+                      type="date"
+                      max={today}
+                      value={transferDate}
+                      onChange={(e) => setTransferDate(e.target.value)}
+                      className="w-full min-h-11 px-3 py-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-on-surface"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="transfer-note" className="font-label-md text-on-surface">
+                      {t.LABEL_NOTE}
+                    </label>
+                    <input
+                      id="transfer-note"
+                      type="text"
+                      maxLength={150}
+                      value={transferNote}
+                      onChange={(e) => setTransferNote(e.target.value)}
+                      placeholder="e.g. Cash-in to GCash"
+                      className="w-full min-h-11 px-3 py-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-on-surface"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isSubmittingTransfer}
+                    onClick={async () => {
+                      setTransferError(null);
+                      const amt = parseFloat(transferAmount);
+                      if (!Number.isFinite(amt) || amt <= 0) {
+                        setTransferError("Enter a valid transfer amount greater than ₱0.");
+                        return;
+                      }
+                      if (transferFrom.trim().toLowerCase() === transferTo.trim().toLowerCase()) {
+                        setTransferError(t.ERROR_SAME_WALLET);
+                        return;
+                      }
+                      setIsSubmittingTransfer(true);
+                      try {
+                        await createTransfer({
+                          fromPaymentMethod: transferFrom,
+                          toPaymentMethod: transferTo,
+                          amount: amt,
+                          date: transferDate,
+                          note: transferNote.trim() || undefined,
+                        });
+                        handleOpenChange(false);
+                      } catch (err) {
+                        setTransferError(err instanceof Error ? err.message : "Failed to record transfer.");
+                      } finally {
+                        setIsSubmittingTransfer(false);
+                      }
+                    }}
+                    className="w-full min-h-11 py-3.5 bg-primary text-on-primary rounded-xl font-label-md shadow-sm hover:bg-primary-container transition-colors disabled:opacity-50"
+                  >
+                    {isSubmittingTransfer ? t.BTN_SAVING : t.BTN_SAVE_TRANSFER}
+                  </button>
+                </div>
+              ) : (
+                <>
 
               {/* Amount Input (Peso) + Foreign Currency Converter Toggle */}
               <div className="flex flex-col items-center justify-center py-2 space-y-2">
@@ -874,7 +1023,7 @@ export function AddTransactionModal() {
                               });
                             }
                           }}
-                          className="w-full min-h-11 px-2.5 py-2 bg-white border border-outline-variant rounded-lg font-label-md text-on-surface"
+                          className="w-full min-h-11 px-2.5 py-2 bg-surface-container-lowest border border-outline-variant rounded-lg font-label-md text-on-surface"
                         >
                           {FOREIGN_CURRENCIES.map((code) => (
                             <option key={code} value={code}>
@@ -896,7 +1045,7 @@ export function AddTransactionModal() {
                           value={foreignAmount}
                           onChange={(e) => handleForeignAmountChange(e.target.value)}
                           placeholder="e.g. 50"
-                          className="w-full min-h-11 px-3 py-2 bg-white border border-outline-variant rounded-lg font-body-sm text-on-surface"
+                          className="w-full min-h-11 px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-on-surface"
                         />
                       </div>
                     </div>
@@ -935,7 +1084,7 @@ export function AddTransactionModal() {
                           value={customRateOverride}
                           onChange={(e) => handleCustomRateChange(e.target.value)}
                           placeholder="e.g. 58.50"
-                          className="w-full min-h-11 px-3 py-1.5 bg-white border border-outline-variant rounded-lg font-body-sm text-on-surface"
+                          className="w-full min-h-11 px-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-on-surface"
                         />
                       </div>
                     )}
@@ -957,9 +1106,9 @@ export function AddTransactionModal() {
                   id="tx-title-input"
                   {...register("title")}
                   className={cn(
-                    "w-full min-h-11 px-3 py-2.5 bg-white border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all",
+                    "w-full min-h-11 px-3 py-2.5 bg-surface-container-lowest border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all",
                     receiptUncertainFields.includes("title")
-                      ? "border-amber-500 bg-amber-50/40"
+                      ? "border-warning bg-tertiary-fixed/25"
                       : "border-outline-variant"
                   )}
                   type="text"
@@ -1003,8 +1152,8 @@ export function AddTransactionModal() {
                         className={cn(
                           "flex flex-col items-center justify-center min-h-11 p-2.5 sm:p-3 rounded-xl border transition-all min-w-0",
                           isSelected
-                            ? "border-2 border-primary bg-primary/5 text-primary shadow-sm"
-                            : "border-outline-variant bg-white text-secondary hover:border-primary/50 hover:bg-primary/5"
+                            ? "border-2 border-primary bg-primary/10 text-primary shadow-sm"
+                            : "border-outline-variant bg-surface-container-lowest text-secondary hover:border-primary/50 hover:bg-primary/5"
                         )}
                       >
                         <Icon className="mb-1 w-5 h-5 shrink-0" />
@@ -1033,7 +1182,7 @@ export function AddTransactionModal() {
                       onChange={(e) => setNewCategoryName(e.target.value)}
                       placeholder={t.INLINE_CATEGORY_NAME_PLACEHOLDER}
                       maxLength={50}
-                      className="w-full min-h-11 px-3 py-2 bg-white border border-outline-variant rounded-lg font-body-sm text-on-surface"
+                      className="w-full min-h-11 px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-on-surface"
                     />
                     <div className="flex flex-wrap gap-1.5">
                       {CATEGORY_ICON_OPTIONS.slice(0, 12).map((opt) => {
@@ -1049,7 +1198,7 @@ export function AddTransactionModal() {
                               "w-9 h-9 rounded-lg flex items-center justify-center border transition-all",
                               selected
                                 ? "border-primary bg-primary/15 text-primary"
-                                : "border-transparent bg-white text-on-surface-variant hover:border-outline-variant"
+                                : "border-transparent bg-surface-container-lowest text-on-surface-variant hover:border-outline-variant"
                             )}
                           >
                             <OptIcon className="w-4 h-4" />
@@ -1112,9 +1261,9 @@ export function AddTransactionModal() {
                     id="paymentMethod"
                     {...register("paymentMethod")}
                     className={cn(
-                      "w-full min-h-11 px-3 py-2.5 bg-white border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface appearance-none",
+                      "w-full min-h-11 px-3 py-2.5 bg-surface-container-lowest border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface appearance-none",
                       receiptUncertainFields.includes("paymentMethod")
-                        ? "border-amber-500 bg-amber-50/40"
+                        ? "border-warning bg-tertiary-fixed/25"
                         : "border-outline-variant"
                     )}
                   >
@@ -1140,9 +1289,9 @@ export function AddTransactionModal() {
                     type="date"
                     max={today}
                     className={cn(
-                      "w-full min-h-11 px-3 py-2.5 bg-white border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all",
+                      "w-full min-h-11 px-3 py-2.5 bg-surface-container-lowest border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all",
                       receiptUncertainFields.includes("date")
-                        ? "border-amber-500 bg-amber-50/40"
+                        ? "border-warning bg-tertiary-fixed/25"
                         : "border-outline-variant"
                     )}
                   />
@@ -1159,7 +1308,7 @@ export function AddTransactionModal() {
                       onChange={(e) => setNewPaymentName(e.target.value)}
                       placeholder={t.INLINE_PAYMENT_NAME_PLACEHOLDER}
                       maxLength={50}
-                      className="flex-1 min-h-11 px-3 py-2 bg-white border border-outline-variant rounded-lg font-body-sm text-on-surface"
+                      className="flex-1 min-h-11 px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-on-surface"
                     />
                     <button
                       type="button"
@@ -1182,7 +1331,7 @@ export function AddTransactionModal() {
                 </label>
                 <textarea
                   {...register("note")}
-                  className="w-full px-3 py-2.5 bg-white border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface placeholder-outline-variant transition-all resize-none"
+                  className="w-full px-3 py-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface placeholder-outline-variant transition-all resize-none"
                   placeholder={t.PLACEHOLDER_NOTE}
                   rows={2}
                   maxLength={150}
@@ -1194,23 +1343,26 @@ export function AddTransactionModal() {
                 </div>
                 {errors.note && <span className="text-error font-body-sm block">{errors.note.message}</span>}
               </div>
+                </>
+              )}
             </div>
 
-            {/* Submit */}
-            <div className="p-4 sm:p-6 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-6 border-t border-outline-variant/50 bg-white/50 rounded-b-2xl mt-auto">
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full min-h-11 py-3.5 bg-primary text-on-primary rounded-xl font-label-md shadow-sm hover:bg-primary-container transition-colors flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none"
-              >
-                <span className="material-symbols-outlined text-[20px]">check_circle</span>
-                {isSubmitting
-                  ? t.BTN_SAVING
-                  : isEditMode
-                    ? t.BTN_SAVE_EDIT
-                    : t.BTN_SAVE}
-              </button>
-            </div>
+            {!isTransferMode && (
+              <div className="p-4 sm:p-6 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-6 border-t border-outline-variant/50 bg-surface-container-lowest rounded-b-2xl mt-auto">
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="w-full min-h-11 py-3.5 bg-primary text-on-primary rounded-xl font-label-md shadow-sm hover:bg-primary-container transition-colors flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none"
+                >
+                  <span className="material-symbols-outlined text-[20px]">check_circle</span>
+                  {isSubmitting
+                    ? t.BTN_SAVING
+                    : isEditMode
+                      ? t.BTN_SAVE_EDIT
+                      : t.BTN_SAVE}
+                </button>
+              </div>
+            )}
           </form>
         )}
       </DialogContent>

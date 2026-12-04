@@ -472,7 +472,7 @@ function StudioWorkspace({ session }: { session: StudioSession }) {
                       value={presetName}
                       onChange={(e) => setPresetName(e.target.value)}
                       placeholder={t.PRESET_SAVE_PROMPT_PLACEHOLDER}
-                      className="flex-1 min-h-9 px-3 py-1.5 bg-white border border-outline-variant rounded-lg font-body-sm text-xs text-on-surface"
+                      className="flex-1 min-h-9 px-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-xs text-on-surface"
                     />
                     <Button
                       type="button"

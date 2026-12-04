@@ -166,4 +166,107 @@ describe("convex/users updatePreferences", () => {
       paydayCycle: "1st & 15th",
     });
   });
+
+  it("persists plannedNetIncome, grossMonthlyIncome, and monthlyDebtPayments in updatePreferences and rejects negatives", async () => {
+    const patchMock = vi.fn().mockResolvedValue(undefined);
+    const ctx = {
+      auth: { getUserIdentity: vi.fn().mockResolvedValue({ subject: "clerk_abc" }) },
+      db: {
+        query: vi.fn().mockReturnValue({
+          withIndex: vi.fn().mockReturnValue({
+            unique: vi.fn().mockResolvedValue({ _id: "users_123", clerkId: "clerk_abc" }),
+          }),
+        }),
+        patch: patchMock,
+        insert: vi.fn().mockResolvedValue("log_1"),
+      },
+    };
+
+    // @ts-expect-error handler property test
+    const handler = updatePreferences._handler || updatePreferences;
+    await handler(ctx as any, {
+      plannedNetIncome: 40000,
+      grossMonthlyIncome: 48000,
+      monthlyDebtPayments: 5000,
+    });
+
+    expect(patchMock).toHaveBeenCalledWith("users_123", {
+      plannedNetIncome: 40000,
+      grossMonthlyIncome: 48000,
+      monthlyDebtPayments: 5000,
+    });
+
+    await expect(
+      handler(ctx as any, { plannedNetIncome: -1000 })
+    ).rejects.toThrow(/non-negative/i);
+  });
+
+  it("completeOnboarding persists incomeType, plannedNetIncome, grossMonthlyIncome, and monthlyDebtPayments and rejects negatives", async () => {
+    const patchMock = vi.fn().mockResolvedValue(undefined);
+    const ctx = {
+      auth: { getUserIdentity: vi.fn().mockResolvedValue({ subject: "clerk_new2" }) },
+      db: {
+        query: vi.fn().mockReturnValue({
+          withIndex: vi.fn().mockReturnValue({
+            unique: vi.fn().mockResolvedValue({
+              _id: "users_new2",
+              clerkId: "clerk_new2",
+              onboardingStatus: "pending",
+            }),
+          }),
+        }),
+        patch: patchMock,
+        insert: vi.fn().mockResolvedValue("log_2"),
+      },
+    };
+
+    // @ts-expect-error handler property test
+    const completeHandler = completeOnboarding._handler || completeOnboarding;
+    await completeHandler(ctx as any, {
+      defaultPaymentMethod: "GCash",
+      paydayCycle: "1st & 15th",
+      incomeType: "salaried",
+      plannedNetIncome: 32000,
+      grossMonthlyIncome: 38000,
+      monthlyDebtPayments: 2500,
+    });
+
+    expect(patchMock).toHaveBeenCalledWith("users_new2", {
+      onboardingStatus: "done",
+      defaultPaymentMethod: "GCash",
+      paydayCycle: "1st & 15th",
+      incomeType: "salaried",
+      plannedNetIncome: 32000,
+      grossMonthlyIncome: 38000,
+      monthlyDebtPayments: 2500,
+    });
+
+    await expect(
+      completeHandler(ctx as any, { plannedNetIncome: -500 })
+    ).rejects.toThrow(/non-negative/i);
+  });
+
+  it("updatePreferences persists incomeType", async () => {
+    const patchMock = vi.fn().mockResolvedValue(undefined);
+    const ctx = {
+      auth: { getUserIdentity: vi.fn().mockResolvedValue({ subject: "clerk_abc" }) },
+      db: {
+        query: vi.fn().mockReturnValue({
+          withIndex: vi.fn().mockReturnValue({
+            unique: vi.fn().mockResolvedValue({ _id: "users_123", clerkId: "clerk_abc" }),
+          }),
+        }),
+        patch: patchMock,
+        insert: vi.fn().mockResolvedValue("log_3"),
+      },
+    };
+
+    // @ts-expect-error handler property test
+    const handler = updatePreferences._handler || updatePreferences;
+    await handler(ctx as any, { incomeType: "freelance" });
+
+    expect(patchMock).toHaveBeenCalledWith("users_123", {
+      incomeType: "freelance",
+    });
+  });
 });

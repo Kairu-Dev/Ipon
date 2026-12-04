@@ -1,14 +1,31 @@
-import { query } from "./_generated/server";
+import { mutation, query } from "./_generated/server";
 import { v, ConvexError } from "convex/values";
-import { getCurrentUserId } from "./lib/auth";
-import { calculateMonthlyTotals } from "../src/lib/finance/transactions";
+import { getCurrentUserId, requireUserId } from "./lib/auth";
+import { logActivity } from "./activityLogs";
+import {
+  calculateMonthlyTotals,
+  isStandardTransaction,
+} from "../src/lib/finance/transactions";
 import {
   calculateSafeToSpendPerDay,
+  calculateSavingsMetrics,
   deriveReportInsights,
   ReportCategorySummary,
   ReportBudgetComparisonRow,
 } from "../src/lib/finance/reports";
 import { calculateGoalProgress } from "../src/lib/finance/goals";
+import { calculateWalletBalances } from "../src/lib/finance/wallets";
+import {
+  computeFinancialHealthScore,
+  computeLifestyleCreep,
+  computeMonthEndForecast,
+  computePlanVsActual,
+  computeSahodCycleSplit,
+  computeVitalSigns,
+} from "../src/lib/finance/vitals";
+import { detectFinancialLeaks } from "../src/lib/finance/leaks";
+import { evaluateTips } from "../src/lib/finance/tips";
+import type { BucketKind } from "../src/lib/budget-presets/types";
 
 const MAX_TRANSACTIONS_CAP = 2000;
 const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
@@ -38,6 +55,75 @@ function enumerateMonthsInRange(from: string, to: string): string[] {
     }
   }
   return months;
+}
+
+function buildCategorySummaries(
+  currentSpentByCategory: Record<string, number>,
+  prevSpentByCategory: Record<string, number>,
+  totalExpenses: number
+): ReportCategorySummary[] {
+  return Object.entries(currentSpentByCategory)
+    .sort(([, a], [, b]) => b - a)
+    .map(([category, spent]) => {
+      const previousSpent = prevSpentByCategory[category] ?? 0;
+      const sharePct =
+        totalExpenses > 0 ? Math.round((spent / totalExpenses) * 100) : 0;
+      const deltaPct =
+        previousSpent > 0
+          ? Math.round(((spent - previousSpent) / previousSpent) * 100)
+          : null;
+      return {
+        category,
+        spent: Math.round(spent * 100) / 100,
+        previousSpent: Math.round(previousSpent * 100) / 100,
+        sharePct,
+        deltaPct,
+      };
+    });
+}
+
+function buildBudgetComparison(
+  allMonthBudgets: ReadonlyArray<
+    ReadonlyArray<{ category: string; monthlyLimit: number }>
+  >,
+  spentByCategory: Record<string, number>
+): ReportBudgetComparisonRow[] {
+  const aggregatedBudgets = new Map<
+    string,
+    { category: string; totalLimit: number }
+  >();
+  for (const monthRows of allMonthBudgets) {
+    for (const b of monthRows) {
+      if (b.monthlyLimit <= 0) continue;
+      const key = b.category.toLowerCase();
+      const prev = aggregatedBudgets.get(key);
+      aggregatedBudgets.set(key, {
+        category: prev?.category ?? b.category,
+        totalLimit: (prev?.totalLimit ?? 0) + b.monthlyLimit,
+      });
+    }
+  }
+
+  return Array.from(aggregatedBudgets.values())
+    .map((b) => {
+      const matchingEntry = Object.entries(spentByCategory).find(
+        ([cat]) => cat.toLowerCase() === b.category.toLowerCase()
+      );
+      const spent = matchingEntry ? matchingEntry[1] : 0;
+      const periodLimit = b.totalLimit;
+      const pct = periodLimit > 0 ? Math.round((spent / periodLimit) * 100) : 0;
+      const status: "normal" | "warning" | "exceeded" =
+        pct > 100 ? "exceeded" : pct >= 80 ? "warning" : "normal";
+
+      return {
+        category: b.category,
+        spent: Math.round(spent * 100) / 100,
+        limit: Math.round(periodLimit * 100) / 100,
+        pct,
+        status,
+      };
+    })
+    .sort((a, b) => b.pct - a.pct);
 }
 
 function formatIsoDate(dateObj: Date): string {
@@ -113,8 +199,10 @@ export const getReport = query({
         totalSaved: 0,
         netBalance: 0,
         savingsRate: 0,
-        safeToSpendPerDay: 0,
+        netSurplusRate: 0,
+        safeToSpendPerDay: 0 as number | null,
         daysLeft: 1,
+        isCurrentCycle: true,
         transactionCount: 0,
       },
       categories: [] as ReportCategorySummary[],
@@ -183,17 +271,11 @@ export const getReport = query({
     const currentTotals = calculateMonthlyTotals(currentTxs);
     const prevTotals = calculateMonthlyTotals(prevTxs);
 
-    const savingsRate =
-      currentTotals.totalIncome > 0
-        ? Math.max(
-            0,
-            Math.round(
-              ((currentTotals.totalIncome - currentTotals.totalExpenses) /
-                currentTotals.totalIncome) *
-                100
-            )
-          )
-        : 0;
+    const { savingsRate, netSurplusRate } = calculateSavingsMetrics(
+      currentTotals.totalIncome,
+      currentTotals.totalExpenses,
+      currentTotals.totalSaved
+    );
 
     const phtToday = new Date(Date.now() + 8 * 60 * 60 * 1000)
       .toISOString()
@@ -212,39 +294,15 @@ export const getReport = query({
         })
       : {
           daysLeft: daySpan,
-          safeToSpendPerDay:
-            Math.round(
-              (Math.max(0, currentTotals.remainingBalance) /
-                Math.max(1, daySpan)) *
-                100
-            ) / 100,
+          safeToSpendPerDay: null as number | null,
         };
 
-    // Category breakdown + delta vs previous period
-    const categories: ReportCategorySummary[] = Object.entries(
-      currentTotals.spentByCategory
-    )
-      .sort(([, a], [, b]) => b - a)
-      .map(([category, spent]) => {
-        const previousSpent = prevTotals.spentByCategory[category] ?? 0;
-        const sharePct =
-          currentTotals.totalExpenses > 0
-            ? Math.round((spent / currentTotals.totalExpenses) * 100)
-            : 0;
-        const deltaPct =
-          previousSpent > 0
-            ? Math.round(((spent - previousSpent) / previousSpent) * 100)
-            : null;
-        return {
-          category,
-          spent: Math.round(spent * 100) / 100,
-          previousSpent: Math.round(previousSpent * 100) / 100,
-          sharePct,
-          deltaPct,
-        };
-      });
+    const categories = buildCategorySummaries(
+      currentTotals.spentByCategory,
+      prevTotals.spentByCategory,
+      currentTotals.totalExpenses
+    );
 
-    // Budget vs Actual across all months in the selected period
     const monthsInRange = enumerateMonthsInRange(args.from, args.to);
     const allMonthBudgets = await Promise.all(
       monthsInRange.map((mKey) =>
@@ -257,51 +315,17 @@ export const getReport = query({
       )
     );
 
-    const aggregatedBudgets = new Map<
-      string,
-      { category: string; totalLimit: number }
-    >();
-    for (const monthRows of allMonthBudgets) {
-      for (const b of monthRows) {
-        if (b.monthlyLimit <= 0) continue;
-        const key = b.category.toLowerCase();
-        const prev = aggregatedBudgets.get(key);
-        aggregatedBudgets.set(key, {
-          category: prev?.category ?? b.category,
-          totalLimit: (prev?.totalLimit ?? 0) + b.monthlyLimit,
-        });
-      }
-    }
-
-    const budgetComparison: ReportBudgetComparisonRow[] = Array.from(
-      aggregatedBudgets.values()
-    )
-      .map((b) => {
-        // Case-insensitive match against spentByCategory
-        const matchingEntry = Object.entries(currentTotals.spentByCategory).find(
-          ([cat]) => cat.toLowerCase() === b.category.toLowerCase()
-        );
-        const spent = matchingEntry ? matchingEntry[1] : 0;
-        const periodLimit = b.totalLimit;
-        const pct = periodLimit > 0 ? Math.round((spent / periodLimit) * 100) : 0;
-        const status: "normal" | "warning" | "exceeded" =
-          pct > 100 ? "exceeded" : pct >= 80 ? "warning" : "normal";
-
-        return {
-          category: b.category,
-          spent: Math.round(spent * 100) / 100,
-          limit: Math.round(periodLimit * 100) / 100,
-          pct,
-          status,
-        };
-      })
-      .sort((a, b) => b.pct - a.pct);
+    const budgetComparison = buildBudgetComparison(
+      allMonthBudgets,
+      currentTotals.spentByCategory
+    );
 
     // Cash flow buckets: aggregate by YYYY-MM for ranges > 62 days, otherwise by YYYY-MM-DD
     const useMonthlyBuckets = daySpan > 62;
     const bucketMap = new Map<string, { income: number; expenses: number }>();
 
     for (const tx of currentTxs) {
+      if (!isStandardTransaction(tx)) continue;
       const isSavings = tx.category.trim().toLowerCase() === "savings";
       if (isSavings) continue;
       const key = useMonthlyBuckets ? tx.date.slice(0, 7) : tx.date;
@@ -328,6 +352,7 @@ export const getReport = query({
     const merchantMap: Record<string, { spent: number; count: number }> = {};
 
     for (const tx of currentTxs) {
+      if (!isStandardTransaction(tx)) continue;
       const isSavings = tx.category.trim().toLowerCase() === "savings";
       if (tx.type !== "expense" || isSavings) continue;
 
@@ -429,8 +454,10 @@ export const getReport = query({
         totalSaved: currentTotals.totalSaved,
         netBalance: currentTotals.remainingBalance,
         savingsRate,
+        netSurplusRate,
         safeToSpendPerDay,
         daysLeft,
+        isCurrentCycle: isCurrentSingleMonth,
         transactionCount: currentTxs.length,
       },
       categories,
@@ -452,5 +479,367 @@ export const getReport = query({
         note: tx.note,
       })),
     };
+  },
+});
+
+function getPhtNow(): Date {
+  return new Date(Date.now() + 8 * 60 * 60 * 1000);
+}
+
+function formatPhtYmd(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+}
+
+function addDaysYmd(ymd: string, days: number): string {
+  const [y, m, d] = ymd.split("-").map((n) => parseInt(n, 10));
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  return formatPhtYmd(dt);
+}
+
+export const getReportVitals = query({
+  args: {
+    from: v.string(),
+    to: v.string(),
+  },
+  handler: async (ctx, args) => {
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(args.from) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(args.to)
+    ) {
+      throw new ConvexError("Invalid date format. Expected YYYY-MM-DD.");
+    }
+
+    const userId = await getCurrentUserId(ctx);
+    if (!userId) return null;
+
+    const userDoc = await ctx.db.get(userId);
+    const phtToday = formatPhtYmd(getPhtNow());
+    const ninetyDaysAgo = addDaysYmd(phtToday, -89);
+    const { prevFrom, prevTo, daySpan } = computeComparisonRange(args.from, args.to);
+
+    const trailing90DayTxs = await ctx.db
+      .query("transactions")
+      .withIndex("by_user_and_date", (q) =>
+        q.eq("userId", userId).gte("date", ninetyDaysAgo).lte("date", phtToday)
+      )
+      .take(MAX_TRANSACTIONS_CAP);
+
+    const currentTxs =
+      args.from >= ninetyDaysAgo && args.to <= phtToday
+        ? trailing90DayTxs.filter((tx) => tx.date >= args.from && tx.date <= args.to)
+        : await ctx.db
+            .query("transactions")
+            .withIndex("by_user_and_date", (q) =>
+              q.eq("userId", userId).gte("date", args.from).lte("date", args.to)
+            )
+            .take(MAX_TRANSACTIONS_CAP);
+
+    const prevTxs =
+      prevFrom >= ninetyDaysAgo && prevTo <= phtToday
+        ? trailing90DayTxs.filter((tx) => tx.date >= prevFrom && tx.date <= prevTo)
+        : await ctx.db
+            .query("transactions")
+            .withIndex("by_user_and_date", (q) =>
+              q.eq("userId", userId).gte("date", prevFrom).lte("date", prevTo)
+            )
+            .take(MAX_TRANSACTIONS_CAP);
+
+    const [
+      userCategories,
+      userPaymentMethods,
+      userGoals,
+      tipDismissals,
+      latestAudit,
+      activePresetDoc,
+    ] = await Promise.all([
+      ctx.db
+        .query("categories")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .collect(),
+      ctx.db
+        .query("paymentMethods")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .collect(),
+      ctx.db
+        .query("goals")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .collect(),
+      ctx.db
+        .query("tipDismissals")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .collect(),
+      ctx.db
+        .query("auditSnapshots")
+        .withIndex("by_user_and_created_at", (q) => q.eq("userId", userId))
+        .order("desc")
+        .first(),
+      userDoc?.activePresetId ? ctx.db.get(userDoc.activePresetId) : Promise.resolve(null),
+    ]);
+
+    const categoryBucketMap: Record<string, BucketKind> = {};
+    for (const cat of userCategories) {
+      if (cat.bucket) {
+        categoryBucketMap[cat.name] = cat.bucket;
+      }
+    }
+
+    const currentTotals = calculateMonthlyTotals(currentTxs);
+    const prevTotals = calculateMonthlyTotals(prevTxs);
+    const { savingsRate } = calculateSavingsMetrics(
+      currentTotals.totalIncome,
+      currentTotals.totalExpenses,
+      currentTotals.totalSaved
+    );
+
+    const months = enumerateMonthsInRange(args.from, args.to);
+    const budgetDocsByMonth = await Promise.all(
+      months.map((month) =>
+        ctx.db
+          .query("budgets")
+          .withIndex("by_user_and_month", (q) =>
+            q.eq("userId", userId).eq("month", month)
+          )
+          .collect()
+      )
+    );
+    const budgetComparison = buildBudgetComparison(
+      budgetDocsByMonth,
+      currentTotals.spentByCategory
+    );
+    const categories = buildCategorySummaries(
+      currentTotals.spentByCategory,
+      prevTotals.spentByCategory,
+      currentTotals.totalExpenses
+    );
+
+    const scaledPlannedNetIncome =
+      typeof userDoc?.plannedNetIncome === "number" && userDoc.plannedNetIncome > 0
+        ? Math.round(userDoc.plannedNetIncome * months.length * 100) / 100
+        : undefined;
+
+    const planVsActual = computePlanVsActual({
+      transactions: currentTxs,
+      totalSaved: currentTotals.totalSaved,
+      totalIncome: currentTotals.totalIncome,
+      plannedNetIncome: scaledPlannedNetIncome,
+      categoryBucketMap,
+      activePreset: activePresetDoc
+        ? {
+            name: activePresetDoc.name,
+            buckets: activePresetDoc.buckets.map((b) => ({
+              key: b.key,
+              kind: b.kind,
+              label: b.label,
+              pct: b.pct,
+            })),
+          }
+        : null,
+    });
+
+    const activeWallets = userPaymentMethods.filter((pm) => !pm.archivedAt);
+    const allWalletsHaveOpeningDate =
+      activeWallets.length > 0 &&
+      activeWallets.every((w) => typeof w.openingBalanceDate === "string" && w.openingBalanceDate.length > 0);
+    const earliestOpeningDate = allWalletsHaveOpeningDate
+      ? activeWallets.reduce(
+          (min, w) => (w.openingBalanceDate! < min ? w.openingBalanceDate! : min),
+          activeWallets[0].openingBalanceDate!
+        )
+      : null;
+
+    const walletTxs =
+      activeWallets.length === 0
+        ? []
+        : earliestOpeningDate
+          ? await ctx.db
+              .query("transactions")
+              .withIndex("by_user_and_date", (q) =>
+                q.eq("userId", userId).gte("date", earliestOpeningDate)
+              )
+              .collect()
+          : await ctx.db
+              .query("transactions")
+              .withIndex("by_user", (q) => q.eq("userId", userId))
+              .collect();
+
+    const walletResult = calculateWalletBalances(activeWallets, walletTxs);
+    const positiveWalletTotal = Object.values(walletResult.byWallet).reduce(
+      (sum, w) => sum + Math.max(0, w.runningBalance),
+      0
+    );
+    const goalSavedTotal = userGoals.reduce(
+      (sum, g) => sum + Math.max(0, g.savedAmount),
+      0
+    );
+    const liquidSavings = Math.round((positiveWalletTotal + goalSavedTotal) * 100) / 100;
+
+    const periodEssentialSpend = planVsActual.buckets
+      .filter((b) => b.kind === "need" || b.kind === "debt")
+      .reduce((sum, b) => sum + b.actualAmount, 0);
+    const monthsInPeriod = Math.max(1, daySpan / 30);
+    const monthlyEssentialSpend =
+      daySpan > 35
+        ? Math.round((periodEssentialSpend / monthsInPeriod) * 100) / 100
+        : periodEssentialSpend;
+
+    const vitals = computeVitalSigns({
+      savingsRate,
+      liquidSavings,
+      monthlyEssentialSpend,
+      incomeType: userDoc?.incomeType,
+      budgetComparison,
+      grossMonthlyIncome: userDoc?.grossMonthlyIncome,
+      plannedNetIncome: userDoc?.plannedNetIncome,
+      monthlyDebtPayments: userDoc?.monthlyDebtPayments,
+    });
+
+    const healthScore = computeFinancialHealthScore(vitals);
+    const isCurrentSingleMonth =
+      args.from.slice(0, 7) === args.to.slice(0, 7) &&
+      args.from.slice(0, 7) === phtToday.slice(0, 7);
+
+    const forecast = computeMonthEndForecast({
+      isCurrentCycle: isCurrentSingleMonth,
+      totalExpenses: currentTotals.totalExpenses,
+      budgetComparison,
+      referenceDate: phtToday,
+    });
+
+    const cycleSplit = computeSahodCycleSplit(currentTxs);
+    const lifestyleCreep = computeLifestyleCreep({
+      currentIncome: currentTotals.totalIncome,
+      previousIncome: prevTotals.totalIncome,
+      currentExpenses: currentTotals.totalExpenses,
+      previousExpenses: prevTotals.totalExpenses,
+    });
+    const leaks = detectFinancialLeaks({
+      trailing90DayTxs,
+      categoryBucketMap,
+    });
+
+    const tips = evaluateTips(
+      {
+        referenceDate: phtToday,
+        transactionCount: currentTxs.length,
+        totalIncome: currentTotals.totalIncome,
+        totalExpenses: currentTotals.totalExpenses,
+        totalSaved: currentTotals.totalSaved,
+        categories,
+        budgetComparison,
+        vitals,
+        healthScore,
+        planVsActual,
+        forecast,
+        cycleSplit,
+        lifestyleCreep,
+        leaks,
+        hasActivePreset: Boolean(activePresetDoc),
+        hasGoals: userGoals.length > 0,
+      },
+      tipDismissals.map((d) => ({ ruleId: d.ruleId, expiresAt: d.expiresAt }))
+    );
+
+    return {
+      planVsActual,
+      vitals,
+      healthScore,
+      forecast,
+      cycleSplit,
+      lifestyleCreep,
+      leaks,
+      tips,
+      walletSummary: {
+        totalWalletBalance: walletResult.totalWalletBalance,
+        goalSavedTotal: Math.round(goalSavedTotal * 100) / 100,
+        liquidSavings,
+      },
+      latestAudit: latestAudit
+        ? {
+            auditDate: latestAudit.auditDate,
+            healthScore: latestAudit.healthScore,
+            focusFixes: latestAudit.focusFixes,
+            notes: latestAudit.notes,
+          }
+        : null,
+    };
+  },
+});
+
+export const dismissTip = mutation({
+  args: {
+    ruleId: v.string(),
+    cooldownDays: v.number(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUserId(ctx);
+    const ruleId = args.ruleId.trim();
+    if (!ruleId) {
+      throw new ConvexError("ruleId is required.");
+    }
+    const cooldownDays = Math.max(1, Math.min(90, Math.round(args.cooldownDays)));
+    const dismissedAt = formatPhtYmd(getPhtNow());
+    const expiresAt = addDaysYmd(dismissedAt, cooldownDays);
+
+    const existing = await ctx.db
+      .query("tipDismissals")
+      .withIndex("by_user_and_rule", (q) =>
+        q.eq("userId", userId).eq("ruleId", ruleId)
+      )
+      .unique();
+
+    if (existing) {
+      await ctx.db.patch(existing._id, { dismissedAt, expiresAt });
+      return existing._id;
+    }
+
+    return await ctx.db.insert("tipDismissals", {
+      userId,
+      ruleId,
+      dismissedAt,
+      expiresAt,
+    });
+  },
+});
+
+export const saveAuditSnapshot = mutation({
+  args: {
+    healthScore: v.number(),
+    focusFixes: v.array(v.string()),
+    notes: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUserId(ctx);
+    const cleanedFixes = args.focusFixes
+      .map((f) => f.trim())
+      .filter((f) => f.length > 0);
+    if (cleanedFixes.length < 1 || cleanedFixes.length > 3) {
+      throw new ConvexError("Select 1 to 3 focus fixes to save an audit.");
+    }
+
+    const phtNow = getPhtNow();
+    const auditDate = formatPhtYmd(phtNow);
+    const createdAt = new Date().toISOString();
+    const clampedScore = Math.max(0, Math.min(100, Math.round(args.healthScore)));
+    const notes = args.notes?.trim() ? args.notes.trim().slice(0, 500) : undefined;
+
+    const snapshotId = await ctx.db.insert("auditSnapshots", {
+      userId,
+      auditDate,
+      healthScore: clampedScore,
+      focusFixes: cleanedFixes,
+      notes,
+      createdAt,
+    });
+
+    await logActivity(ctx, {
+      userId,
+      entityType: "audit",
+      action: "created",
+      summary: `Saved financial audit (${clampedScore}/100) with ${cleanedFixes.length} focus fix(es)`,
+      createdAt,
+    });
+
+    return snapshotId;
   },
 });

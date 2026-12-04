@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { groupByDate, calculateMonthlyTotals } from "./transactions";
+import {
+  groupByDate,
+  calculateMonthlyTotals,
+  isStandardTransaction,
+} from "./transactions";
 
 describe("groupByDate", () => {
   beforeEach(() => {
@@ -65,5 +69,29 @@ describe("calculateMonthlyTotals", () => {
     expect(totals.totalSaved).toBe(4000);
     expect(totals.remainingBalance).toBe(22000);
     expect(totals.spentByCategory).toEqual({ "Food & Dining": 4000 });
+  });
+
+  it("excludes opening_balance, transfer, and reconciliation entries from monthly totals", () => {
+    const txs = [
+      { type: "income" as const, amount: 30000, category: "Salary", entryKind: "standard" as const },
+      { type: "income" as const, amount: 15000, category: "Starting Balance", entryKind: "opening_balance" as const },
+      { type: "expense" as const, amount: 5000, category: "Transfer", entryKind: "transfer" as const },
+      { type: "income" as const, amount: 5000, category: "Transfer", entryKind: "transfer" as const },
+      { type: "income" as const, amount: 1200, category: "Balance Reconciliation", entryKind: "reconciliation" as const },
+      { type: "expense" as const, amount: 2500, category: "Food & Dining" },
+    ];
+
+    expect(isStandardTransaction(txs[0])).toBe(true);
+    expect(isStandardTransaction(txs[1])).toBe(false);
+    expect(isStandardTransaction(txs[2])).toBe(false);
+    expect(isStandardTransaction(txs[4])).toBe(false);
+    expect(isStandardTransaction(txs[5])).toBe(true);
+
+    const totals = calculateMonthlyTotals(txs);
+    expect(totals.totalIncome).toBe(30000);
+    expect(totals.totalExpenses).toBe(2500);
+    expect(totals.totalSaved).toBe(0);
+    expect(totals.remainingBalance).toBe(27500);
+    expect(totals.spentByCategory).toEqual({ "Food & Dining": 2500 });
   });
 });

@@ -4,6 +4,7 @@
 // Budget page — centers the multi-color radial allocation ring in the middle,
 // flanked on the left and right by customizable category budget cards with per-category colors.
 import { useState, useCallback, useRef } from "react";
+import Link from "next/link";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "@convex/_generated/api";
 import { Id } from "@convex/_generated/dataModel";
@@ -19,7 +20,7 @@ import {
 } from "@/components/budget";
 import { BUDGET_STRINGS as t } from "@/locale/budget";
 import { playUiSound } from "@/lib/sound-effects";
-import { ChevronDown, ChevronRight, Copy, Plus, RotateCcw, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Copy, Plus, RotateCcw, Sparkles, X } from "lucide-react";
 
 /** Pad a number to 2 digits — timezone-safe date formatting. */
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -67,6 +68,8 @@ export default function BudgetPage() {
   const [isUnbudgetedOpen, setIsUnbudgetedOpen] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isCopying, setIsCopying] = useState(false);
+  const currentUser = useQuery(api.users.getCurrentUser);
+  const activePreset = useQuery(api.presets.getActivePreset);
 
   // Toast / Undo state
   const [undoSnapshot, setUndoSnapshot] = useState<RemovedBudgetSnapshot | null>(null);
@@ -468,7 +471,10 @@ export default function BudgetPage() {
     })
   );
   const totalSpent = Object.values(spentMap).reduce((sum, v) => sum + v, 0);
-  const totalIncome = totals.totalIncome;
+  const plannedNetIncome = currentUser?.plannedNetIncome ?? 0;
+  const totalIncome = plannedNetIncome > 0 ? plannedNetIncome : totals.totalIncome;
+  const incomeBasisSource: "planned" | "logged" =
+    plannedNetIncome > 0 ? "planned" : "logged";
 
   const allocationSegments = budgetedRows.map((b) => {
     const parsed = parseFloat(b.limitValue);
@@ -608,12 +614,33 @@ export default function BudgetPage() {
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h2 className="font-h1 text-h1 text-on-surface">{t.PAGE_TITLE}</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-h1 text-h1 text-on-surface">{t.PAGE_TITLE}</h2>
+            {activePreset && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-tertiary-fixed/70 text-on-surface font-label-xs text-xs">
+                <Sparkles className="w-3 h-3 text-primary" />
+                {t.ACTIVE_PRESET_LABEL}: {activePreset.name}
+              </span>
+            )}
+          </div>
           <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">
             {t.PAGE_SUBTITLE}
           </p>
         </div>
-        <div className="flex items-center gap-2 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <Link
+            href="/dashboard/budget/presets"
+            className="min-h-11 px-4 py-2.5 rounded-xl border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md hover:bg-surface-container-low transition-colors flex items-center justify-center gap-2 flex-1 sm:flex-initial"
+          >
+            <Sparkles className="w-4 h-4 text-primary" />
+            {t.BTN_BROWSE_PRESETS}
+          </Link>
+          <Link
+            href="/onboarding"
+            className="min-h-11 px-4 py-2.5 rounded-xl border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md hover:bg-surface-container-low transition-colors flex items-center justify-center gap-2 flex-1 sm:flex-initial"
+          >
+            Run Setup Wizard
+          </Link>
           <button
             type="button"
             onClick={() => void handleCopyLastMonth()}
@@ -727,6 +754,7 @@ export default function BudgetPage() {
               totalAllocated={totalBudgeted}
               totalIncome={totalIncome}
               totalSpent={totalSpent}
+              basisSource={incomeBasisSource}
               segments={allocationSegments}
               activeCategory={activeCategory}
               onSelectCategory={setActiveCategory}

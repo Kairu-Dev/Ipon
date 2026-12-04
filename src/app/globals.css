@@ -6,53 +6,55 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --color-background: #f8f9ff;
-  --color-inverse-surface: #213145;
-  --color-surface-variant: #d3e4fe;
-  --color-tertiary: #825100;
-  --color-tertiary-container: #a36700;
-  --color-primary: #006b2c;
-  --color-inverse-on-surface: #eaf1ff;
-  --color-on-surface: #0b1c30;
-  --color-surface-container-highest: #d3e4fe;
-  --color-on-secondary: #ffffff;
-  --color-tertiary-fixed: #ffddb8;
-  --color-primary-container: #00873a;
-  --color-primary-fixed: #7ffc97;
-  --color-on-secondary-fixed: #111c2d;
-  --color-on-primary: #ffffff;
-  --color-surface-container: #e5eeff;
-  --color-surface: #f8f9ff;
-  --color-surface-tint: #006e2d;
-  --color-surface-container-high: #dce9ff;
-  --color-primary-fixed-dim: #62df7d;
-  --color-on-tertiary-container: #fffbff;
-  --color-on-primary-fixed-variant: #005320;
-  --color-on-secondary-container: #586377;
-  --color-surface-dim: #cbdbf5;
-  --color-on-secondary-fixed-variant: #3c475a;
-  --color-on-error: #ffffff;
-  --color-on-tertiary: #ffffff;
-  --color-on-tertiary-fixed: #2a1700;
-  --color-error: #ba1a1a;
-  --color-secondary-fixed-dim: #bcc7de;
-  --color-on-surface-variant: #2c382c;
-  --color-surface-container-low: #eff4ff;
-  --color-outline: #556254;
-  --color-surface-container-lowest: #ffffff;
-  --color-outline-variant: #b3c1b0;
-  --color-on-primary-fixed: #002109;
-  --color-error-container: #ffdad6;
-  --color-tertiary-fixed-dim: #ffb95f;
-  --color-on-primary-container: #f7fff2;
-  --color-secondary-container: #d5e0f8;
-  --color-inverse-primary: #62df7d;
-  --color-secondary-fixed: #d8e3fb;
-  --color-secondary: #3b4659;
-  --color-surface-bright: #f8f9ff;
-  --color-on-tertiary-fixed-variant: #653e00;
-  --color-on-error-container: #93000a;
-  --color-on-background: #0b1c30;
+  --color-background: var(--theme-background);
+  --color-inverse-surface: var(--theme-inverse-surface);
+  --color-surface-variant: var(--theme-surface-variant);
+  --color-tertiary: var(--theme-tertiary);
+  --color-tertiary-container: var(--theme-tertiary-container);
+  --color-primary: var(--theme-primary);
+  --color-inverse-on-surface: var(--theme-inverse-on-surface);
+  --color-on-surface: var(--theme-on-surface);
+  --color-surface-container-highest: var(--theme-surface-container-highest);
+  --color-on-secondary: var(--theme-on-secondary);
+  --color-tertiary-fixed: var(--theme-tertiary-fixed);
+  --color-primary-container: var(--theme-primary-container);
+  --color-primary-fixed: var(--theme-primary-fixed);
+  --color-on-secondary-fixed: var(--theme-on-secondary-fixed);
+  --color-on-primary: var(--theme-on-primary);
+  --color-surface-container: var(--theme-surface-container);
+  --color-surface: var(--theme-surface);
+  --color-surface-tint: var(--theme-surface-tint);
+  --color-surface-container-high: var(--theme-surface-container-high);
+  --color-primary-fixed-dim: var(--theme-primary-fixed-dim);
+  --color-on-tertiary-container: var(--theme-on-tertiary-container);
+  --color-on-primary-fixed-variant: var(--theme-on-primary-fixed-variant);
+  --color-on-secondary-container: var(--theme-on-secondary-container);
+  --color-surface-dim: var(--theme-surface-dim);
+  --color-on-secondary-fixed-variant: var(--theme-on-secondary-fixed-variant);
+  --color-on-error: var(--theme-on-error);
+  --color-on-tertiary: var(--theme-on-tertiary);
+  --color-on-tertiary-fixed: var(--theme-on-tertiary-fixed);
+  --color-error: var(--theme-error);
+  --color-secondary-fixed-dim: var(--theme-secondary-fixed-dim);
+  --color-on-surface-variant: var(--theme-on-surface-variant);
+  --color-surface-container-low: var(--theme-surface-container-low);
+  --color-outline: var(--theme-outline);
+  --color-surface-container-lowest: var(--theme-surface-container-lowest);
+  --color-outline-variant: var(--theme-outline-variant);
+  --color-on-primary-fixed: var(--theme-on-primary-fixed);
+  --color-error-container: var(--theme-error-container);
+  --color-tertiary-fixed-dim: var(--theme-tertiary-fixed-dim);
+  --color-on-primary-container: var(--theme-on-primary-container);
+  --color-secondary-container: var(--theme-secondary-container);
+  --color-inverse-primary: var(--theme-inverse-primary);
+  --color-secondary-fixed: var(--theme-secondary-fixed);
+  --color-secondary: var(--theme-secondary);
+  --color-surface-bright: var(--theme-surface-bright);
+  --color-on-tertiary-fixed-variant: var(--theme-on-tertiary-fixed-variant);
+  --color-on-error-container: var(--theme-on-error-container);
+  --color-on-background: var(--theme-on-background);
+  --color-warning: var(--theme-warning);
+  --color-sage: var(--theme-sage);
 
   --spacing-stack-md: 1rem;
   --spacing-gutter: 1.5rem;
@@ -64,6 +66,7 @@
   --spacing-stack-lg: 2rem;
 
   --font-manrope: "Manrope", sans-serif;
+  --font-serif-editorial: var(--font-newsreader), Georgia, serif;
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
@@ -78,83 +81,366 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  
+
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);
 
-  --font-sans: var(--font-sans);
+  --font-sans: var(--font-manrope);
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
+  --font-heading: var(--font-manrope);
 }
 
-:root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+/* ============================================================================
+   1. DEFAULT PALETTE: Classic Emerald (Material 3 Financial Vitality · Light)
+   ============================================================================ */
+:root,
+:root[data-theme="emerald"] {
+  --theme-background: #f8f9ff;
+  --theme-inverse-surface: #213145;
+  --theme-surface-variant: #d3e4fe;
+  --theme-tertiary: #825100;
+  --theme-tertiary-container: #a36700;
+  --theme-primary: #006b2c;
+  --theme-inverse-on-surface: #eaf1ff;
+  --theme-on-surface: #0b1c30;
+  --theme-surface-container-highest: #d3e4fe;
+  --theme-on-secondary: #ffffff;
+  --theme-tertiary-fixed: #ffddb8;
+  --theme-primary-container: #00873a;
+  --theme-primary-fixed: #7ffc97;
+  --theme-on-secondary-fixed: #111c2d;
+  --theme-on-primary: #ffffff;
+  --theme-surface-container: #e5eeff;
+  --theme-surface: #f8f9ff;
+  --theme-surface-tint: #006e2d;
+  --theme-surface-container-high: #dce9ff;
+  --theme-primary-fixed-dim: #dcffe4;
+  --theme-on-tertiary-container: #fffbff;
+  --theme-on-primary-fixed-variant: #005320;
+  --theme-on-secondary-container: #586377;
+  --theme-surface-dim: #cbdbf5;
+  --theme-on-secondary-fixed-variant: #3c475a;
+  --theme-on-error: #ffffff;
+  --theme-on-tertiary: #ffffff;
+  --theme-on-tertiary-fixed: #2a1700;
+  --theme-error: #ba1a1a;
+  --theme-secondary-fixed-dim: #bcc7de;
+  --theme-on-surface-variant: #2c382c;
+  --theme-surface-container-low: #eff4ff;
+  --theme-outline: #556254;
+  --theme-surface-container-lowest: #ffffff;
+  --theme-outline-variant: #b3c1b0;
+  --theme-on-primary-fixed: #002109;
+  --theme-error-container: #ffdad6;
+  --theme-tertiary-fixed-dim: #ffb95f;
+  --theme-on-primary-container: #f7fff2;
+  --theme-secondary-container: #d5e0f8;
+  --theme-inverse-primary: #62df7d;
+  --theme-secondary-fixed: #d8e3fb;
+  --theme-secondary: #3b4659;
+  --theme-surface-bright: #f8f9ff;
+  --theme-on-tertiary-fixed-variant: #653e00;
+  --theme-on-error-container: #93000a;
+  --theme-on-background: #0b1c30;
+  --theme-warning: #d97706;
+  --theme-sage: #006b2c;
+
+  /* shadcn/ui bridges */
+  --background: #f8f9ff;
+  --foreground: #0b1c30;
+  --card: #ffffff;
+  --card-foreground: #0b1c30;
+  --popover: #ffffff;
+  --popover-foreground: #0b1c30;
+  --primary: #006b2c;
+  --primary-foreground: #ffffff;
+  --secondary: #eff4ff;
+  --secondary-foreground: #0b1c30;
+  --muted: #eff4ff;
+  --muted-foreground: #3b4659;
+  --accent: #e5eeff;
+  --accent-foreground: #0b1c30;
+  --destructive: #ba1a1a;
+  --border: #d5e0ea;
+  --input: #d5e0ea;
+  --ring: #006b2c;
+  --chart-1: #006b2c;
+  --chart-2: #00873a;
+  --chart-3: #3b4659;
+  --chart-4: #825100;
+  --chart-5: #556254;
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar: #ffffff;
+  --sidebar-foreground: #0b1c30;
+  --sidebar-primary: #006b2c;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eff4ff;
+  --sidebar-accent-foreground: #0b1c30;
+  --sidebar-border: #dbe4f0;
+  --sidebar-ring: #006b2c;
 }
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+/* ============================================================================
+   2. Classic Emerald · Dark Mode (WCAG 2.1 AA/AAA Verified)
+   ============================================================================ */
+.dark,
+:root[data-theme="emerald"].dark {
+  --theme-background: #0d1520;
+  --theme-inverse-surface: #eaf1ff;
+  --theme-surface-variant: #1e2d42;
+  --theme-tertiary: #f5b864;
+  --theme-tertiary-container: #653e00;
+  --theme-primary: #34d374;
+  --theme-inverse-on-surface: #0d1520;
+  --theme-on-surface: #eaf1ff;
+  --theme-surface-container-highest: #25364e;
+  --theme-on-secondary: #0c1829;
+  --theme-tertiary-fixed: #4a3006;
+  --theme-primary-container: #24b55f;
+  --theme-primary-fixed: #123d22;
+  --theme-on-secondary-fixed: #d8e3fb;
+  --theme-on-primary: #02240f;
+  --theme-surface-container: #182436;
+  --theme-surface: #0d1520;
+  --theme-surface-tint: #34d374;
+  --theme-surface-container-high: #1e2d42;
+  --theme-primary-fixed-dim: #d1fae5;
+  --theme-on-tertiary-container: #ffddb8;
+  --theme-on-primary-fixed-variant: #7ffc97;
+  --theme-on-secondary-container: #bcc7de;
+  --theme-surface-dim: #0a1019;
+  --theme-on-secondary-fixed-variant: #bcc7de;
+  --theme-on-error: #490005;
+  --theme-on-tertiary: #3b2200;
+  --theme-on-tertiary-fixed: #fde4b8;
+  --theme-error: #ff897d;
+  --theme-secondary-fixed-dim: #94a3b8;
+  --theme-on-surface-variant: #b8c7ce;
+  --theme-surface-container-low: #121c2b;
+  --theme-outline: #7e9088;
+  --theme-surface-container-lowest: #152030;
+  --theme-outline-variant: #2c3d52;
+  --theme-on-primary-fixed: #d1fae5;
+  --theme-error-container: #5c1111;
+  --theme-tertiary-fixed-dim: #f5b864;
+  --theme-on-primary-container: #02240f;
+  --theme-secondary-container: #223047;
+  --theme-inverse-primary: #006b2c;
+  --theme-secondary-fixed: #223047;
+  --theme-secondary: #b0bed4;
+  --theme-surface-bright: #1b283b;
+  --theme-on-tertiary-fixed-variant: #fde4b8;
+  --theme-on-error-container: #ffdad6;
+  --theme-on-background: #eaf1ff;
+  --theme-warning: #fbbf24;
+  --theme-sage: #34d374;
+
+  --background: #0d1520;
+  --foreground: #eaf1ff;
+  --card: #152030;
+  --card-foreground: #eaf1ff;
+  --popover: #152030;
+  --popover-foreground: #eaf1ff;
+  --primary: #34d374;
+  --primary-foreground: #02240f;
+  --secondary: #182436;
+  --secondary-foreground: #eaf1ff;
+  --muted: #182436;
+  --muted-foreground: #b0bed4;
+  --accent: #1e2d42;
+  --accent-foreground: #eaf1ff;
+  --destructive: #ff897d;
+  --border: #2c3d52;
+  --input: #2c3d52;
+  --ring: #34d374;
+  --sidebar: #121c2b;
+  --sidebar-foreground: #eaf1ff;
+  --sidebar-primary: #34d374;
+  --sidebar-primary-foreground: #02240f;
+  --sidebar-accent: #182436;
+  --sidebar-accent-foreground: #eaf1ff;
+  --sidebar-border: #2c3d52;
+  --sidebar-ring: #34d374;
+}
+
+/* ============================================================================
+   3. CHARLOTTE PALETTE: Hoshinoumi Horizon & Kimi no Moji Afterglow (Daylight)
+      Sampled from P.A.WORKS skies (#2B5B84 / #9DBDD4), Cumulus Mist (#D6E3E8),
+      Kimi no Moji Warm Sunlight (#E8C995), Sage (#2E6856), & Blazer Crimson (#A82E3B).
+      Every text/surface pair verified >= 4.5:1 AA (7.12:1 to 15.1:1 AAA on core pairs).
+   ============================================================================ */
+:root[data-theme="charlotte"] {
+  --theme-background: #f5f8fa;
+  --theme-inverse-surface: #1c2638;
+  --theme-surface-variant: #d6e3eb;
+  --theme-tertiary: #8a5a19;
+  --theme-tertiary-container: #a86f22;
+  --theme-primary: #2b5b84;
+  --theme-inverse-on-surface: #eef4f8;
+  --theme-on-surface: #162032;
+  --theme-surface-container-highest: #cfe0ea;
+  --theme-on-secondary: #ffffff;
+  --theme-tertiary-fixed: #e8c995;
+  --theme-primary-container: #3a73a4;
+  --theme-primary-fixed: #d6e6f2;
+  --theme-on-secondary-fixed: #182030;
+  --theme-on-primary: #ffffff;
+  --theme-surface-container: #dfeaee;
+  --theme-surface: #f5f8fa;
+  --theme-surface-tint: #2b5b84;
+  --theme-surface-container-high: #d4e2ea;
+  --theme-primary-fixed-dim: #dcebf7;
+  --theme-on-tertiary-container: #fffaf0;
+  --theme-on-primary-fixed-variant: #1e4463;
+  --theme-on-secondary-container: #3e465c;
+  --theme-surface-dim: #cddbe4;
+  --theme-on-secondary-fixed-variant: #434b63;
+  --theme-on-error: #ffffff;
+  --theme-on-tertiary: #ffffff;
+  --theme-on-tertiary-fixed: #3a2300;
+  --theme-error: #a82e3b;
+  --theme-secondary-fixed-dim: #b8bfd4;
+  --theme-on-surface-variant: #3e4a5c;
+  --theme-surface-container-low: #ebf1f6;
+  --theme-outline: #627284;
+  --theme-surface-container-lowest: #ffffff;
+  --theme-outline-variant: #c2d1dc;
+  --theme-on-primary-fixed: #0e273f;
+  --theme-error-container: #fce8ea;
+  --theme-tertiary-fixed-dim: #deb878;
+  --theme-on-primary-container: #f5faff;
+  --theme-secondary-container: #e1e5f0;
+  --theme-inverse-primary: #9dbdd4;
+  --theme-secondary-fixed: #e4e8f4;
+  --theme-secondary: #4e566e;
+  --theme-surface-bright: #fafcfe;
+  --theme-on-tertiary-fixed-variant: #613d08;
+  --theme-on-error-container: #69141e;
+  --theme-on-background: #162032;
+  --theme-warning: #b4690e;
+  --theme-sage: #2e6856;
+
+  --background: #f5f8fa;
+  --foreground: #162032;
+  --card: #ffffff;
+  --card-foreground: #162032;
+  --popover: #ffffff;
+  --popover-foreground: #162032;
+  --primary: #2b5b84;
+  --primary-foreground: #ffffff;
+  --secondary: #ebf1f6;
+  --secondary-foreground: #162032;
+  --muted: #ebf1f6;
+  --muted-foreground: #4e566e;
+  --accent: #dfeaee;
+  --accent-foreground: #162032;
+  --destructive: #a82e3b;
+  --border: #c2d1dc;
+  --input: #c2d1dc;
+  --ring: #2b5b84;
+  --chart-1: #2b5b84;
+  --chart-2: #78968a;
+  --chart-3: #e8c995;
+  --chart-4: #777e99;
+  --chart-5: #a82e3b;
+  --sidebar: #fafcfe;
+  --sidebar-foreground: #162032;
+  --sidebar-primary: #2b5b84;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #ebf1f6;
+  --sidebar-accent-foreground: #162032;
+  --sidebar-border: #d2dfe8;
+  --sidebar-ring: #2b5b84;
+}
+
+/* ============================================================================
+   4. CHARLOTTE PALETTE · DARK: Hoshinoumi Observatory (Stargazing & ZHIEND Night)
+      Midnight Observatory (#101724) illuminated by true Charlotte Sky (#9DBDD4)
+      and Kimi no Moji Comet Sunlight (#E8C995).
+   ============================================================================ */
+:root[data-theme="charlotte"].dark {
+  --theme-background: #101724;
+  --theme-inverse-surface: #ebf1f7;
+  --theme-surface-variant: #28364e;
+  --theme-tertiary: #e8c995;
+  --theme-tertiary-container: #634416;
+  --theme-primary: #9dbdd4;
+  --theme-inverse-on-surface: #101724;
+  --theme-on-surface: #ebf1f7;
+  --theme-surface-container-highest: #2e3e59;
+  --theme-on-secondary: #141c2c;
+  --theme-tertiary-fixed: #e8c995;
+  --theme-primary-container: #2b5b84;
+  --theme-primary-fixed: #21374d;
+  --theme-on-secondary-fixed: #e1e5f0;
+  --theme-on-primary: #0c1e30;
+  --theme-surface-container: #212d42;
+  --theme-surface: #101724;
+  --theme-surface-tint: #9dbdd4;
+  --theme-surface-container-high: #283750;
+  --theme-primary-fixed-dim: #0c1e30;
+  --theme-on-tertiary-container: #faecd4;
+  --theme-on-primary-fixed-variant: #cfe3f2;
+  --theme-on-secondary-container: #cfd6e8;
+  --theme-surface-dim: #0c111b;
+  --theme-on-secondary-fixed-variant: #cfd6e8;
+  --theme-on-error: #420910;
+  --theme-on-tertiary: #2d1b00;
+  --theme-on-tertiary-fixed: #2d1b00;
+  --theme-error: #f28b95;
+  --theme-secondary-fixed-dim: #9aa3bd;
+  --theme-on-surface-variant: #b4c2d4;
+  --theme-surface-container-low: #162030;
+  --theme-outline: #7a8ca3;
+  --theme-surface-container-lowest: #172133;
+  --theme-outline-variant: #2d3d54;
+  --theme-on-primary-fixed: #dcebf7;
+  --theme-error-container: #4f1820;
+  --theme-tertiary-fixed-dim: #e8c995;
+  --theme-on-primary-container: #eef6fc;
+  --theme-secondary-container: #2b344a;
+  --theme-inverse-primary: #2b5b84;
+  --theme-secondary-fixed: #2b344a;
+  --theme-secondary: #a8b2c9;
+  --theme-surface-bright: #1f2c42;
+  --theme-on-tertiary-fixed-variant: #faecd4;
+  --theme-on-error-container: #fad7db;
+  --theme-on-background: #ebf1f7;
+  --theme-warning: #f0b865;
+  --theme-sage: #8cc0ae;
+
+  --background: #101724;
+  --foreground: #ebf1f7;
+  --card: #172133;
+  --card-foreground: #ebf1f7;
+  --popover: #172133;
+  --popover-foreground: #ebf1f7;
+  --primary: #9dbdd4;
+  --primary-foreground: #0c1e30;
+  --secondary: #1c273b;
+  --secondary-foreground: #ebf1f7;
+  --muted: #1c273b;
+  --muted-foreground: #a8b2c9;
+  --accent: #24324a;
+  --accent-foreground: #ebf1f7;
+  --destructive: #f28b95;
+  --border: #2d3d54;
+  --input: #2d3d54;
+  --ring: #9dbdd4;
+  --chart-1: #9dbdd4;
+  --chart-2: #8cc0ae;
+  --chart-3: #e8c995;
+  --chart-4: #a8b2c9;
+  --chart-5: #f28b95;
+  --sidebar: #141d2c;
+  --sidebar-foreground: #ebf1f7;
+  --sidebar-primary: #9dbdd4;
+  --sidebar-primary-foreground: #0c1e30;
+  --sidebar-accent: #1c273b;
+  --sidebar-accent-foreground: #ebf1f7;
+  --sidebar-border: #28374d;
+  --sidebar-ring: #9dbdd4;
 }
 
 @layer base {
@@ -181,9 +467,21 @@
     -webkit-appearance: none;
     margin: 0;
   }
-  input[type=number] {
+  input[type="number"] {
     -moz-appearance: textfield;
     appearance: textfield;
+  }
+}
+
+/* Respect reduced motion across all transitions and atmospheric shifts (WCAG 2.3.3) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
@@ -214,25 +512,92 @@
 @utility text-h3 { font-size: 20px; line-height: 1.35; letter-spacing: -0.01em; font-weight: 700; }
 @utility font-h3 { font-family: var(--font-manrope); font-weight: 700; }
 
+@utility font-serif-keepsake { font-family: var(--font-serif-editorial); }
+
+/* ============================================================================
+   5. CHARLOTTE ATMOSPHERIC SURFACES (Active ONLY under [data-theme="charlotte"])
+   ============================================================================ */
+:root[data-theme="charlotte"] .horizon-canvas {
+  background-image:
+    radial-gradient(ellipse 68% 36% at 18% 0%, rgba(157, 189, 212, 0.24), transparent 70%),
+    radial-gradient(ellipse 52% 30% at 88% 2%, rgba(232, 201, 149, 0.18), transparent 68%);
+}
+
+:root[data-theme="charlotte"].dark .horizon-canvas {
+  background-image:
+    radial-gradient(ellipse 70% 38% at 20% 0%, rgba(43, 91, 132, 0.28), transparent 72%),
+    radial-gradient(ellipse 46% 26% at 86% 4%, rgba(232, 201, 149, 0.10), transparent 68%);
+}
+
+/* Deep, glare-free Hero Balance surface in Emerald Dark (11.8:1 AAA contrast) */
+.dark .horizon-hero-card,
+:root[data-theme="emerald"].dark .horizon-hero-card {
+  background-color: #064e28;
+  background-image: linear-gradient(135deg, #07592d 0%, #054221 62%, #0a4f34 100%);
+  color: #f2fff6;
+}
+
+.dark .horizon-hero-card .horizon-hero-label,
+:root[data-theme="emerald"].dark .horizon-hero-card .horizon-hero-label {
+  color: #d1fae5;
+}
+
+.dark .horizon-hero-card .horizon-hero-amount,
+:root[data-theme="emerald"].dark .horizon-hero-card .horizon-hero-amount {
+  color: #ffffff;
+}
+
+:root[data-theme="charlotte"] .horizon-hero-card {
+  background-image: linear-gradient(135deg, #2b5b84 0%, #234b6e 58%, #355777 100%);
+}
+
+:root[data-theme="charlotte"].dark .horizon-hero-card {
+  background-color: #1d3c5c;
+  background-image: linear-gradient(135deg, #1d3c5c 0%, #172d47 58%, #283854 100%);
+  color: #f4f8fc;
+}
+
+:root[data-theme="charlotte"].dark .horizon-hero-card .horizon-hero-label {
+  color: #d6e6f2;
+}
+
+:root[data-theme="charlotte"].dark .horizon-hero-card .horizon-hero-amount {
+  color: #ffffff;
+}
+
+:root[data-theme="charlotte"] .keepsake-serif {
+  font-family: var(--font-serif-editorial);
+  letter-spacing: -0.005em;
+}
+
+:root[data-theme="charlotte"] .keepsake-goal-completed {
+  border-color: color-mix(in srgb, var(--theme-tertiary) 42%, transparent);
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--theme-tertiary-fixed) 16%, var(--theme-surface-container-lowest)) 0%,
+    var(--theme-surface-container-lowest) 65%
+  );
+}
+
 @layer components {
   #chat-page {
     @apply flex flex-col md:flex-row h-[calc(100vh-5rem)] -mt-4 -mx-4 md:-mx-8 -mb-24 md:-mb-8 overflow-hidden bg-background;
 
-    .suggestion-chip { @apply px-4 py-2 bg-surface-container-low hover:bg-surface-container border border-surface-variant rounded-full text-sm font-body-sm text-on-surface transition-colors flex items-center gap-2; }
-    .chat-bubble-ai { @apply bg-surface-container border border-surface-variant rounded-2xl rounded-tl-sm p-4 text-on-surface font-body-base shadow-sm space-y-3; }
-    .chat-bubble-ai-text { @apply bg-surface-container border border-surface-variant rounded-2xl rounded-tl-sm p-4 text-on-surface font-body-base shadow-sm; }
-    .chat-bubble-user { @apply bg-inverse-surface text-on-secondary rounded-2xl rounded-tr-sm p-4 font-body-base shadow-sm; }
-    .input-bar { @apply w-full pl-12 pr-12 py-3 bg-surface-container-low border border-surface-variant rounded-full text-body-base font-body-base focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary shadow-sm; }
-    .summary-card { @apply bg-surface-container-lowest p-4 rounded-xl border border-slate-200 shadow-sm; }
+    .suggestion-chip { @apply px-4 py-2 bg-surface-container-low hover:bg-surface-container border border-outline-variant/60 rounded-full text-sm font-body-sm text-on-surface transition-colors flex items-center gap-2; }
+    .chat-bubble-ai { @apply bg-surface-container border border-outline-variant/50 rounded-2xl rounded-tl-sm p-4 text-on-surface font-body-base shadow-sm space-y-3; }
+    .chat-bubble-ai-text { @apply bg-surface-container border border-outline-variant/50 rounded-2xl rounded-tl-sm p-4 text-on-surface font-body-base shadow-sm; }
+    .chat-bubble-user { @apply bg-primary text-on-primary rounded-2xl rounded-tr-sm p-4 font-body-base shadow-sm; }
+    .input-bar { @apply w-full pl-12 pr-12 py-3 bg-surface-container-low border border-outline-variant/60 rounded-full text-body-base font-body-base text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary shadow-sm; }
+    .summary-card { @apply bg-surface-container-lowest p-4 rounded-xl border border-outline-variant/50 shadow-sm; }
     .transaction-item { @apply p-3 flex items-center justify-between hover:bg-surface-container-low transition-colors; }
-    .left-panel { @apply flex-1 flex flex-col h-full border-r border-slate-200 relative bg-surface-container-lowest; }
-    .right-panel { @apply w-full md:w-80 lg:w-96 bg-surface flex flex-col h-full overflow-y-auto border-l border-slate-200 shrink-0 hidden md:flex; }
+    .left-panel { @apply flex-1 flex flex-col h-full border-r border-outline-variant/40 relative bg-surface-container-lowest; }
+    .right-panel { @apply w-full md:w-80 lg:w-96 bg-surface flex flex-col h-full overflow-y-auto border-l border-outline-variant/40 shrink-0 hidden md:flex; }
   }
 
   #budget-page {
     .header-button { @apply bg-primary text-on-primary px-6 py-2.5 rounded-lg font-label-md text-label-md hover:bg-primary-container transition-colors shadow-sm active:scale-95 duration-150 flex items-center gap-2; }
-    .summary-card-main { @apply lg:col-span-2 bg-surface-container-lowest rounded-xl p-8 border border-outline-variant shadow-sm flex flex-col justify-between relative overflow-hidden; }
-    .summary-card-secondary { @apply bg-surface-container-lowest rounded-xl p-8 border border-outline-variant shadow-sm flex flex-col justify-between; }
+    .summary-card-main { @apply lg:col-span-2 bg-surface-container-lowest rounded-xl p-8 border border-outline-variant/60 shadow-sm flex flex-col justify-between relative overflow-hidden; }
+    .summary-card-secondary { @apply bg-surface-container-lowest rounded-xl p-8 border border-outline-variant/60 shadow-sm flex flex-col justify-between; }
     .category-row { @apply bg-surface-container-lowest p-4 flex flex-col sm:flex-row sm:items-center gap-4 hover:bg-surface-container-low transition-colors; }
     .category-input { @apply w-36 pl-7 pr-3 py-2 bg-surface rounded-lg border border-outline-variant focus:border-primary focus:ring-1 focus:ring-primary outline-none font-body-sm text-on-surface transition-all text-right; }
     .category-input-error { @apply w-36 pl-7 pr-3 py-2 bg-error-container/30 rounded-lg border border-error focus:border-error focus:ring-1 focus:ring-error outline-none font-body-sm text-error transition-all text-right font-medium; }
@@ -242,24 +607,24 @@
   }
 
   #empty-states-page {
-    .card { @apply bg-surface border border-outline-variant rounded-xl p-8 flex flex-col items-center justify-center text-center shadow-[0_4px_6px_-1px_rgba(0,0,0,0.05),0_2px_4px_-2px_rgba(0,0,0,0.05)] hover:shadow-md transition-shadow min-h-[320px]; }
+    .card { @apply bg-surface border border-outline-variant/60 rounded-xl p-8 flex flex-col items-center justify-center text-center shadow-[0_4px_6px_-1px_rgba(0,0,0,0.05),0_2px_4px_-2px_rgba(0,0,0,0.05)] hover:shadow-md transition-shadow min-h-[320px]; }
     .icon-wrapper { @apply w-16 h-16 rounded-full bg-primary-container/10 flex items-center justify-center mb-4; }
     .primary-btn { @apply bg-primary text-on-primary font-label-md text-label-md px-6 py-3 rounded-lg hover:bg-primary-container transition-colors shadow-sm active:scale-95 duration-150; }
   }
 
   #create-goal-modal {
-    .overlay { @apply fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-900/40 backdrop-blur-sm; }
-    .modal-card { @apply bg-surface-container-lowest rounded-xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col transform transition-all border border-slate-200; }
-    .header { @apply px-6 py-5 border-b border-slate-100 flex justify-between items-center bg-surface-bright; }
-    .close-button { @apply text-slate-400 hover:text-slate-600 transition-colors p-1 rounded-full hover:bg-slate-100; }
+    .overlay { @apply fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/45 backdrop-blur-sm; }
+    .modal-card { @apply bg-surface-container-lowest rounded-xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col transform transition-all border border-outline-variant/50; }
+    .header { @apply px-6 py-5 border-b border-outline-variant/30 flex justify-between items-center bg-surface-bright; }
+    .close-button { @apply text-on-surface-variant hover:text-on-surface transition-colors p-1 rounded-full hover:bg-surface-container-low; }
     .icon-btn-selected { @apply w-12 h-12 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center border-2 border-primary focus:outline-none ring-2 ring-primary/20 transition-all; }
-    .icon-btn-unselected { @apply w-12 h-12 rounded-full bg-surface-variant text-on-surface-variant flex items-center justify-center border-2 border-transparent hover:border-slate-300 focus:outline-none transition-all; }
-    .input-base { @apply w-full px-4 py-3 bg-surface-bright border border-slate-200 rounded-lg focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/50 text-body-base font-body-base transition-all placeholder:text-slate-400; }
-    .input-with-prefix { @apply w-full pl-10 pr-4 py-3 bg-surface-bright border border-slate-200 rounded-lg focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/50 text-body-base font-body-base transition-all placeholder:text-slate-400; }
-    .input-date { @apply w-full pl-12 pr-4 py-3 bg-surface-bright border border-slate-200 rounded-lg focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/50 text-body-base font-body-base text-on-surface transition-all appearance-none; }
+    .icon-btn-unselected { @apply w-12 h-12 rounded-full bg-surface-variant text-on-surface-variant flex items-center justify-center border-2 border-transparent hover:border-outline focus:outline-none transition-all; }
+    .input-base { @apply w-full px-4 py-3 bg-surface-bright border border-outline-variant/60 rounded-lg focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/50 text-body-base font-body-base text-on-surface transition-all placeholder:text-on-surface-variant/60; }
+    .input-with-prefix { @apply w-full pl-10 pr-4 py-3 bg-surface-bright border border-outline-variant/60 rounded-lg focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/50 text-body-base font-body-base text-on-surface transition-all placeholder:text-on-surface-variant/60; }
+    .input-date { @apply w-full pl-12 pr-4 py-3 bg-surface-bright border border-outline-variant/60 rounded-lg focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/50 text-body-base font-body-base text-on-surface transition-all appearance-none; }
     .primary-btn { @apply w-full py-3 px-4 bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md rounded-lg transition-colors flex items-center justify-center shadow-sm; }
     .secondary-btn { @apply w-full py-2 px-4 text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-colors text-center bg-transparent border-none; }
   }
 
-  .empty-state-card { @apply bg-surface-container-lowest rounded-xl border border-outline-variant shadow-sm p-12 flex flex-col items-center justify-center text-center; }
+  .empty-state-card { @apply bg-surface-container-lowest rounded-xl border border-outline-variant/60 shadow-sm p-12 flex flex-col items-center justify-center text-center; }
 }

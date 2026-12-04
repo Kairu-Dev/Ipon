@@ -167,7 +167,7 @@ export function IponAIInsights() {
       {!isLoading && hasInsight && parsedContent && (
         <>
           {/* SMART ALERT badge + headline + detail */}
-          <div className="bg-white border border-error-container rounded-lg p-4 mb-6 relative">
+          <div className="bg-surface-container-lowest border border-error-container rounded-lg p-4 mb-6 relative">
             <div className="absolute -top-3 left-4 bg-error text-on-error font-label-xs text-label-xs px-2 py-0.5 rounded-full uppercase tracking-wider flex items-center gap-1">
               <span className="material-symbols-outlined text-[10px]">warning</span>
               {locale.smartAlert}

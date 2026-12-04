@@ -300,4 +300,34 @@ describe("convex/categories", () => {
       })
     ).rejects.toThrow(/50 characters/i);
   });
+
+  it("seeds default bucket tags on built-in expense categories and allows updating bucket", async () => {
+    await getHandler(ensureDefaults)(ctx as any, {});
+    const expenseCats = await getHandler(list)(ctx as any, { type: "expense" });
+
+    const rent = expenseCats.find((c: any) => c.name === "Rent");
+    const bills = expenseCats.find((c: any) => c.name === "Load & Bills");
+    const transpo = expenseCats.find((c: any) => c.name === "Transportation");
+    const food = expenseCats.find((c: any) => c.name === "Food & Dining");
+    const shopping = expenseCats.find((c: any) => c.name === "Shopping");
+    const savings = expenseCats.find((c: any) => c.name === "Savings");
+
+    expect(rent.bucket).toBe("need");
+    expect(bills.bucket).toBe("need");
+    expect(transpo.bucket).toBe("need");
+    expect(food.bucket).toBe("want");
+    expect(shopping.bucket).toBe("want");
+    expect(savings.bucket).toBe("save");
+
+    await getHandler(update)(ctx as any, {
+      id: food._id,
+      name: "Food & Dining",
+      icon: "utensils",
+      bucket: "need",
+    });
+
+    const updatedList = await getHandler(list)(ctx as any, { type: "expense" });
+    const updatedFood = updatedList.find((c: any) => c.name === "Food & Dining");
+    expect(updatedFood.bucket).toBe("need");
+  });
 });

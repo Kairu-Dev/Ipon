@@ -74,7 +74,7 @@ export function StatementLineList({
                     ? "bg-amber-50/80 border-amber-400 text-on-surface"
                     : isHeader
                       ? "bg-surface-container-low/50 border-outline-variant/35 text-on-surface-variant"
-                      : "bg-white border-outline-variant/60 hover:border-primary/40 text-on-surface"
+                      : "bg-surface-container-lowest border-outline-variant/60 hover:border-primary/40 text-on-surface"
             )}
           >
             <div className="space-y-2 min-w-0 flex-1">
@@ -159,7 +159,7 @@ export function StatementLineList({
                   "min-h-11 min-w-11 px-2.5 py-2 rounded-xl border font-label-xs text-xs flex items-center justify-center gap-1 shrink-0 transition-colors",
                   isFlagged
                     ? "bg-primary text-on-primary border-primary shadow-2xs"
-                    : "bg-white border-outline-variant text-on-surface hover:border-primary/60 hover:bg-primary/5"
+                    : "bg-surface-container-lowest border-outline-variant text-on-surface hover:border-primary/60 hover:bg-primary/5"
                 )}
               >
                 <Flag className="w-3.5 h-3.5" />

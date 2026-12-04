@@ -23,7 +23,7 @@ export function DashboardSpendingBreakdown() {
   const spentMap = useQuery(api.budgets.getSpentPerCategory, { month: currentMonth });
 
   if (budgets === undefined || spentMap === undefined) {
-    return <div className="mt-8 bg-surface-container-lowest border border-slate-200 rounded-xl p-[24px] shadow-sm animate-pulse h-64" />;
+    return <div className="mt-8 bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-[24px] shadow-sm animate-pulse h-64" />;
   }
 
   // Get all unique categories that either have a budget limit or have spending
@@ -36,7 +36,7 @@ export function DashboardSpendingBreakdown() {
 
   if (allCategories.length === 0) {
     return (
-      <div className="mt-8 bg-surface-container-lowest border border-slate-200 rounded-xl p-[24px] shadow-sm">
+      <div className="mt-8 bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-[24px] shadow-sm">
         <h2 className="font-h3 text-h3 text-on-surface mb-6">Spending Breakdown</h2>
         <div className="flex flex-col items-center justify-center py-6 text-center gap-4">
           <p className="font-body-base text-secondary">No spending or budgets this month.</p>
@@ -52,7 +52,7 @@ export function DashboardSpendingBreakdown() {
   }
 
   return (
-    <div className="mt-8 bg-surface-container-lowest border border-slate-200 rounded-xl p-[24px] shadow-sm">
+    <div className="mt-8 bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-[24px] shadow-sm">
       <h2 className="font-h3 text-h3 text-on-surface mb-6">Spending Breakdown</h2>
       <div className="space-y-6">
         {allCategories.map(category => {
@@ -106,7 +106,7 @@ export function DashboardSpendingBreakdown() {
                 </div>
               </div>
               {limit !== null && (
-                <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                <div className="w-full bg-surface-container rounded-full h-2 overflow-hidden">
                   <div className={`h-2 rounded-full transition-all duration-300 ${styles.bar}`} style={{ width: `${width}%` }}></div>
                 </div>
               )}

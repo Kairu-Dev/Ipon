@@ -4,9 +4,12 @@
 // Apple-inspired centerpiece radial allocation ring with interactive hover/tap slice
 // inspection, bold tabular currency metrics, and multi-color category legend chips.
 import { useState } from "react";
+import Link from "next/link";
 import { PieChart, Pie, Cell } from "recharts";
 import { formatCurrency } from "@/lib/formatters";
 import { BUDGET_STRINGS as t } from "@/locale/budget";
+import { FORMULA_DRAWER_STRINGS as f } from "@/locale/formulas";
+import { FormulaDrawer } from "@/components/finance/formula-drawer";
 import { cn } from "@/lib/utils";
 import { playUiSound } from "@/lib/sound-effects";
 
@@ -21,6 +24,7 @@ interface IncomeAllocatedCardProps {
   totalAllocated: number;
   totalIncome: number;
   totalSpent?: number;
+  basisSource?: "planned" | "logged";
   segments?: BudgetAllocationSegment[];
   activeCategory?: string | null;
   onSelectCategory?: (category: string | null) => void;
@@ -30,6 +34,7 @@ export function IncomeAllocatedCard({
   totalAllocated,
   totalIncome,
   totalSpent = 0,
+  basisSource = "logged",
   segments = [],
   activeCategory = null,
   onSelectCategory,
@@ -315,6 +320,30 @@ export function IncomeAllocatedCard({
             {t.INCOME_UNALLOCATED_SUFFIX}
           </p>
         </div>
+      </div>
+
+      <div className="w-full pt-3 mt-2 border-t border-outline-variant/30 flex flex-wrap items-center justify-between gap-2">
+        <span className="font-label-xs text-[11px] text-on-surface-variant">
+          {basisSource === "planned" ? t.INCOME_BASIS_PLANNED : t.INCOME_BASIS_LOGGED}
+          {basisSource === "logged" && (
+            <>
+              {" · "}
+              <Link href="/dashboard/settings" className="text-primary hover:underline">
+                {t.INCOME_SET_PLANNED_HINT}
+              </Link>
+            </>
+          )}
+        </span>
+        <FormulaDrawer
+          items={[
+            {
+              title: f.SECTION_ALLOCATION,
+              formula: f.FORMULA_ALLOCATION,
+              liveValue: `${percentage}%`,
+              detail: `${formatCurrency(totalAllocated)} ÷ ${formatCurrency(totalIncome)}`,
+            },
+          ]}
+        />
       </div>
     </div>
   );

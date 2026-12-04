@@ -1,11 +1,18 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { api } from "@convex/_generated/api";
 import { REPORTS_STRINGS as r } from "@/locale/reports";
+import { FORMULA_DRAWER_STRINGS as f } from "@/locale/formulas";
 import { formatReportTransactionsCsv } from "@/lib/finance/reports";
+import { FormulaDrawer } from "@/components/finance/formula-drawer";
+import { VitalsOverview } from "@/components/reports/vitals-overview";
+import { PlanVsActualCard } from "@/components/reports/plan-vs-actual-card";
+import { SmartTipsStrip } from "@/components/reports/smart-tips-strip";
+import { AuditAndLeaksPanel } from "@/components/reports/audit-and-leaks-panel";
 import { cn } from "@/lib/utils";
+import { formatCurrency } from "@/lib/formatters";
 import {
   ResponsiveContainer,
   BarChart,
@@ -24,7 +31,7 @@ import {
 } from "lucide-react";
 
 type PeriodKey = "this_month" | "last_month" | "3m" | "6m" | "year";
-type ReportTab = "spending" | "trends" | "goals";
+type ReportTab = "spending" | "trends" | "audit_leaks" | "goals";
 
 function computePeriodDates(period: PeriodKey): { from: string; to: string } {
   const now = new Date();
@@ -68,13 +75,6 @@ function computePeriodDates(period: PeriodKey): { from: string; to: string } {
   };
 }
 
-function formatPhp(amount: number): string {
-  return `₱${amount.toLocaleString("en-PH", {
-    minimumFractionDigits: amount % 1 === 0 ? 0 : 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
-
 const PERIOD_OPTIONS: { key: PeriodKey; label: string }[] = [
   { key: "this_month", label: r.PERIOD_THIS_MONTH },
   { key: "last_month", label: r.PERIOD_LAST_MONTH },
@@ -92,6 +92,11 @@ export default function ReportsPage() {
 
   const { from, to } = useMemo(() => computePeriodDates(period), [period]);
   const report = useQuery(api.reports.getReport, { from, to });
+  const rawReportVitals = useQuery(api.reports.getReportVitals, { from, to });
+  const reportVitals =
+    rawReportVitals && "healthScore" in rawReportVitals ? rawReportVitals : null;
+  const dismissTipMutation = useMutation(api.reports.dismissTip);
+  const saveAuditMutation = useMutation(api.reports.saveAuditSnapshot);
 
   const handleExportCsv = () => {
     if (!report || report.transactions.length === 0) return;
@@ -144,7 +149,7 @@ export default function ReportsPage() {
           type="button"
           onClick={handleExportCsv}
           disabled={report.transactions.length === 0}
-          className="min-h-11 px-4 py-2 rounded-xl bg-white border border-outline-variant text-on-surface font-label-md text-sm flex items-center justify-center gap-2 hover:bg-surface-container-low transition-colors disabled:opacity-50"
+          className="min-h-11 px-4 py-2 rounded-xl bg-surface-container-lowest border border-outline-variant/60 text-on-surface font-label-md text-sm flex items-center justify-center gap-2 hover:bg-surface-container-low transition-colors disabled:opacity-50"
         >
           <Download className="w-4 h-4 text-primary" />
           {r.BTN_EXPORT_CSV}
@@ -167,7 +172,7 @@ export default function ReportsPage() {
                 "min-h-11 px-3.5 py-2 rounded-xl font-label-xs text-xs transition-all",
                 isSelected
                   ? "bg-primary text-on-primary shadow-xs"
-                  : "bg-white border border-outline-variant/60 text-on-surface-variant hover:bg-surface-container-low"
+                  : "bg-surface-container-lowest border border-outline-variant/60 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low"
               )}
             >
               {opt.label}
@@ -179,20 +184,38 @@ export default function ReportsPage() {
       {/* Hero Summary Card (Fits above the fold on a 360px phone) */}
       <section
         aria-label="Period Financial Summary"
-        className="p-4 sm:p-6 rounded-2xl bg-white border border-outline-variant/40 shadow-xs space-y-4"
+        className="p-4 sm:p-6 rounded-2xl bg-surface-container-lowest border border-outline-variant/50 shadow-xs space-y-4"
       >
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="p-3.5 rounded-xl bg-primary/5 border border-primary/20">
-            <p className="font-label-xs text-xs text-on-surface-variant uppercase tracking-wider">
-              {r.SUMMARY_SAFE_TO_SPEND}
-            </p>
-            <p className="font-currency text-2xl sm:text-3xl font-bold text-primary mt-1">
-              {formatPhp(summary.safeToSpendPerDay)}
-            </p>
-            <p className="font-body-sm text-xs text-on-surface-variant mt-0.5">
-              {r.SUMMARY_DAYS_LEFT.replace("{days}", String(summary.daysLeft))}
-            </p>
-          </div>
+          {summary.isCurrentCycle && summary.safeToSpendPerDay !== null ? (
+            <div className="p-3.5 rounded-xl bg-primary/10 border border-primary/25">
+              <p className="font-label-xs text-xs text-on-surface-variant uppercase tracking-wider">
+                {r.SUMMARY_SAFE_TO_SPEND}
+              </p>
+              <p className="font-currency text-2xl sm:text-3xl font-bold text-primary mt-1">
+                {formatCurrency(summary.safeToSpendPerDay)}
+              </p>
+              <p className="font-body-sm text-xs text-on-surface-variant mt-0.5">
+                {r.SUMMARY_DAYS_LEFT.replace("{days}", String(summary.daysLeft))}
+              </p>
+            </div>
+          ) : (
+            <div className="p-3.5 rounded-xl bg-surface-container-low/70 border border-outline-variant/40">
+              <p className="font-label-xs text-xs text-on-surface-variant uppercase tracking-wider">
+                {r.SUMMARY_AVG_DAILY_SPEND}
+              </p>
+              <p className="font-currency text-2xl sm:text-3xl font-bold text-on-surface mt-1">
+                {formatCurrency(
+                  Math.round(
+                    (summary.totalExpenses / Math.max(1, summary.daysLeft)) * 100
+                  ) / 100
+                )}
+              </p>
+              <p className="font-body-sm text-xs text-on-surface-variant mt-0.5">
+                {r.SUMMARY_PERIOD_DAYS.replace("{days}", String(summary.daysLeft))}
+              </p>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-3 sm:col-span-2">
             <div className="p-3.5 rounded-xl bg-surface-container-low/70 border border-outline-variant/40">
@@ -203,7 +226,11 @@ export default function ReportsPage() {
                 {summary.savingsRate}%
               </p>
               <p className="font-body-sm text-xs text-on-surface-variant mt-0.5">
-                {r.SUMMARY_SAVED}: {formatPhp(summary.totalSaved)}
+                {r.SUMMARY_SAVED}: {formatCurrency(summary.totalSaved)} ·{" "}
+                {r.SUMMARY_NET_SURPLUS_RATE.replace(
+                  "{rate}",
+                  String(summary.netSurplusRate ?? 0)
+                )}
               </p>
             </div>
 
@@ -217,54 +244,177 @@ export default function ReportsPage() {
                   summary.netBalance >= 0 ? "text-primary" : "text-error"
                 )}
               >
-                {formatPhp(summary.netBalance)}
+                {formatCurrency(summary.netBalance)}
               </p>
               <p className="font-body-sm text-xs text-on-surface-variant mt-0.5">
-                {r.SUMMARY_INCOME} {formatPhp(summary.totalIncome)} ·{" "}
-                {r.SUMMARY_SPENDING} {formatPhp(summary.totalExpenses)}
+                {r.SUMMARY_INCOME} {formatCurrency(summary.totalIncome)} ·{" "}
+                {r.SUMMARY_SPENDING} {formatCurrency(summary.totalExpenses)}
               </p>
             </div>
           </div>
         </div>
 
-        {/* Rule-based Insights Strip */}
-        <div className="pt-2 border-t border-outline-variant/30">
-          {report.insights.length > 0 ? (
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-1.5 font-label-xs text-xs text-primary">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>{r.INSIGHTS_HEADING}</span>
-              </div>
-              <ul className="space-y-1 text-xs sm:text-sm text-on-surface">
-                {report.insights.map((text, idx) => (
-                  <li key={idx} className="flex items-start gap-2">
-                    <span className="text-primary font-bold">•</span>
-                    <span>{text}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : (
-            <div className="p-3 rounded-xl bg-surface-container-low/50 text-xs text-on-surface-variant">
-              <p className="font-label-md text-on-surface">
-                {r.INSIGHTS_EMPTY_TITLE}
-              </p>
-              <p>{r.INSIGHTS_EMPTY_DESC}</p>
-            </div>
-          )}
+        <div className="flex justify-end">
+          <FormulaDrawer
+            items={[
+              {
+                title: f.SECTION_SAVINGS_RATE,
+                formula: f.FORMULA_SAVINGS_RATE,
+                liveValue: `${summary.savingsRate}% saved · ${summary.netSurplusRate ?? 0}% surplus`,
+                detail: `${formatCurrency(summary.totalSaved)} saved ÷ ${formatCurrency(summary.totalIncome)} earned`,
+              },
+              ...(summary.isCurrentCycle && summary.safeToSpendPerDay !== null
+                ? [
+                    {
+                      title: f.SECTION_SAFE_TO_SPEND,
+                      formula: f.FORMULA_SAFE_TO_SPEND,
+                      liveValue: `${formatCurrency(summary.safeToSpendPerDay)} / day`,
+                      detail: `${summary.daysLeft} day(s) left in cycle`,
+                    },
+                  ]
+                : []),
+              {
+                title: f.SECTION_REMAINING,
+                formula: f.FORMULA_REMAINING,
+                liveValue: formatCurrency(summary.netBalance),
+              },
+              ...(reportVitals
+                ? [
+                    {
+                      title: f.SECTION_HEALTH_SCORE,
+                      formula: f.FORMULA_HEALTH_SCORE,
+                      liveValue: `${reportVitals.healthScore.score}/100 (${reportVitals.healthScore.band})`,
+                    },
+                    {
+                      title: f.SECTION_RUNWAY,
+                      formula: f.FORMULA_RUNWAY,
+                      liveValue:
+                        reportVitals.vitals.emergencyRunwayMonths !== null
+                          ? `${reportVitals.vitals.emergencyRunwayMonths} mo`
+                          : "—",
+                    },
+                    {
+                      title: f.SECTION_ADHERENCE,
+                      formula: f.FORMULA_ADHERENCE,
+                      liveValue:
+                        reportVitals.vitals.budgetAdherencePct !== null
+                          ? `${reportVitals.vitals.budgetAdherencePct}%`
+                          : "—",
+                    },
+                    {
+                      title: f.SECTION_DTI,
+                      formula: f.FORMULA_DTI,
+                      liveValue:
+                        reportVitals.vitals.dtiPct !== null
+                          ? `${reportVitals.vitals.dtiPct}%`
+                          : "Optional",
+                    },
+                    {
+                      title: f.SECTION_PLAN_VS_ACTUAL,
+                      formula: f.FORMULA_PLAN_VS_ACTUAL,
+                      liveValue: reportVitals.planVsActual.presetName,
+                    },
+                  ]
+                : []),
+            ]}
+          />
         </div>
+
+        {/* Rule-based Insights Strip (fallback when vitals not yet loaded) */}
+        {!reportVitals && (
+          <div className="pt-2 border-t border-outline-variant/30">
+            {report.insights.length > 0 ? (
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-1.5 font-label-xs text-xs text-primary">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>{r.INSIGHTS_HEADING}</span>
+                </div>
+                <ul className="space-y-1 text-xs sm:text-sm text-on-surface">
+                  {report.insights.map((text, idx) => (
+                    <li key={idx} className="flex items-start gap-2">
+                      <span className="text-primary font-bold">•</span>
+                      <span>{text}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <div className="p-3 rounded-xl bg-surface-container-low/50 text-xs text-on-surface-variant">
+                <p className="font-label-md text-on-surface">
+                  {r.INSIGHTS_EMPTY_TITLE}
+                </p>
+                <p>{r.INSIGHTS_EMPTY_DESC}</p>
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
-      {/* Progressive Disclosure Tabs (Spending | Trends | Goals) */}
+      {reportVitals && (
+        <>
+          <VitalsOverview
+            healthScore={reportVitals.healthScore}
+            vitals={reportVitals.vitals}
+            formulaItems={[
+              {
+                title: f.SECTION_HEALTH_SCORE,
+                formula: f.FORMULA_HEALTH_SCORE,
+                liveValue: `${reportVitals.healthScore.score}/100`,
+              },
+              {
+                title: f.SECTION_SAVINGS_RATE,
+                formula: f.FORMULA_SAVINGS_RATE,
+                liveValue: `${reportVitals.vitals.savingsRatePct}%`,
+              },
+              {
+                title: f.SECTION_RUNWAY,
+                formula: f.FORMULA_RUNWAY,
+                liveValue:
+                  reportVitals.vitals.emergencyRunwayMonths !== null
+                    ? `${reportVitals.vitals.emergencyRunwayMonths} mo`
+                    : "—",
+              },
+              {
+                title: f.SECTION_ADHERENCE,
+                formula: f.FORMULA_ADHERENCE,
+                liveValue:
+                  reportVitals.vitals.budgetAdherencePct !== null
+                    ? `${reportVitals.vitals.budgetAdherencePct}%`
+                    : "—",
+              },
+              {
+                title: f.SECTION_DTI,
+                formula: f.FORMULA_DTI,
+                liveValue:
+                  reportVitals.vitals.dtiPct !== null
+                    ? `${reportVitals.vitals.dtiPct}%`
+                    : "Optional",
+              },
+            ]}
+          />
+
+          <PlanVsActualCard planVsActual={reportVitals.planVsActual} />
+
+          <SmartTipsStrip
+            tips={reportVitals.tips}
+            onDismiss={(ruleId, cooldownDays) => {
+              void dismissTipMutation({ ruleId, cooldownDays });
+            }}
+          />
+        </>
+      )}
+
+      {/* Progressive Disclosure Tabs (Spending | Trends | Audit & Leaks | Goals) */}
       <div
         role="tablist"
         aria-label="Report Sections"
-        className="flex p-1 bg-surface-container rounded-xl border border-outline-variant/40"
+        className="flex flex-wrap sm:flex-nowrap p-1 bg-surface-container rounded-xl border border-outline-variant/40 gap-1"
       >
         {(
           [
             { key: "spending", label: r.TAB_SPENDING },
             { key: "trends", label: r.TAB_TRENDS },
+            { key: "audit_leaks", label: r.TAB_AUDIT_LEAKS },
             { key: "goals", label: r.TAB_GOALS },
           ] as const
         ).map((tab) => {
@@ -293,7 +443,7 @@ export default function ReportsPage() {
       {activeTab === "spending" && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Spending by Category */}
-          <section className="p-4 sm:p-6 rounded-2xl bg-white border border-outline-variant/40 shadow-xs space-y-4">
+          <section className="p-4 sm:p-6 rounded-2xl bg-surface-container-lowest border border-outline-variant/50 shadow-xs space-y-4">
             <div>
               <h2 className="font-h3 text-lg font-semibold text-on-surface">
                 {r.SECTION_BY_CATEGORY}
@@ -337,8 +487,8 @@ export default function ReportsPage() {
                             className={cn(
                               "px-2 py-0.5 rounded-full font-label-xs text-[11px] flex items-center gap-0.5",
                               cat.deltaPct > 0
-                                ? "bg-amber-100 text-amber-900"
-                                : "bg-primary/10 text-primary"
+                                ? "bg-tertiary-fixed text-on-tertiary-fixed"
+                                : "bg-primary/15 text-primary"
                             )}
                           >
                             {cat.deltaPct > 0 ? (
@@ -352,7 +502,7 @@ export default function ReportsPage() {
                           </span>
                         )}
                         <span className="font-currency text-sm font-bold text-on-surface">
-                          {formatPhp(cat.spent)}
+                          {formatCurrency(cat.spent)}
                         </span>
                         <ChevronRight className="w-4 h-4 text-on-surface-variant" />
                       </div>
@@ -402,7 +552,7 @@ export default function ReportsPage() {
                         </p>
                       </div>
                       <span className="font-currency font-bold text-on-surface shrink-0">
-                        {formatPhp(tx.amount)}
+                        {formatCurrency(tx.amount)}
                       </span>
                     </li>
                   ))}
@@ -412,7 +562,7 @@ export default function ReportsPage() {
           </section>
 
           {/* Budget vs Actual */}
-          <section className="p-4 sm:p-6 rounded-2xl bg-white border border-outline-variant/40 shadow-xs space-y-4">
+          <section className="p-4 sm:p-6 rounded-2xl bg-surface-container-lowest border border-outline-variant/50 shadow-xs space-y-4">
             <h2 className="font-h3 text-lg font-semibold text-on-surface">
               {r.SECTION_BUDGET_VS_ACTUAL}
             </h2>
@@ -437,10 +587,10 @@ export default function ReportsPage() {
                           className={cn(
                             "px-2 py-0.5 rounded-full font-label-xs text-[11px]",
                             b.status === "exceeded"
-                              ? "bg-error-container text-error font-bold"
+                              ? "bg-error-container text-on-error-container font-bold"
                               : b.status === "warning"
-                                ? "bg-amber-100 text-amber-900 font-semibold"
-                                : "bg-primary/10 text-primary"
+                                ? "bg-tertiary-fixed text-on-tertiary-fixed font-semibold"
+                                : "bg-primary/15 text-primary"
                           )}
                         >
                           {b.status === "exceeded"
@@ -457,7 +607,7 @@ export default function ReportsPage() {
 
                     <div className="flex items-center justify-between text-xs text-on-surface-variant">
                       <span>
-                        {formatPhp(b.spent)} of {formatPhp(b.limit)}
+                        {formatCurrency(b.spent)} of {formatCurrency(b.limit)}
                       </span>
                     </div>
 
@@ -468,7 +618,7 @@ export default function ReportsPage() {
                           b.status === "exceeded"
                             ? "bg-error"
                             : b.status === "warning"
-                              ? "bg-amber-500"
+                              ? "bg-warning"
                               : "bg-primary"
                         )}
                         style={{ width: `${Math.min(100, b.pct)}%` }}
@@ -487,7 +637,7 @@ export default function ReportsPage() {
         <div className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Cash Flow Over Time */}
-            <section className="p-4 sm:p-6 rounded-2xl bg-white border border-outline-variant/40 shadow-xs space-y-4">
+            <section className="p-4 sm:p-6 rounded-2xl bg-surface-container-lowest border border-outline-variant/50 shadow-xs space-y-4">
               <h2 className="font-h3 text-lg font-semibold text-on-surface">
                 {r.SECTION_CASH_FLOW}
               </h2>
@@ -500,18 +650,25 @@ export default function ReportsPage() {
                   <div className="h-52 w-full" aria-hidden="true">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={report.cashFlowBuckets}>
-                        <XAxis dataKey="bucket" tick={{ fontSize: 11 }} />
-                        <YAxis tick={{ fontSize: 11 }} />
-                        <RechartsTooltip />
+                        <XAxis dataKey="bucket" tick={{ fontSize: 11, fill: "var(--theme-on-surface-variant)" }} />
+                        <YAxis tick={{ fontSize: 11, fill: "var(--theme-on-surface-variant)" }} />
+                        <RechartsTooltip
+                          contentStyle={{
+                            backgroundColor: "var(--theme-surface-container-lowest)",
+                            borderColor: "var(--theme-outline-variant)",
+                            color: "var(--theme-on-surface)",
+                            borderRadius: "12px",
+                          }}
+                        />
                         <Bar
                           dataKey="income"
-                          fill="#006b2c"
+                          fill="var(--theme-sage)"
                           name="Income"
                           radius={[4, 4, 0, 0]}
                         />
                         <Bar
                           dataKey="expenses"
-                          fill="#ba1a1a"
+                          fill="var(--theme-error)"
                           name="Spending"
                           radius={[4, 4, 0, 0]}
                         />
@@ -529,7 +686,7 @@ export default function ReportsPage() {
                           {b.bucket}
                         </span>
                         <span className="text-on-surface-variant">
-                          +{formatPhp(b.income)} / -{formatPhp(b.expenses)}
+                          +{formatCurrency(b.income)} / -{formatCurrency(b.expenses)}
                         </span>
                       </li>
                     ))}
@@ -539,19 +696,26 @@ export default function ReportsPage() {
             </section>
 
             {/* Spending by Weekday */}
-            <section className="p-4 sm:p-6 rounded-2xl bg-white border border-outline-variant/40 shadow-xs space-y-4">
+            <section className="p-4 sm:p-6 rounded-2xl bg-surface-container-lowest border border-outline-variant/50 shadow-xs space-y-4">
               <h2 className="font-h3 text-lg font-semibold text-on-surface">
                 {r.SECTION_WEEKDAY}
               </h2>
               <div className="h-52 w-full" aria-hidden="true">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={report.weekdayBreakdown}>
-                    <XAxis dataKey="day" tick={{ fontSize: 11 }} />
-                    <YAxis tick={{ fontSize: 11 }} />
-                    <RechartsTooltip />
+                    <XAxis dataKey="day" tick={{ fontSize: 11, fill: "var(--theme-on-surface-variant)" }} />
+                    <YAxis tick={{ fontSize: 11, fill: "var(--theme-on-surface-variant)" }} />
+                    <RechartsTooltip
+                      contentStyle={{
+                        backgroundColor: "var(--theme-surface-container-lowest)",
+                        borderColor: "var(--theme-outline-variant)",
+                        color: "var(--theme-on-surface)",
+                        borderRadius: "12px",
+                      }}
+                    />
                     <Bar
                       dataKey="spent"
-                      fill="#00873a"
+                      fill="var(--theme-primary)"
                       name="Spent"
                       radius={[4, 4, 0, 0]}
                     />
@@ -568,7 +732,7 @@ export default function ReportsPage() {
                       {w.day}
                     </span>
                     <span className="font-currency text-on-surface-variant">
-                      {formatPhp(w.spent)}
+                      {formatCurrency(w.spent)}
                     </span>
                   </li>
                 ))}
@@ -578,7 +742,7 @@ export default function ReportsPage() {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Payment Method Split */}
-            <section className="p-4 sm:p-6 rounded-2xl bg-white border border-outline-variant/40 shadow-xs space-y-3">
+            <section className="p-4 sm:p-6 rounded-2xl bg-surface-container-lowest border border-outline-variant/50 shadow-xs space-y-3">
               <h2 className="font-h3 text-lg font-semibold text-on-surface">
                 {r.SECTION_PAYMENT_METHODS}
               </h2>
@@ -597,7 +761,7 @@ export default function ReportsPage() {
                         {pm.paymentMethod}
                       </span>
                       <span className="font-currency text-sm font-bold text-on-surface">
-                        {formatPhp(pm.spent)} ({pm.sharePct}%)
+                        {formatCurrency(pm.spent)} ({pm.sharePct}%)
                       </span>
                     </li>
                   ))}
@@ -606,7 +770,7 @@ export default function ReportsPage() {
             </section>
 
             {/* Top Merchants */}
-            <section className="p-4 sm:p-6 rounded-2xl bg-white border border-outline-variant/40 shadow-xs space-y-3">
+            <section className="p-4 sm:p-6 rounded-2xl bg-surface-container-lowest border border-outline-variant/50 shadow-xs space-y-3">
               <h2 className="font-h3 text-lg font-semibold text-on-surface">
                 {r.SECTION_TOP_MERCHANTS}
               </h2>
@@ -630,7 +794,7 @@ export default function ReportsPage() {
                         </p>
                       </div>
                       <span className="font-currency text-sm font-bold text-on-surface">
-                        {formatPhp(m.spent)}
+                        {formatCurrency(m.spent)}
                       </span>
                     </li>
                   ))}
@@ -641,9 +805,25 @@ export default function ReportsPage() {
         </div>
       )}
 
-      {/* TAB 3: GOALS */}
+      {/* TAB 3: AUDIT & LEAKS */}
+      {activeTab === "audit_leaks" && reportVitals && (
+        <AuditAndLeaksPanel
+          forecast={reportVitals.forecast}
+          cycleSplit={reportVitals.cycleSplit}
+          lifestyleCreep={reportVitals.lifestyleCreep}
+          leaks={reportVitals.leaks}
+          healthScore={reportVitals.healthScore}
+          walletSummary={reportVitals.walletSummary}
+          latestAudit={reportVitals.latestAudit}
+          onSaveAudit={async (input) => {
+            await saveAuditMutation(input);
+          }}
+        />
+      )}
+
+      {/* TAB 4: GOALS */}
       {activeTab === "goals" && (
-        <section className="p-4 sm:p-6 rounded-2xl bg-white border border-outline-variant/40 shadow-xs space-y-4">
+        <section className="p-4 sm:p-6 rounded-2xl bg-surface-container-lowest border border-outline-variant/50 shadow-xs space-y-4">
           <h2 className="font-h3 text-lg font-semibold text-on-surface">
             {r.SECTION_GOAL_PACE}
           </h2>
@@ -668,7 +848,7 @@ export default function ReportsPage() {
                   </div>
 
                   <p className="font-currency text-sm text-on-surface">
-                    {formatPhp(g.savedAmount)} / {formatPhp(g.targetAmount)}
+                    {formatCurrency(g.savedAmount)} / {formatCurrency(g.targetAmount)}
                   </p>
 
                   <div className="w-full h-2 bg-surface-container rounded-full overflow-hidden">

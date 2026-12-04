@@ -14,7 +14,10 @@ export default clerkMiddleware(async (auth, req) => {
     (path) => pathname === path || pathname.startsWith(`${path}/`)
   );
   const isProtectedRoute =
-    pathname === "/dashboard" || pathname.startsWith("/dashboard/");
+    pathname === "/dashboard" ||
+    pathname.startsWith("/dashboard/") ||
+    pathname === "/onboarding" ||
+    pathname.startsWith("/onboarding/");
 
   // Already logged in → redirect away from auth pages to dashboard
   if (userId && isAuthRoute) {

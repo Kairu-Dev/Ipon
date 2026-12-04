@@ -9,6 +9,14 @@ export const TRANSACTIONS_STRINGS = {
   // Tabs / Types
   TYPE_INCOME: "Income",
   TYPE_EXPENSE: "Expense",
+  TYPE_TRANSFER: "Transfer",
+  LABEL_FROM_WALLET: "From Wallet",
+  LABEL_TO_WALLET: "To Wallet",
+  ERROR_SAME_WALLET: "Source and destination wallets must be different.",
+  BTN_SAVE_TRANSFER: "Record Transfer",
+  BADGE_TRANSFER: "Transfer",
+  BADGE_OPENING_BALANCE: "Opening Balance",
+  BADGE_RECONCILIATION: "Reconciliation",
 
   // Labels
   LABEL_AMOUNT: "Amount",

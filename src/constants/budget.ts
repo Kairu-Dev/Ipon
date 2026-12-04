@@ -65,9 +65,9 @@ export const BUDGET_STATUS_STYLES = {
     showPill:   false,
   },
   warning: {
-    bar:        "bg-amber-500",
-    text:       "text-amber-600",
-    iconBg:     "bg-amber-100 text-amber-700",
+    bar:        "bg-warning",
+    text:       "text-warning",
+    iconBg:     "bg-tertiary-fixed text-on-tertiary-fixed",
     inputBorder:"border-outline-variant",
     showPill:   false,
   },

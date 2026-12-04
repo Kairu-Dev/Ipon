@@ -175,7 +175,7 @@ export function ContributeGoalSheet() {
           {/* Target Goal Summary Card */}
           <div className="bg-surface-container-low rounded-xl p-5 border border-outline-variant/50">
             <div className="flex items-center gap-4 mb-4">
-              <div className="w-14 h-14 rounded-full bg-white border border-outline-variant flex items-center justify-center text-primary shadow-sm">
+              <div className="w-14 h-14 rounded-full bg-surface-container-lowest border border-outline-variant flex items-center justify-center text-primary shadow-sm">
                 <Icon className="w-6 h-6" />
               </div>
               <div>
@@ -186,7 +186,7 @@ export function ContributeGoalSheet() {
               </div>
             </div>
 
-            <div className="bg-white rounded-lg p-3 border border-outline-variant/30 flex justify-between items-center">
+            <div className="bg-surface-container-lowest rounded-lg p-3 border border-outline-variant/30 flex justify-between items-center">
               <div>
                 <p className="font-label-xs text-label-xs text-on-surface-variant mb-1 uppercase tracking-wider">
                   {t.LABEL_CURRENT_BALANCE}
@@ -230,7 +230,7 @@ export function ContributeGoalSheet() {
                     },
                   })}
                   className={cn(
-                    "block w-full pl-10 pr-4 py-4 bg-white border rounded-xl font-currency text-currency text-on-surface placeholder-outline-variant focus:ring-2 focus:ring-primary focus:border-primary transition-shadow outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none",
+                    "block w-full pl-10 pr-4 py-4 bg-surface-container-lowest border rounded-xl font-currency text-currency text-on-surface placeholder-outline-variant focus:ring-2 focus:ring-primary focus:border-primary transition-shadow outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none",
                     errors.amount || isOverWithdraw ? "border-error focus:ring-error" : "border-outline-variant"
                   )}
                   id="amount"
@@ -254,7 +254,7 @@ export function ContributeGoalSheet() {
                   onChange={(e) => setWithdrawNote(e.target.value)}
                   placeholder={t.PLACEHOLDER_WITHDRAW_NOTE}
                   maxLength={120}
-                  className="w-full min-h-11 px-3.5 py-2.5 bg-white border border-outline-variant rounded-xl font-body-sm text-on-surface"
+                  className="w-full min-h-11 px-3.5 py-2.5 bg-surface-container-lowest border border-outline-variant rounded-xl font-body-sm text-on-surface"
                 />
               </div>
             )}
@@ -268,7 +268,7 @@ export function ContributeGoalSheet() {
                     "flex-1 py-2 px-3 rounded-lg font-label-md text-label-md transition-colors border",
                     amountValue === val
                       ? "bg-surface-container-high border-primary text-primary"
-                      : "bg-white border-outline-variant text-on-surface hover:bg-surface-container"
+                      : "bg-surface-container-lowest border-outline-variant text-on-surface hover:bg-surface-container"
                   )}
                   type="button"
                 >
@@ -296,7 +296,7 @@ export function ContributeGoalSheet() {
             <p className="block font-label-md text-label-md text-on-surface">
               {isWithdraw ? t.LABEL_TO_ACCOUNT : t.LABEL_FROM_ACCOUNT}
             </p>
-            <div className="w-full flex items-center justify-between p-3.5 bg-white border border-outline-variant rounded-xl">
+            <div className="w-full flex items-center justify-between p-3.5 bg-surface-container-lowest border border-outline-variant rounded-xl">
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 rounded-full bg-surface-container-highest flex items-center justify-center text-primary">
                   <Wallet className="w-4 h-4" />
@@ -322,7 +322,7 @@ export function ContributeGoalSheet() {
                 {t.HISTORY_EMPTY}
               </p>
             ) : (
-              <div className="divide-y divide-outline-variant/25 border border-outline-variant/40 rounded-xl overflow-hidden bg-white">
+              <div className="divide-y divide-outline-variant/25 border border-outline-variant/40 rounded-xl overflow-hidden bg-surface-container-lowest">
                 {history.map((item) => (
                   <div
                     key={String(item._id)}
@@ -341,7 +341,7 @@ export function ContributeGoalSheet() {
                     </div>
                     <span
                       className={`font-label-md text-xs shrink-0 ${
-                        item.kind === "withdrawal" ? "text-amber-700" : "text-primary"
+                        item.kind === "withdrawal" ? "text-warning" : "text-primary"
                       }`}
                     >
                       {item.kind === "withdrawal" ? "-" : "+"}

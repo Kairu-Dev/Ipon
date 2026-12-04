@@ -60,17 +60,19 @@ export function GoalCard({ goal }: { goal: Doc<"goals"> }) {
     <div
       onClick={handleCardClick}
       className={`bg-surface-container-lowest rounded-2xl p-5 sm:p-6 shadow-xs relative flex flex-col group hover:shadow-md transition-all cursor-pointer ${
-        isCompletedState ? "border border-primary/40" : "border border-outline-variant/60"
+        isCompletedState
+          ? "border border-primary/40 keepsake-goal-completed"
+          : "border border-outline-variant/60"
       }`}
     >
-      {/* Top right status badge + ⋯ actions menu */}
+      {/* Top right status badge + actions menu */}
       <div className="absolute top-4 right-4 flex items-center gap-1.5">
         {isCompletedState ? (
-          <div className="bg-primary text-on-primary px-3 py-1 rounded-full font-label-xs text-label-xs flex items-center gap-1 shadow-sm">
+          <div className="bg-tertiary-fixed text-on-tertiary-fixed px-3 py-1 rounded-full font-label-xs text-label-xs flex items-center gap-1 shadow-2xs">
             {t.LABEL_COMPLETED} <Check className="w-3.5 h-3.5" />
           </div>
         ) : (
-          <div className="bg-primary-container text-on-primary-container px-3 py-1 rounded-full font-label-xs text-label-xs">
+          <div className="bg-primary-container text-on-primary-container px-3 py-1 rounded-full font-label-xs text-label-xs tabular-nums">
             {percentage}%
           </div>
         )}
@@ -141,7 +143,7 @@ export function GoalCard({ goal }: { goal: Doc<"goals"> }) {
                   }}
                   className="w-full min-h-11 px-3.5 py-2 text-left font-label-md text-on-surface hover:bg-surface-container-low flex items-center gap-2.5"
                 >
-                  <ArrowDownLeft className="w-4 h-4 text-amber-600" />
+                  <ArrowDownLeft className="w-4 h-4 text-warning" />
                   {t.MENU_WITHDRAW}
                 </button>
               )}
@@ -166,14 +168,16 @@ export function GoalCard({ goal }: { goal: Doc<"goals"> }) {
       <div
         className={`w-12 h-12 rounded-full flex items-center justify-center text-2xl mb-4 ${
           isCompletedState
-            ? "bg-primary/10 text-primary"
+            ? "bg-tertiary-fixed/40 text-tertiary"
             : "bg-surface-container text-on-surface"
         }`}
       >
         <Icon className="w-6 h-6" />
       </div>
 
-      <h3 className="font-h3 text-h3 text-on-surface mb-1 pr-20">{goal.name}</h3>
+      <h3 className="font-h3 keepsake-serif text-h3 text-on-surface mb-1 pr-20">
+        {goal.name}
+      </h3>
       <p className="font-body-sm text-body-sm text-on-surface-variant mb-4 flex items-center gap-1">
         <Calendar className="w-4 h-4" />
         {isCompletedState
@@ -196,7 +200,7 @@ export function GoalCard({ goal }: { goal: Doc<"goals"> }) {
             </span>
           </div>
         </div>
-        <div className="w-full bg-primary/10 rounded-full h-2.5 overflow-hidden">
+        <div className="w-full bg-primary/12 rounded-full h-2.5 overflow-hidden">
           <div
             className="bg-primary h-full rounded-full transition-all"
             style={{ width: `${percentage}%` }}

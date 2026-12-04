@@ -413,6 +413,9 @@ export function StagedImportReview({
                 paymentMethod: r.paymentMethod.trim() || fallbackPm,
                 date: r.date.trim(),
                 note: r.note?.trim() || undefined,
+                ...(r.id === "staged-starting-balance"
+                  ? { entryKind: "opening_balance" as const }
+                  : {}),
               })
             )
           );
@@ -499,7 +502,7 @@ export function StagedImportReview({
               aria-label={t.PRESET_SELECTOR_LABEL}
               value={selectedPresetId}
               onChange={(e) => handlePresetChange(e.target.value)}
-              className="min-h-11 px-2.5 py-1.5 bg-white border border-outline-variant rounded-lg font-label-xs text-xs text-on-surface flex-1 sm:flex-initial min-w-[140px]"
+              className="min-h-11 px-2.5 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-label-xs text-xs text-on-surface flex-1 sm:flex-initial min-w-[140px]"
             >
               {presets.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -513,7 +516,7 @@ export function StagedImportReview({
                 type="button"
                 aria-label={t.BTN_DELETE_PRESET}
                 onClick={handleDeleteActivePreset}
-                className="min-h-11 min-w-11 p-2 rounded-lg bg-white border border-outline-variant text-error hover:bg-error-container/30 flex items-center justify-center transition-colors"
+                className="min-h-11 min-w-11 p-2 rounded-lg bg-surface-container-lowest border border-outline-variant text-error hover:bg-error-container/30 flex items-center justify-center transition-colors"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
@@ -529,7 +532,7 @@ export function StagedImportReview({
               value={presetNameInput}
               onChange={(e) => setPresetNameInput(e.target.value)}
               placeholder={t.PRESET_SAVE_PROMPT_PLACEHOLDER}
-              className="flex-1 min-h-11 px-3 py-1.5 bg-white border border-outline-variant rounded-lg font-body-sm text-xs text-on-surface"
+              className="flex-1 min-h-11 px-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-xs text-on-surface"
             />
             <button
               type="button"
@@ -542,7 +545,7 @@ export function StagedImportReview({
             <button
               type="button"
               onClick={() => setIsSavingPreset(false)}
-              className="min-h-11 px-2.5 py-1.5 bg-white border border-outline-variant rounded-lg font-label-xs text-xs text-on-surface-variant"
+              className="min-h-11 px-2.5 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-label-xs text-xs text-on-surface-variant"
             >
               {t.INLINE_BTN_CANCEL}
             </button>
@@ -569,7 +572,7 @@ export function StagedImportReview({
             </span>
             <div className="flex flex-wrap items-center gap-2 text-xs">
               {balanceSummary.startingBalance !== null && (
-                <span className="px-2 py-0.5 rounded-md bg-white border border-outline-variant/50 font-label-xs text-on-surface">
+                <span className="px-2 py-0.5 rounded-md bg-surface-container-lowest border border-outline-variant/50 font-label-xs text-on-surface">
                   {im.RECONCILE_STARTING_LABEL}:{" "}
                   <strong>
                     {formatCurrency(balanceSummary.startingBalance, {
@@ -579,7 +582,7 @@ export function StagedImportReview({
                 </span>
               )}
               {balanceSummary.endingBalance !== null && (
-                <span className="px-2 py-0.5 rounded-md bg-white border border-outline-variant/50 font-label-xs text-on-surface">
+                <span className="px-2 py-0.5 rounded-md bg-surface-container-lowest border border-outline-variant/50 font-label-xs text-on-surface">
                   {im.RECONCILE_ENDING_LABEL}:{" "}
                   <strong>
                     {formatCurrency(balanceSummary.endingBalance, {
@@ -628,7 +631,7 @@ export function StagedImportReview({
                   value={customOpeningInput}
                   onChange={(e) => setCustomOpeningInput(e.target.value)}
                   placeholder={im.RECONCILE_OPENING_PLACEHOLDER}
-                  className="flex-1 min-w-[160px] min-h-11 sm:min-h-9 px-3 py-1.5 bg-white border border-outline-variant rounded-lg font-body-sm text-xs text-on-surface"
+                  className="flex-1 min-w-[160px] min-h-11 sm:min-h-9 px-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-xs text-on-surface"
                 />
                 <button
                   type="button"
@@ -670,7 +673,7 @@ export function StagedImportReview({
                     onChange={(e) =>
                       handleRemapCsv({ ...mapping, dateCol: e.target.value })
                     }
-                    className="w-full min-h-11 px-2.5 py-1.5 bg-white border border-outline-variant rounded-lg text-on-surface"
+                    className="w-full min-h-11 px-2.5 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-lg text-on-surface"
                   >
                     {csvSource.table.headers.map((h) => (
                       <option key={h} value={h}>
@@ -690,7 +693,7 @@ export function StagedImportReview({
                     onChange={(e) =>
                       handleRemapCsv({ ...mapping, titleCol: e.target.value })
                     }
-                    className="w-full min-h-11 px-2.5 py-1.5 bg-white border border-outline-variant rounded-lg text-on-surface"
+                    className="w-full min-h-11 px-2.5 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-lg text-on-surface"
                   >
                     {csvSource.table.headers.map((h) => (
                       <option key={h} value={h}>
@@ -713,7 +716,7 @@ export function StagedImportReview({
                         debitCol: e.target.value || undefined,
                       })
                     }
-                    className="w-full min-h-11 px-2.5 py-1.5 bg-white border border-outline-variant rounded-lg text-on-surface"
+                    className="w-full min-h-11 px-2.5 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-lg text-on-surface"
                   >
                     <option value="">{im.MAPPER_NONE_OPTION}</option>
                     {csvSource.table.headers.map((h) => (
@@ -737,7 +740,7 @@ export function StagedImportReview({
                         creditCol: e.target.value || undefined,
                       })
                     }
-                    className="w-full min-h-11 px-2.5 py-1.5 bg-white border border-outline-variant rounded-lg text-on-surface"
+                    className="w-full min-h-11 px-2.5 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-lg text-on-surface"
                   >
                     <option value="">{im.MAPPER_NONE_OPTION}</option>
                     {csvSource.table.headers.map((h) => (
@@ -761,7 +764,7 @@ export function StagedImportReview({
                         amountCol: e.target.value || undefined,
                       })
                     }
-                    className="w-full min-h-11 px-2.5 py-1.5 bg-white border border-outline-variant rounded-lg text-on-surface"
+                    className="w-full min-h-11 px-2.5 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-lg text-on-surface"
                   >
                     <option value="">{im.MAPPER_NONE_OPTION}</option>
                     {csvSource.table.headers.map((h) => (
@@ -835,7 +838,7 @@ export function StagedImportReview({
                 className={cn(
                   "p-3 sm:px-4 sm:py-3 rounded-xl border transition-all space-y-2 lg:space-y-0 lg:grid lg:grid-cols-[72px_minmax(180px,1.6fr)_128px_138px_108px_136px_124px] lg:items-center lg:gap-2.5",
                   checked
-                    ? "bg-white border-outline-variant/80 shadow-xs"
+                    ? "bg-surface-container-lowest border-outline-variant/80 shadow-xs"
                     : "bg-surface-container-low/60 border-outline-variant/40 opacity-75"
                 )}
               >
@@ -864,7 +867,7 @@ export function StagedImportReview({
                     }
                     placeholder="Title"
                     className={cn(
-                      "w-full min-h-10 px-3 py-1.5 bg-white border rounded-lg font-body-sm text-sm font-semibold text-on-surface",
+                      "w-full min-h-10 px-3 py-1.5 bg-surface-container-lowest border rounded-lg font-body-sm text-sm font-semibold text-on-surface",
                       row.uncertainFields.includes("title")
                         ? "border-amber-500 bg-amber-50/40"
                         : "border-outline-variant"
@@ -906,7 +909,7 @@ export function StagedImportReview({
                       }
                       placeholder="0.00"
                       className={cn(
-                        "w-full min-h-10 px-2.5 py-1.5 bg-white border rounded-lg font-currency text-sm font-bold text-right text-on-surface tabular-nums",
+                        "w-full min-h-10 px-2.5 py-1.5 bg-surface-container-lowest border rounded-lg font-currency text-sm font-bold text-right text-on-surface tabular-nums",
                         row.uncertainFields.includes("amount")
                           ? "border-amber-500 bg-amber-50/40"
                           : "border-outline-variant"
@@ -922,7 +925,7 @@ export function StagedImportReview({
                         updateRowField(row.id, "date", e.target.value)
                       }
                       className={cn(
-                        "w-full min-h-10 px-2.5 py-1.5 bg-white border rounded-lg font-body-sm text-xs font-semibold text-on-surface tabular-nums",
+                        "w-full min-h-10 px-2.5 py-1.5 bg-surface-container-lowest border rounded-lg font-body-sm text-xs font-semibold text-on-surface tabular-nums",
                         row.uncertainFields.includes("date")
                           ? "border-amber-500 bg-amber-50/40"
                           : "border-outline-variant"
@@ -943,7 +946,7 @@ export function StagedImportReview({
                         e.target.value as "income" | "expense"
                       )
                     }
-                    className="w-full min-h-10 px-2 py-1.5 bg-white border border-outline-variant rounded-lg font-body-sm text-xs font-semibold text-on-surface"
+                    className="w-full min-h-10 px-2 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-xs font-semibold text-on-surface"
                   >
                     <option value="expense">Expense</option>
                     <option value="income">Income</option>
@@ -956,7 +959,7 @@ export function StagedImportReview({
                       updateRowField(row.id, "category", e.target.value)
                     }
                     className={cn(
-                      "w-full min-h-10 px-2 py-1.5 bg-white border rounded-lg font-body-sm text-xs font-semibold text-on-surface",
+                      "w-full min-h-10 px-2 py-1.5 bg-surface-container-lowest border rounded-lg font-body-sm text-xs font-semibold text-on-surface",
                       row.uncertainFields.includes("category")
                         ? "border-amber-500 bg-amber-50/40"
                         : "border-outline-variant"
@@ -977,7 +980,7 @@ export function StagedImportReview({
                       updateRowField(row.id, "paymentMethod", e.target.value)
                     }
                     className={cn(
-                      "w-full min-h-10 px-2 py-1.5 bg-white border rounded-lg font-body-sm text-xs font-semibold text-on-surface",
+                      "w-full min-h-10 px-2 py-1.5 bg-surface-container-lowest border rounded-lg font-body-sm text-xs font-semibold text-on-surface",
                       row.uncertainFields.includes("paymentMethod")
                         ? "border-amber-500 bg-amber-50/40"
                         : "border-outline-variant"
@@ -998,7 +1001,7 @@ export function StagedImportReview({
         )}
       </div>
 
-      <div className="p-4 sm:p-6 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-6 border-t border-outline-variant/50 bg-white/50 rounded-b-2xl flex flex-col sm:flex-row gap-2">
+      <div className="p-4 sm:p-6 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-6 border-t border-outline-variant/50 bg-surface-container-lowest rounded-b-2xl flex flex-col sm:flex-row gap-2">
         <button
           type="button"
           disabled={isSaving || selectedRows.length === 0}

@@ -35,6 +35,17 @@ export function TransactionRow({
 }) {
   const isIncome = transaction.type === "income";
   const isGoalLinked = Boolean(transaction.goalId);
+  const entryKind = transaction.entryKind ?? "standard";
+  const isTransferOrReconcile =
+    entryKind === "transfer" || entryKind === "reconciliation";
+  const entryKindLabel =
+    entryKind === "transfer"
+      ? t.BADGE_TRANSFER
+      : entryKind === "opening_balance"
+        ? t.BADGE_OPENING_BALANCE
+        : entryKind === "reconciliation"
+          ? t.BADGE_RECONCILIATION
+          : null;
 
   const categoryMeta = ALL_CATEGORIES.find((c) => c.value === transaction.category);
   const iconKey = customIcon ?? categoryMeta?.icon;
@@ -90,6 +101,14 @@ export function TransactionRow({
             <span className="font-body-sm text-sm font-medium text-on-surface truncate">
               {transaction.title}
             </span>
+            {entryKindLabel && (
+              <Badge
+                variant="outline"
+                className="h-5 px-1.5 rounded-md bg-tertiary-fixed/40 text-on-tertiary-fixed border-outline-variant/40 font-label-xs text-[10px] shrink-0"
+              >
+                {entryKindLabel}
+              </Badge>
+            )}
 
             {/* Mobile-only inline amount for compact single-screen view */}
             <span
@@ -139,7 +158,7 @@ export function TransactionRow({
               </Link>
             ) : (
               <div className="flex items-center gap-0.5 shrink-0">
-                {onEdit && (
+                {onEdit && !isTransferOrReconcile && (
                   <Button
                     type="button"
                     variant="ghost"

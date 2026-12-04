@@ -2,6 +2,9 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import {
   list,
+  listWithBalances,
+  setOpeningBalance,
+  reconcileBalance,
   ensureDefaults,
   create,
   update,
@@ -180,5 +183,57 @@ describe("convex/paymentMethods", () => {
         name: "W".repeat(51),
       })
     ).rejects.toThrow(/50 characters/i);
+  });
+
+  it("sets opening balance, computes live running balance in listWithBalances, and reconciles delta", async () => {
+    await getHandler(ensureDefaults)(ctx as any, {});
+    const gcash = ctx.db.tables.paymentMethods.find((m) => m.name === "GCash");
+
+    await getHandler(setOpeningBalance)(ctx as any, {
+      id: gcash._id,
+      openingBalance: 3000,
+      openingBalanceDate: "2026-11-01",
+    });
+
+    await ctx.db.insert("transactions", {
+      userId: "users_1",
+      type: "income",
+      title: "Freelance",
+      amount: 1000,
+      category: "Freelance",
+      paymentMethod: "GCash",
+      date: "2026-11-05",
+    });
+    await ctx.db.insert("transactions", {
+      userId: "users_1",
+      type: "expense",
+      title: "Lunch",
+      amount: 800,
+      category: "Food & Dining",
+      paymentMethod: "GCash",
+      date: "2026-11-06",
+    });
+
+    const summary = await getHandler(listWithBalances)(ctx as any, {});
+    const gcashRow = summary.wallets.find((w: any) => w.name === "GCash");
+    expect(gcashRow.runningBalance).toBe(3200);
+
+    // Reconcile upward to 3500 -> +300 reconciliation entry
+    const recUp = await getHandler(reconcileBalance)(ctx as any, {
+      id: gcash._id,
+      actualBalance: 3500,
+    });
+    expect(recUp).toMatchObject({ reconciled: true, delta: 300 });
+
+    const afterRec = await getHandler(listWithBalances)(ctx as any, {});
+    expect(afterRec.wallets.find((w: any) => w.name === "GCash").runningBalance).toBe(3500);
+    expect(ctx.db.tables.transactions.some((t) => t.entryKind === "reconciliation")).toBe(true);
+
+    // Zero delta -> no-op
+    const recSame = await getHandler(reconcileBalance)(ctx as any, {
+      id: gcash._id,
+      actualBalance: 3500,
+    });
+    expect(recSame).toMatchObject({ reconciled: false, delta: 0 });
   });
 });

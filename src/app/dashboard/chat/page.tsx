@@ -257,7 +257,7 @@ export default function ChatPage() {
       {/* Left: Chat Thread */}
       <div className="left-panel relative pb-24 h-[calc(100vh-6rem)] flex flex-col">
         {/* Top Chat Bar (Desktop & Mobile): Title + A2UI Badge + Reset Conversation + Mobile Context Sheet */}
-        <div className="flex justify-between items-center px-4 sm:px-6 py-3 border-b border-slate-200/80 bg-surface-container-lowest">
+        <div className="flex justify-between items-center px-4 sm:px-6 py-3 border-b border-outline-variant/40 bg-surface-container-lowest">
           <div className="flex items-center gap-2.5">
             <h1 className="font-h3 text-lg sm:text-h3 font-extrabold text-on-surface">
               Ipon AI
@@ -301,7 +301,13 @@ export default function ChatPage() {
           {allMessages.length === 0 && (
             <div className="flex flex-col items-center justify-center h-full text-center">
               <div className="w-12 h-12 rounded-full bg-primary-container flex items-center justify-center mb-4">
-                <span className="material-symbols-outlined text-primary text-2xl" aria-hidden="true">auto_awesome</span>
+                <span
+                  className="material-symbols-outlined text-on-primary-container text-2xl"
+                  style={{ fontVariationSettings: "'FILL' 1" }}
+                  aria-hidden="true"
+                >
+                  auto_awesome
+                </span>
               </div>
               <p className="font-body-sm text-on-surface-variant max-w-sm mx-auto">{t.EMPTY_STATE}</p>
             </div>

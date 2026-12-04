@@ -1,3 +1,33 @@
+export const MIN_TRANSACTIONS_FOR_INSIGHTS = 3;
+export const SURGE_DELTA_PCT_THRESHOLD = 15;
+export const SURGE_MIN_SPENT_PHP = 300;
+export const STRONG_SAVINGS_RATE_PCT = 20;
+
+export interface SavingsMetrics {
+  savingsRate: number;
+  netSurplusRate: number;
+}
+
+/**
+ * Computes true Savings Rate (net goal/savings contributions / earned income)
+ * separately from Net Surplus Rate ((earned income - expenses) / earned income).
+ */
+export function calculateSavingsMetrics(
+  totalIncome: number,
+  totalExpenses: number,
+  totalSaved: number
+): SavingsMetrics {
+  if (totalIncome <= 0) {
+    return { savingsRate: 0, netSurplusRate: 0 };
+  }
+  const savingsRate = Math.max(0, Math.round((totalSaved / totalIncome) * 100));
+  const netSurplusRate = Math.max(
+    0,
+    Math.round(((totalIncome - totalExpenses) / totalIncome) * 100)
+  );
+  return { savingsRate, netSurplusRate };
+}
+
 export interface SafeToSpendInput {
   totalIncome: number;
   totalExpenses: number;
@@ -84,7 +114,7 @@ export interface ReportInsightsInput {
 }
 
 export function deriveReportInsights(input: ReportInsightsInput): string[] {
-  if (input.transactionCount < 3) {
+  if (input.transactionCount < MIN_TRANSACTIONS_FOR_INSIGHTS) {
     return [];
   }
 
@@ -111,7 +141,12 @@ export function deriveReportInsights(input: ReportInsightsInput): string[] {
 
   // 2. Largest category spending surge vs prior period
   const surged = input.categories
-    .filter((c) => c.deltaPct !== null && c.deltaPct >= 15 && c.spent >= 300)
+    .filter(
+      (c) =>
+        c.deltaPct !== null &&
+        c.deltaPct >= SURGE_DELTA_PCT_THRESHOLD &&
+        c.spent >= SURGE_MIN_SPENT_PHP
+    )
     .sort((a, b) => (b.deltaPct ?? 0) - (a.deltaPct ?? 0));
 
   if (surged.length > 0) {
@@ -128,7 +163,7 @@ export function deriveReportInsights(input: ReportInsightsInput): string[] {
 
   // 3. Savings rate band
   if (input.totalIncome > 0) {
-    if (input.savingsRate >= 20) {
+    if (input.savingsRate >= STRONG_SAVINGS_RATE_PCT) {
       insights.push(
         `Strong savings pace: you kept ${input.savingsRate}% of income this period.`
       );

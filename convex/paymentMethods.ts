@@ -3,6 +3,10 @@ import { query, mutation } from "./_generated/server";
 import { v, ConvexError } from "convex/values";
 import { getCurrentUserId, requireUserId } from "./lib/auth";
 import { logActivity } from "./activityLogs";
+import {
+  calculateWalletBalances,
+  computeReconciliationDelta,
+} from "../src/lib/finance/wallets";
 
 export const PROTECTED_PAYMENT_METHODS = new Set(["main savings"]);
 
@@ -114,6 +118,203 @@ export const list = query({
     }
 
     return rows.sort((a, b) => (a.sortOrder ?? 50) - (b.sortOrder ?? 50));
+  },
+});
+
+export const listWithBalances = query({
+  args: {
+    includeArchived: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getCurrentUserId(ctx);
+    if (!userId) {
+      return { wallets: [], totalWalletBalance: 0 };
+    }
+
+    const user = await ctx.db.get(userId);
+    let rows = await ctx.db
+      .query("paymentMethods")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+
+    if (!user?.paymentMethodsSeeded && rows.length === 0) {
+      rows = DEFAULT_PAYMENT_METHODS.map((d, idx) => ({
+        _id: `default_pm_${idx}` as never,
+        _creationTime: 0,
+        userId,
+        name: d.name,
+        icon: d.icon,
+        isDefault: true,
+        isProtected: d.isProtected,
+        sortOrder: d.sortOrder,
+        archivedAt: undefined,
+        openingBalance: 0,
+        openingBalanceDate: undefined,
+      }));
+    }
+
+    if (!args.includeArchived) {
+      rows = rows.filter((r) => !r.archivedAt);
+    }
+
+    rows.sort((a, b) => (a.sortOrder ?? 50) - (b.sortOrder ?? 50));
+
+    const txs = await ctx.db
+      .query("transactions")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+
+    const balances = calculateWalletBalances(
+      rows.map((r) => ({
+        name: r.name,
+        openingBalance: r.openingBalance,
+        openingBalanceDate: r.openingBalanceDate,
+      })),
+      txs.map((t) => ({
+        type: t.type,
+        amount: t.amount,
+        paymentMethod: t.paymentMethod,
+        date: t.date,
+        category: t.category,
+        entryKind: t.entryKind,
+      }))
+    );
+
+    const wallets = rows.map((r) => {
+      const summary = balances.byWallet[r.name];
+      return {
+        ...r,
+        openingBalance: summary?.openingBalance ?? 0,
+        openingBalanceDate: r.openingBalanceDate,
+        inflows: summary?.inflows ?? 0,
+        outflows: summary?.outflows ?? 0,
+        runningBalance: summary?.runningBalance ?? 0,
+        transactionCount: summary?.transactionCount ?? 0,
+      };
+    });
+
+    return {
+      wallets,
+      totalWalletBalance: balances.totalWalletBalance,
+    };
+  },
+});
+
+export const setOpeningBalance = mutation({
+  args: {
+    id: v.id("paymentMethods"),
+    openingBalance: v.number(),
+    openingBalanceDate: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUserId(ctx);
+    const pm = await ctx.db.get(args.id);
+    if (!pm || pm.userId !== userId) {
+      throw new ConvexError("Payment method not found.");
+    }
+    if (typeof args.openingBalance !== "number" || !Number.isFinite(args.openingBalance)) {
+      throw new ConvexError("Opening balance must be a valid number.");
+    }
+    if (
+      args.openingBalanceDate !== undefined &&
+      args.openingBalanceDate !== "" &&
+      !/^\d{4}-\d{2}-\d{2}$/.test(args.openingBalanceDate)
+    ) {
+      throw new ConvexError("Invalid opening balance date. Expected YYYY-MM-DD.");
+    }
+
+    const cleanedDate = args.openingBalanceDate?.trim() || undefined;
+    await ctx.db.patch(pm._id, {
+      openingBalance: Math.round(args.openingBalance * 100) / 100,
+      openingBalanceDate: cleanedDate,
+    });
+
+    await logActivity(ctx, {
+      userId,
+      entityType: "payment_method",
+      action: "update",
+      summary: `Set opening balance for "${pm.name}" to ₱${args.openingBalance.toLocaleString("en-PH")}`,
+    });
+
+    return pm._id;
+  },
+});
+
+export const reconcileBalance = mutation({
+  args: {
+    id: v.id("paymentMethods"),
+    actualBalance: v.number(),
+    date: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUserId(ctx);
+    const pm = await ctx.db.get(args.id);
+    if (!pm || pm.userId !== userId) {
+      throw new ConvexError("Payment method not found.");
+    }
+    if (typeof args.actualBalance !== "number" || !Number.isFinite(args.actualBalance)) {
+      throw new ConvexError("Actual balance must be a valid number.");
+    }
+
+    const txs = await ctx.db
+      .query("transactions")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+
+    const balances = calculateWalletBalances(
+      [
+        {
+          name: pm.name,
+          openingBalance: pm.openingBalance,
+          openingBalanceDate: pm.openingBalanceDate,
+        },
+      ],
+      txs.map((t) => ({
+        type: t.type,
+        amount: t.amount,
+        paymentMethod: t.paymentMethod,
+        date: t.date,
+        category: t.category,
+        entryKind: t.entryKind,
+      }))
+    );
+
+    const currentBalance = balances.byWallet[pm.name]?.runningBalance ?? 0;
+    const adjustment = computeReconciliationDelta(currentBalance, args.actualBalance);
+    if (!adjustment) {
+      return { reconciled: false, delta: 0, runningBalance: currentBalance };
+    }
+
+    const phtToday =
+      args.date && /^\d{4}-\d{2}-\d{2}$/.test(args.date)
+        ? args.date
+        : new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+    const txId = await ctx.db.insert("transactions", {
+      userId,
+      type: adjustment.type,
+      title: "Balance Reconciliation",
+      amount: adjustment.amount,
+      category: "Balance Reconciliation",
+      paymentMethod: pm.name,
+      date: phtToday,
+      note: `Reconciled from ₱${currentBalance.toLocaleString("en-PH")} to ₱${args.actualBalance.toLocaleString("en-PH")}`,
+      entryKind: "reconciliation",
+    });
+
+    await logActivity(ctx, {
+      userId,
+      entityType: "payment_method",
+      action: "reconcile",
+      summary: `Reconciled "${pm.name}" (${adjustment.delta > 0 ? "+" : "-"}₱${adjustment.amount.toLocaleString("en-PH")})`,
+    });
+
+    return {
+      reconciled: true,
+      delta: adjustment.delta,
+      transactionId: txId,
+      runningBalance: Math.round(args.actualBalance * 100) / 100,
+    };
   },
 });
 

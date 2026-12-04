@@ -134,8 +134,8 @@ export function CreateGoalModal() {
 
   return (
     <Dialog open={isCreateGoalModalOpen} onOpenChange={(open) => !open && handleClose()}>
-      <DialogContent className="sm:max-w-md bg-surface-container-lowest p-0 overflow-hidden border-slate-200 flex flex-col max-h-[90dvh] rounded-t-2xl sm:rounded-2xl gap-0">
-        <DialogHeader className="px-6 pr-12 py-4 border-b border-slate-100 bg-surface-bright shrink-0">
+      <DialogContent className="sm:max-w-md bg-surface-container-lowest p-0 overflow-hidden border-outline-variant/50 flex flex-col max-h-[90dvh] rounded-t-2xl sm:rounded-2xl gap-0">
+        <DialogHeader className="px-6 pr-12 py-4 border-b border-outline-variant/40 bg-surface-bright shrink-0">
           <DialogTitle className="font-h3 text-h3 text-on-surface">
             {isEditMode ? GOALS_STRINGS.MODAL_TITLE_EDIT : GOALS_STRINGS.MODAL_TITLE}
           </DialogTitle>
@@ -166,7 +166,7 @@ export function CreateGoalModal() {
                         "w-12 h-12 rounded-full flex items-center justify-center border-2 transition-all focus:outline-none",
                         isSelected
                           ? "bg-primary-container text-on-primary-container border-primary ring-2 ring-primary/20"
-                          : "bg-surface-variant text-on-surface-variant border-transparent hover:border-slate-300"
+                          : "bg-surface-variant text-on-surface-variant border-transparent hover:border-outline"
                       )}
                     >
                       <Icon className="w-6 h-6" />
@@ -181,15 +181,15 @@ export function CreateGoalModal() {
             <div>
               <div className="flex justify-between items-end mb-2">
                 <label className="font-label-md text-label-md text-on-surface" htmlFor="goal-name">{GOALS_STRINGS.LABEL_NAME}</label>
-                <span className={cn("text-xs", (nameValue?.length || 0) > 40 ? "text-error" : "text-slate-400")}>
+                <span className={cn("text-xs", (nameValue?.length || 0) > 40 ? "text-error" : "text-on-surface-variant")}>
                   {nameValue?.length || 0}/40
                 </span>
               </div>
               <input
                 {...register("name")}
                 className={cn(
-                  "w-full px-4 py-3 bg-surface-bright border rounded-lg focus:outline-none focus:ring-1 text-body-base font-body-base transition-all placeholder:text-slate-400",
-                  errors.name ? "border-error focus:border-error focus:ring-error/50" : "border-slate-200 focus:border-primary focus:ring-primary/50"
+                  "w-full px-4 py-3 bg-surface-bright border rounded-lg focus:outline-none focus:ring-1 text-body-base font-body-base text-on-surface transition-all placeholder:text-on-surface-variant/60",
+                  errors.name ? "border-error focus:border-error focus:ring-error/50" : "border-outline-variant focus:border-primary focus:ring-primary/50"
                 )}
                 id="goal-name"
                 placeholder={GOALS_STRINGS.PLACEHOLDER_NAME}
@@ -212,8 +212,8 @@ export function CreateGoalModal() {
                     },
                   })}
                   className={cn(
-                    "w-full pl-10 pr-4 py-3 bg-surface-bright border rounded-lg focus:outline-none focus:ring-1 text-body-base font-body-base transition-all placeholder:text-slate-400",
-                    errors.targetAmount ? "border-error focus:border-error focus:ring-error/50" : "border-slate-200 focus:border-primary focus:ring-primary/50"
+                    "w-full pl-10 pr-4 py-3 bg-surface-bright border rounded-lg focus:outline-none focus:ring-1 text-body-base font-body-base text-on-surface transition-all placeholder:text-on-surface-variant/60",
+                    errors.targetAmount ? "border-error focus:border-error focus:ring-error/50" : "border-outline-variant focus:border-primary focus:ring-primary/50"
                   )}
                   id="target-amount"
                   placeholder={GOALS_STRINGS.PLACEHOLDER_TARGET}
@@ -229,7 +229,7 @@ export function CreateGoalModal() {
               <div>
                 <div className="flex justify-between mb-2">
                   <label className="font-label-md text-label-md text-on-surface" htmlFor="initial-deposit">{GOALS_STRINGS.LABEL_DEPOSIT}</label>
-                  <span className="font-label-xs text-label-xs text-slate-400">{GOALS_STRINGS.LABEL_OPTIONAL}</span>
+                  <span className="font-label-xs text-label-xs text-on-surface-variant">{GOALS_STRINGS.LABEL_OPTIONAL}</span>
                 </div>
                 <div className="relative">
                   <span className="absolute left-4 top-1/2 -translate-y-1/2 font-currency text-currency text-on-surface-variant">₱</span>
@@ -242,8 +242,8 @@ export function CreateGoalModal() {
                       },
                     })}
                     className={cn(
-                      "w-full pl-10 pr-4 py-3 bg-surface-bright border rounded-lg focus:outline-none focus:ring-1 text-body-base font-body-base transition-all placeholder:text-slate-400",
-                      errors.initialDeposit ? "border-error focus:border-error focus:ring-error/50" : "border-slate-200 focus:border-primary focus:ring-primary/50"
+                      "w-full pl-10 pr-4 py-3 bg-surface-bright border rounded-lg focus:outline-none focus:ring-1 text-body-base font-body-base text-on-surface transition-all placeholder:text-on-surface-variant/60",
+                      errors.initialDeposit ? "border-error focus:border-error focus:ring-error/50" : "border-outline-variant focus:border-primary focus:ring-primary/50"
                     )}
                     id="initial-deposit"
                     placeholder={GOALS_STRINGS.PLACEHOLDER_TARGET}
@@ -259,12 +259,12 @@ export function CreateGoalModal() {
             <div>
               <label className="font-label-md text-label-md text-on-surface block mb-2" htmlFor="deadline-date">{GOALS_STRINGS.LABEL_DEADLINE}</label>
               <div className="relative">
-                <Calendar className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Calendar className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant" />
                 <input
                   {...register("deadline")}
                   className={cn(
                     "w-full pl-12 pr-4 py-3 bg-surface-bright border rounded-lg focus:outline-none focus:ring-1 text-body-base font-body-base text-on-surface transition-all appearance-none",
-                    errors.deadline ? "border-error focus:border-error focus:ring-error/50" : "border-slate-200 focus:border-primary focus:ring-primary/50"
+                    errors.deadline ? "border-error focus:border-error focus:ring-error/50" : "border-outline-variant focus:border-primary focus:ring-primary/50"
                   )}
                   id="deadline-date"
                   type="date"
@@ -279,7 +279,7 @@ export function CreateGoalModal() {
           </form>
         </div>
 
-        <div className="px-6 py-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-4 bg-surface-bright border-t border-slate-100 flex flex-col gap-2 shrink-0 mt-auto">
+        <div className="px-6 py-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-4 bg-surface-bright border-t border-outline-variant/40 flex flex-col gap-2 shrink-0 mt-auto">
           <button
             form="create-goal-form"
             type="submit"

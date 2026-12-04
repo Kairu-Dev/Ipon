@@ -69,7 +69,7 @@ export function MonthlyChatContext({ currentMonth }: MonthlyChatContextProps) {
 
           {/* Top Insight Category */}
           {topCategory && (
-            <div className="bg-surface-container-lowest p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
+            <div className="bg-surface-container-lowest p-4 rounded-xl border border-outline-variant/50 shadow-sm space-y-3">
               <div className="flex justify-between items-center">
                 <h3 className="font-label-md text-label-md text-on-surface">Top Spending</h3>
                 <span className="font-label-xs text-label-xs bg-surface-container px-2 py-1 rounded-md text-on-surface-variant">This Month</span>
@@ -100,7 +100,7 @@ export function MonthlyChatContext({ currentMonth }: MonthlyChatContextProps) {
               View all
             </Link>
           </div>
-          <div className="bg-surface-container-lowest rounded-xl border border-slate-200 shadow-sm overflow-hidden divide-y divide-slate-100">
+          <div className="bg-surface-container-lowest rounded-xl border border-outline-variant/50 shadow-sm overflow-hidden divide-y divide-outline-variant/30">
             {recentTransactions.map((tx) => {
               const isIncome = tx.type === "income";
               const categoryMeta = ALL_CATEGORIES.find((c) => c.value === tx.category);

@@ -3,18 +3,28 @@ import { query, mutation } from "./_generated/server";
 import { v, ConvexError } from "convex/values";
 import { getCurrentUserId, requireUserId } from "./lib/auth";
 import { logActivity } from "./activityLogs";
+import { getDefaultBucketForCategory } from "../src/lib/budget-presets/starter-presets";
+
+const bucketValidator = v.union(
+  v.literal("need"),
+  v.literal("want"),
+  v.literal("save"),
+  v.literal("debt"),
+  v.literal("sinking"),
+  v.literal("give")
+);
 
 export const PROTECTED_CATEGORY_NAMES = new Set(["savings", "uncategorized"]);
 
 export const DEFAULT_EXPENSE_CATEGORIES = [
-  { name: "Food & Dining", label: "Food", icon: "utensils", description: "Groceries, restaurants, snacks", isProtected: false, sortOrder: 1 },
-  { name: "Transportation", label: "Transpo", icon: "bus", description: "Gas, commute, parking", isProtected: false, sortOrder: 2 },
-  { name: "Load & Bills", label: "Load", icon: "wifi", description: "Phone load, electricity, internet", isProtected: false, sortOrder: 3 },
-  { name: "Rent", label: "Rent", icon: "home", description: "Monthly rent and housing costs", isProtected: false, sortOrder: 4 },
-  { name: "Shopping", label: "Shopping", icon: "shopping-bag", description: "Clothes, gadgets, personal items", isProtected: false, sortOrder: 5 },
-  { name: "Savings", label: "Savings", icon: "piggy-bank", description: "Goal contributions", isProtected: true, sortOrder: 6 },
-  { name: "Others", label: "Others", icon: "more-horizontal", description: "Miscellaneous expenses", isProtected: false, sortOrder: 7 },
-  { name: "Uncategorized", label: "Uncategorized", icon: "more-horizontal", description: "Reassigned or uncategorized expenses", isProtected: true, sortOrder: 99 },
+  { name: "Food & Dining", label: "Food", icon: "utensils", description: "Groceries, restaurants, snacks", bucket: "want" as const, isProtected: false, sortOrder: 1 },
+  { name: "Transportation", label: "Transpo", icon: "bus", description: "Gas, commute, parking", bucket: "need" as const, isProtected: false, sortOrder: 2 },
+  { name: "Load & Bills", label: "Load", icon: "wifi", description: "Phone load, electricity, internet", bucket: "need" as const, isProtected: false, sortOrder: 3 },
+  { name: "Rent", label: "Rent", icon: "home", description: "Monthly rent and housing costs", bucket: "need" as const, isProtected: false, sortOrder: 4 },
+  { name: "Shopping", label: "Shopping", icon: "shopping-bag", description: "Clothes, gadgets, personal items", bucket: "want" as const, isProtected: false, sortOrder: 5 },
+  { name: "Savings", label: "Savings", icon: "piggy-bank", description: "Goal contributions", bucket: "save" as const, isProtected: true, sortOrder: 6 },
+  { name: "Others", label: "Others", icon: "more-horizontal", description: "Miscellaneous expenses", bucket: "want" as const, isProtected: false, sortOrder: 7 },
+  { name: "Uncategorized", label: "Uncategorized", icon: "more-horizontal", description: "Reassigned or uncategorized expenses", bucket: "want" as const, isProtected: true, sortOrder: 99 },
 ] as const;
 
 export const DEFAULT_INCOME_CATEGORIES = [
@@ -57,6 +67,7 @@ export async function seedAndMigrateCategoriesForUser(ctx: any, userId: any, for
           type: "expense",
           icon: def.icon,
           description: def.description,
+          bucket: def.bucket,
           isDefault: true,
           isProtected: def.isProtected,
           sortOrder: def.sortOrder,
@@ -195,6 +206,7 @@ export const list = query({
           type: "expense" as const,
           icon: d.icon,
           description: d.description,
+          bucket: d.bucket,
           isDefault: true,
           isProtected: d.isProtected,
           sortOrder: d.sortOrder,
@@ -209,6 +221,7 @@ export const list = query({
           type: "income" as const,
           icon: d.icon,
           description: d.description,
+          bucket: undefined,
           isDefault: true,
           isProtected: d.isProtected,
           sortOrder: d.sortOrder,
@@ -245,6 +258,10 @@ export const list = query({
       .sort((a, b) => (a.sortOrder ?? 50) - (b.sortOrder ?? 50))
       .map((r) => ({
         ...r,
+        bucket:
+          r.type === "expense"
+            ? r.bucket ?? getDefaultBucketForCategory(r.name)
+            : undefined,
         value: r.name,
         label: r.label || r.name,
       }));
@@ -257,6 +274,7 @@ export const create = mutation({
     type: v.union(v.literal("expense"), v.literal("income")),
     icon: v.string(),
     description: v.optional(v.string()),
+    bucket: v.optional(bucketValidator),
   },
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
@@ -291,6 +309,9 @@ export const create = mutation({
       type: args.type,
       icon: args.icon || "more-horizontal",
       description: args.description?.trim() || undefined,
+      ...(args.type === "expense"
+        ? { bucket: args.bucket ?? getDefaultBucketForCategory(trimmedName) }
+        : {}),
       isDefault: false,
       isProtected: false,
       sortOrder: 50,
@@ -313,6 +334,7 @@ export const update = mutation({
     name: v.string(),
     icon: v.string(),
     description: v.optional(v.string()),
+    bucket: v.optional(bucketValidator),
   },
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
@@ -355,6 +377,9 @@ export const update = mutation({
       label: trimmedName,
       icon: args.icon || cat.icon,
       description: args.description?.trim() || undefined,
+      ...(cat.type === "expense" && args.bucket !== undefined
+        ? { bucket: args.bucket }
+        : {}),
     });
 
     // Cascade rename to transactions and budgets

@@ -56,7 +56,8 @@ describe("ActionConfirmationCard", () => {
     expect(screen.getByText(/Undo expired/i)).toBeInTheDocument();
   });
 
-  it("opens the Google A2UI interactive modal surface for pending actions and submits edited parameters", () => {
+  // chat-a2ui-inline: render A2UI surface inline in the chat stream without a screen-blocking modal
+  it("renders the Google A2UI interactive surface inline without a blocking dialog and submits edited parameters", () => {
     const onConfirm = vi.fn();
 
     render(
@@ -77,14 +78,13 @@ describe("ActionConfirmationCard", () => {
       />
     );
 
-    const modal = screen.getByTestId("a2ui-action-modal");
-    expect(modal).toBeInTheDocument();
+    expect(screen.getByTestId("a2ui-inline-surface")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     const amountInput = screen.getByLabelText("A2UI Action Amount");
     fireEvent.change(amountInput, { target: { value: "250" } });
 
-    const confirmButtons = screen.getAllByRole("button", { name: /Yes, do it/i });
-    fireEvent.click(confirmButtons[confirmButtons.length - 1]);
+    fireEvent.click(screen.getByRole("button", { name: /Yes, do it/i }));
 
     expect(onConfirm).toHaveBeenCalledWith(
       expect.objectContaining({

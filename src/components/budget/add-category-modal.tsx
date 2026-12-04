@@ -69,7 +69,7 @@ export function AddCategoryModal({ open, onOpenChange, existingCategories, onAdd
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-sm bg-surface p-0 overflow-hidden border-outline-variant/30 flex flex-col max-h-[90dvh] rounded-t-2xl sm:rounded-2xl gap-0">
-        <DialogHeader className="px-6 pr-12 py-4 border-b border-outline-variant/50 bg-white/50 rounded-t-2xl shrink-0">
+        <DialogHeader className="px-6 pr-12 py-4 border-b border-outline-variant/50 bg-surface-container-lowest rounded-t-2xl shrink-0">
           <DialogTitle className="font-h3 text-h3 text-on-surface">
             {t.ADD_MODAL_TITLE}
           </DialogTitle>
@@ -112,7 +112,7 @@ export function AddCategoryModal({ open, onOpenChange, existingCategories, onAdd
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder={t.ADD_MODAL_NAME_PLACEHOLDER}
-                className="w-full px-3 py-2.5 bg-white border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all"
+                className="w-full px-3 py-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all"
                 maxLength={50}
               />
             </div>
@@ -128,7 +128,7 @@ export function AddCategoryModal({ open, onOpenChange, existingCategories, onAdd
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder={t.ADD_MODAL_DESCRIPTION_PLACEHOLDER}
-                className="w-full px-3 py-2.5 bg-white border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all"
+                className="w-full px-3 py-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all"
                 maxLength={100}
               />
             </div>
@@ -145,7 +145,7 @@ export function AddCategoryModal({ open, onOpenChange, existingCategories, onAdd
                   value={limit}
                   onChange={(e) => setLimit(e.target.value)}
                   placeholder={t.ADD_MODAL_LIMIT_PLACEHOLDER}
-                  className="w-full pl-7 pr-3 py-2.5 bg-white border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all text-right [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  className="w-full pl-7 pr-3 py-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all text-right [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   min="0"
                 />
               </div>
@@ -158,7 +158,7 @@ export function AddCategoryModal({ open, onOpenChange, existingCategories, onAdd
           </div>
 
           {/* Sticky Footer Actions */}
-          <div className="flex gap-3 p-4 sm:p-6 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-6 border-t border-outline-variant/50 bg-white/50 shrink-0 mt-auto">
+          <div className="flex gap-3 p-4 sm:p-6 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-6 border-t border-outline-variant/50 bg-surface-container-lowest shrink-0 mt-auto">
             <button
               type="button"
               onClick={() => handleOpenChange(false)}

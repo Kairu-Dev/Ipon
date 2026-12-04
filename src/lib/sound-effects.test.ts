@@ -75,4 +75,19 @@ describe("2-Tone UI Sound Effects Engine (tick & pop)", () => {
     expect(playUiSound("tick")).toBe(false);
     expect(mockStart).not.toHaveBeenCalled();
   });
+
+  it("switches to warm harmonic intervals (D5->A5 tick & A4+E5 fifth chord pop) when data-theme='charlotte' is active", () => {
+    document.documentElement.setAttribute("data-theme", "charlotte");
+
+    expect(playUiSound("tick")).toBe(true);
+    expect(mockSetValueAtTime).toHaveBeenCalledWith(587.33, 0);
+
+    mockSetValueAtTime.mockClear();
+    expect(playUiSound("pop")).toBe(true);
+    // Kimi no Moji warm acoustic fifth chord: A4 (440 Hz) + E5 (659.25 Hz)
+    expect(mockSetValueAtTime).toHaveBeenCalledWith(440, 0);
+    expect(mockSetValueAtTime).toHaveBeenCalledWith(659.25, 0);
+
+    document.documentElement.removeAttribute("data-theme");
+  });
 });

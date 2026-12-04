@@ -7,43 +7,81 @@ vi.mock("convex/react", () => ({
   useQuery: vi.fn(),
 }));
 
+vi.mock("@/lib/theme", () => ({
+  useTheme: () => ({ isCharlotte: false }),
+}));
+
 describe("DashboardSummary", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    let call = 0;
+    vi.mocked(useQuery).mockImplementation(() => {
+      call = (call % 4) + 1;
+      if (call === 1) {
+        return {
+          totalIncome: 30000,
+          totalExpenses: 10000,
+          totalSaved: 5000,
+          remainingBalance: 15000,
+        };
+      }
+      if (call === 2) {
+        return { incomeTrend: 10, expenseTrend: -5 };
+      }
+      if (call === 3) {
+        return { paydayCycle: "1st & 15th" };
+      }
+      return {
+        totalWalletBalance: 22500,
+        wallets: [
+          { _id: "w_gcash", name: "GCash", runningBalance: 15000, openingBalance: 15000 },
+          { _id: "w_cash", name: "Cash", runningBalance: 7500, openingBalance: 7500 },
+          { _id: "w_maya", name: "Maya", runningBalance: 0, openingBalance: 0 },
+        ],
+      };
+    });
   });
 
-  it("renders positive balance with primary styling", () => {
-    vi.mocked(useQuery).mockReturnValue({
-      totalIncome: 50000,
-      totalExpenses: 20000,
-      totalSaved: 5000,
-      remainingBalance: 25000,
-    } as unknown as undefined);
+  it("renders unified per-day Safe to Spend, total wallet balance, and FormulaDrawer trigger", () => {
+    render(<DashboardSummary />);
 
-    const { container } = render(<DashboardSummary />);
-    expect(screen.getByText("₱25,000")).toBeDefined();
-    
-    // Remaining balance card should have bg-primary
-    const primaryCard = container.querySelector(".bg-primary");
-    expect(primaryCard).not.toBeNull();
+    expect(screen.getByText(/Safe to spend \/ day/i)).toBeTruthy();
+    expect(screen.getByText(/day\(s\) left in cycle/i)).toBeTruthy();
+    expect(screen.getByText(/Total across wallets/i)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /How is this calculated\?/i })).toBeTruthy();
   });
 
-  it("renders negative balance with accessible error-container styling and no red-on-green conflict", () => {
-    vi.mocked(useQuery).mockReturnValue({
-      totalIncome: 35575,
-      totalExpenses: 55892,
-      totalSaved: 0,
-      remainingBalance: -20317,
-    } as unknown as undefined);
+  // onboarding-qa-fixes: surface starting/running wallet balances clearly on /dashboard
+  it("surfaces individual non-zero wallet balances and Manage wallets link", () => {
+    render(<DashboardSummary />);
 
-    const { container } = render(<DashboardSummary />);
-    expect(screen.getByText("₱-20,317")).toBeDefined();
+    const strip = screen.getByTestId("dashboard-wallet-balances");
+    expect(strip.textContent).toContain("Wallet Balances");
+    expect(strip.textContent).toContain("GCash");
+    expect(strip.textContent).toContain("Cash");
+    expect(strip.textContent).not.toContain("Maya");
+    expect(screen.getByRole("link", { name: /Manage wallets/i })).toBeTruthy();
+  });
 
-    // Remaining balance card should switch to bg-error-container and NOT have bg-primary
-    const primaryCard = container.querySelector(".bg-primary");
-    expect(primaryCard).toBeNull();
+  // onboarding-qa-fixes: explain why Remaining Balance is 0 when only opening wallet balances exist
+  it("shows a helper hint when monthly income is 0 but starting wallet balance is positive", () => {
+    let call = 0;
+    vi.mocked(useQuery).mockImplementation(() => {
+      call = (call % 4) + 1;
+      if (call === 1) {
+        return { totalIncome: 0, totalExpenses: 0, totalSaved: 0, remainingBalance: 0 };
+      }
+      if (call === 2) return { incomeTrend: null, expenseTrend: null };
+      if (call === 3) return { paydayCycle: "1st & 15th" };
+      return {
+        totalWalletBalance: 20000,
+        wallets: [{ _id: "w_gcash", name: "GCash", runningBalance: 20000, openingBalance: 20000 }],
+      };
+    });
 
-    const errorCard = container.querySelector(".bg-error-container\\/40");
-    expect(errorCard).not.toBeNull();
+    render(<DashboardSummary />);
+    expect(screen.getByTestId("no-monthly-income-hint").textContent).toContain(
+      "Log this month's income"
+    );
   });
 });

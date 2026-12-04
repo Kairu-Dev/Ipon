@@ -6,11 +6,14 @@ import { render, screen, fireEvent, within } from "@testing-library/react";
 import { DashboardShell } from "./dashboard-shell";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+import { getFunctionName } from "convex/server";
+
 // Mock useConvexAuth to control isAuthenticated and isLoading
 const mockUseConvexAuth = vi.fn();
+const mockUseQuery = vi.fn();
 vi.mock("convex/react", () => ({
   useConvexAuth: () => mockUseConvexAuth(),
-  useQuery: vi.fn(),
+  useQuery: (...args: unknown[]) => mockUseQuery(...args),
   useMutation: vi.fn(),
   useAction: vi.fn(),
 }));
@@ -58,7 +61,14 @@ vi.mock("next/link", () => ({
 describe("DashboardShell", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUseAuth.mockReturnValue({ isLoaded: true, isSignedIn: true });
     mockUseEnsureUser.mockReturnValue({ isReady: true, isLoading: false });
+    mockUseQuery.mockImplementation((ref: unknown) => {
+      if (ref && getFunctionName(ref as never) === "users:getCurrentUser") {
+        return { onboardingStatus: "done" };
+      }
+      return undefined;
+    });
   });
 
   it("shows loading skeleton when auth is loading", () => {
@@ -82,6 +92,22 @@ describe("DashboardShell", () => {
     mockUseEnsureUser.mockReturnValue({ isReady: true, isLoading: false });
     render(<DashboardShell>Dashboard Content</DashboardShell>);
     expect(screen.getByText("Dashboard Content")).toBeDefined();
+  });
+
+  // onboarding-qa-fixes: prevent dashboard flash before /onboarding redirect
+  it("keeps loading skeleton and redirects when onboardingStatus is pending", () => {
+    mockUseConvexAuth.mockReturnValue({ isAuthenticated: true, isLoading: false });
+    mockUseEnsureUser.mockReturnValue({ isReady: true, isLoading: false });
+    mockUseQuery.mockImplementation((ref: unknown) => {
+      if (ref && getFunctionName(ref as never) === "users:getCurrentUser") {
+        return { onboardingStatus: "pending" };
+      }
+      return undefined;
+    });
+    render(<DashboardShell>Secret Content</DashboardShell>);
+    expect(screen.getByText("Loading your dashboard…")).toBeDefined();
+    expect(screen.queryByText("Secret Content")).toBeNull();
+    expect(mockReplace).toHaveBeenCalledWith("/onboarding");
   });
 
   it("triggers redirect and keeps styled container when not authenticated", () => {
@@ -154,5 +180,17 @@ describe("DashboardShell", () => {
     fireEvent.click(screen.getByTestId("sidebar-collapse-toggle"));
     expect(sidebarNav).toHaveAttribute("data-collapsed", "true");
     expect(mainCanvas.className).toContain("md:ml-[4.5rem]");
+  });
+
+  it("toggles between Classic Emerald and Hoshinoumi Horizon (Charlotte) from the top bar", () => {
+    document.documentElement.removeAttribute("data-theme");
+    window.localStorage.clear();
+    mockUseConvexAuth.mockReturnValue({ isAuthenticated: true, isLoading: false });
+    render(<DashboardShell>Content</DashboardShell>);
+
+    const themeToggle = screen.getByTestId("theme-palette-toggle");
+    fireEvent.click(themeToggle);
+
+    expect(document.documentElement.getAttribute("data-theme")).toBe("charlotte");
   });
 });

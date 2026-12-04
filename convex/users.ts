@@ -57,6 +57,32 @@ export const ensureUser = mutation({
   },
 });
 
+const incomeTypeValidator = v.union(
+  v.literal("salaried"),
+  v.literal("freelance"),
+  v.literal("student"),
+  v.literal("business")
+);
+
+type IncomeType = "salaried" | "freelance" | "student" | "business";
+
+function validateNonNegative(label: string, val: number | undefined) {
+  if (val === undefined) return;
+  if (typeof val !== "number" || !Number.isFinite(val) || val < 0) {
+    throw new ConvexError(`${label} must be a non-negative number.`);
+  }
+}
+
+function validateFinancialInputs(args: {
+  plannedNetIncome?: number;
+  grossMonthlyIncome?: number;
+  monthlyDebtPayments?: number;
+}) {
+  validateNonNegative("Planned monthly net income", args.plannedNetIncome);
+  validateNonNegative("Gross monthly income", args.grossMonthlyIncome);
+  validateNonNegative("Monthly debt payments", args.monthlyDebtPayments);
+}
+
 /**
  * Marks onboarding as done for a new user, optionally saving their initial preferences.
  */
@@ -65,12 +91,18 @@ export const completeOnboarding = mutation({
     defaultPaymentMethod: v.optional(v.string()),
     paydayCycle: v.optional(v.string()),
     currency: v.optional(v.string()),
+    incomeType: v.optional(incomeTypeValidator),
+    plannedNetIncome: v.optional(v.number()),
+    grossMonthlyIncome: v.optional(v.number()),
+    monthlyDebtPayments: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) {
       throw new ConvexError("Not authenticated");
     }
+
+    validateFinancialInputs(args);
 
     const user = await ctx.db
       .query("users")
@@ -86,6 +118,10 @@ export const completeOnboarding = mutation({
       defaultPaymentMethod?: string;
       paydayCycle?: string;
       currency?: string;
+      incomeType?: IncomeType;
+      plannedNetIncome?: number;
+      grossMonthlyIncome?: number;
+      monthlyDebtPayments?: number;
     } = {
       onboardingStatus: "done",
     };
@@ -98,6 +134,18 @@ export const completeOnboarding = mutation({
     }
     if (args.currency !== undefined) {
       updates.currency = args.currency;
+    }
+    if (args.incomeType !== undefined) {
+      updates.incomeType = args.incomeType;
+    }
+    if (args.plannedNetIncome !== undefined) {
+      updates.plannedNetIncome = args.plannedNetIncome;
+    }
+    if (args.grossMonthlyIncome !== undefined) {
+      updates.grossMonthlyIncome = args.grossMonthlyIncome;
+    }
+    if (args.monthlyDebtPayments !== undefined) {
+      updates.monthlyDebtPayments = args.monthlyDebtPayments;
     }
 
     await ctx.db.patch(user._id, updates);
@@ -136,12 +184,18 @@ export const updatePreferences = mutation({
     defaultPaymentMethod: v.optional(v.string()),
     paydayCycle: v.optional(v.string()),
     aiSuggestions: v.optional(v.boolean()),
+    incomeType: v.optional(incomeTypeValidator),
+    plannedNetIncome: v.optional(v.number()),
+    grossMonthlyIncome: v.optional(v.number()),
+    monthlyDebtPayments: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) {
       throw new ConvexError("Not authenticated");
     }
+
+    validateFinancialInputs(args);
 
     const clerkId = identity.subject;
     const user = await ctx.db
@@ -158,12 +212,20 @@ export const updatePreferences = mutation({
       defaultPaymentMethod?: string;
       paydayCycle?: string;
       aiSuggestions?: boolean;
+      incomeType?: IncomeType;
+      plannedNetIncome?: number;
+      grossMonthlyIncome?: number;
+      monthlyDebtPayments?: number;
     } = {};
 
     if (args.currency !== undefined) updates.currency = args.currency;
     if (args.defaultPaymentMethod !== undefined) updates.defaultPaymentMethod = args.defaultPaymentMethod;
     if (args.paydayCycle !== undefined) updates.paydayCycle = args.paydayCycle;
     if (args.aiSuggestions !== undefined) updates.aiSuggestions = args.aiSuggestions;
+    if (args.incomeType !== undefined) updates.incomeType = args.incomeType;
+    if (args.plannedNetIncome !== undefined) updates.plannedNetIncome = args.plannedNetIncome;
+    if (args.grossMonthlyIncome !== undefined) updates.grossMonthlyIncome = args.grossMonthlyIncome;
+    if (args.monthlyDebtPayments !== undefined) updates.monthlyDebtPayments = args.monthlyDebtPayments;
 
     if (Object.keys(updates).length > 0) {
       await ctx.db.patch(user._id, updates);

@@ -60,6 +60,9 @@ export const addTransaction = mutation({
     paymentMethod: v.string(),
     date: v.string(),
     note: v.optional(v.string()),
+    entryKind: v.optional(
+      v.union(v.literal("standard"), v.literal("opening_balance"))
+    ),
   },
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
@@ -79,6 +82,7 @@ export const addTransaction = mutation({
       paymentMethod: trimmedPaymentMethod,
       date: args.date,
       note: trimmedNote,
+      ...(args.entryKind ? { entryKind: args.entryKind } : {}),
     });
 
     await logActivity(ctx, {
@@ -89,6 +93,76 @@ export const addTransaction = mutation({
     });
 
     return txId;
+  },
+});
+
+export const createTransfer = mutation({
+  args: {
+    fromPaymentMethod: v.string(),
+    toPaymentMethod: v.string(),
+    amount: v.number(),
+    date: v.string(),
+    note: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUserId(ctx);
+    const fromPm = args.fromPaymentMethod.trim();
+    const toPm = args.toPaymentMethod.trim();
+    if (!fromPm || !toPm) {
+      throw new ConvexError("Source and destination wallets are required.");
+    }
+    if (fromPm.toLowerCase() === toPm.toLowerCase()) {
+      throw new ConvexError("Source and destination wallets must be different.");
+    }
+    if (args.amount <= 0 || args.amount > 999999.99) {
+      throw new ConvexError("Amount must be greater than 0 and up to 999,999.99");
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(args.date)) {
+      throw new ConvexError("Invalid date format. Expected YYYY-MM-DD");
+    }
+    const trimmedNote = args.note?.trim() || undefined;
+    if (trimmedNote && trimmedNote.length > 150) {
+      throw new ConvexError("Note cannot exceed 150 characters");
+    }
+
+    const transferGroupId = `tr_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+    const outflowId = await ctx.db.insert("transactions", {
+      userId,
+      type: "expense",
+      title: `Transfer to ${toPm}`,
+      amount: args.amount,
+      category: "Transfer",
+      paymentMethod: fromPm,
+      date: args.date,
+      note: trimmedNote,
+      entryKind: "transfer",
+      transferGroupId,
+      counterpartyPaymentMethod: toPm,
+    });
+
+    const inflowId = await ctx.db.insert("transactions", {
+      userId,
+      type: "income",
+      title: `Transfer from ${fromPm}`,
+      amount: args.amount,
+      category: "Transfer",
+      paymentMethod: toPm,
+      date: args.date,
+      note: trimmedNote,
+      entryKind: "transfer",
+      transferGroupId,
+      counterpartyPaymentMethod: fromPm,
+    });
+
+    await logActivity(ctx, {
+      userId,
+      entityType: "transaction",
+      action: "transfer",
+      summary: `Transferred ₱${args.amount.toLocaleString("en-PH")} from ${fromPm} to ${toPm}`,
+    });
+
+    return { transferGroupId, outflowId, inflowId };
   },
 });
 
@@ -113,6 +187,12 @@ export const updateTransaction = mutation({
     if (existing.goalId) {
       throw new ConvexError(
         "Goal-linked savings transactions are managed through Savings Goals."
+      );
+    }
+
+    if (existing.entryKind === "transfer" || existing.entryKind === "reconciliation") {
+      throw new ConvexError(
+        "Transfer and reconciliation entries cannot be edited directly. Delete and re-create if needed."
       );
     }
 
@@ -161,7 +241,19 @@ export const deleteTransaction = mutation({
       );
     }
 
-    await ctx.db.delete(args.id);
+    if (existing.transferGroupId) {
+      const pairedLegs = await ctx.db
+        .query("transactions")
+        .withIndex("by_user_and_transfer_group", (q) =>
+          q.eq("userId", userId).eq("transferGroupId", existing.transferGroupId)
+        )
+        .collect();
+      for (const leg of pairedLegs) {
+        await ctx.db.delete(leg._id);
+      }
+    } else {
+      await ctx.db.delete(args.id);
+    }
 
     await logActivity(ctx, {
       userId,
@@ -202,21 +294,47 @@ export const bulkDeleteTransactions = mutation({
       note?: string;
     }> = [];
 
+    const deletedIds = new Set<string>();
     for (const id of args.ids) {
+      if (deletedIds.has(String(id))) continue;
       const existing = await ctx.db.get(id);
       if (!existing || existing.userId !== userId || existing.goalId) {
         continue;
       }
-      await ctx.db.delete(id);
-      deletedSnapshots.push({
-        type: existing.type,
-        title: existing.title,
-        amount: existing.amount,
-        category: existing.category,
-        paymentMethod: existing.paymentMethod,
-        date: existing.date,
-        note: existing.note,
-      });
+      if (existing.transferGroupId) {
+        const pairedLegs = await ctx.db
+          .query("transactions")
+          .withIndex("by_user_and_transfer_group", (q) =>
+            q.eq("userId", userId).eq("transferGroupId", existing.transferGroupId)
+          )
+          .collect();
+        for (const leg of pairedLegs) {
+          if (deletedIds.has(String(leg._id))) continue;
+          await ctx.db.delete(leg._id);
+          deletedIds.add(String(leg._id));
+          deletedSnapshots.push({
+            type: leg.type,
+            title: leg.title,
+            amount: leg.amount,
+            category: leg.category,
+            paymentMethod: leg.paymentMethod,
+            date: leg.date,
+            note: leg.note,
+          });
+        }
+      } else {
+        await ctx.db.delete(id);
+        deletedIds.add(String(id));
+        deletedSnapshots.push({
+          type: existing.type,
+          title: existing.title,
+          amount: existing.amount,
+          category: existing.category,
+          paymentMethod: existing.paymentMethod,
+          date: existing.date,
+          note: existing.note,
+        });
+      }
     }
 
     if (deletedSnapshots.length > 0) {

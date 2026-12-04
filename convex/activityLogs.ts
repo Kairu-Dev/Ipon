@@ -13,7 +13,9 @@ export type ActivityEntityType =
   | "payment_method"
   | "settings"
   | "chat"
-  | "import";
+  | "import"
+  | "preset"
+  | "audit";
 
 export interface LogActivityInput {
   userId: Id<"users">;
@@ -55,7 +57,9 @@ export const getActivityHistory = query({
         v.literal("payment_method"),
         v.literal("settings"),
         v.literal("chat"),
-        v.literal("import")
+        v.literal("import"),
+        v.literal("preset"),
+        v.literal("audit")
       )
     ),
     paginationOpts: paginationOptsValidator,

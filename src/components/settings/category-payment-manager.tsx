@@ -6,7 +6,18 @@ import { api } from "@convex/_generated/api";
 import { Id } from "@convex/_generated/dataModel";
 import { ICON_MAP, CATEGORY_ICON_OPTIONS, IconKey } from "@/constants/icons";
 import { SETTINGS_STRINGS as t } from "@/locale/settings";
-import { Archive, RotateCcw, Trash2, Pencil, Plus, MoreHorizontal, Lock } from "lucide-react";
+import { Archive, RotateCcw, Trash2, Pencil, Plus, MoreHorizontal, Lock, Scale } from "lucide-react";
+import { formatCurrency } from "@/lib/formatters";
+import type { BucketKind } from "@/lib/budget-presets/types";
+
+const BUCKET_LABEL_MAP: Record<BucketKind, string> = {
+  need: "Need",
+  want: "Want",
+  save: "Save",
+  debt: "Debt",
+  sinking: "Sinking",
+  give: "Give",
+};
 
 export function CategoryPaymentManager() {
   const [catType, setCatType] = useState<"expense" | "income">("expense");
@@ -14,9 +25,11 @@ export function CategoryPaymentManager() {
     type: catType,
     includeArchived: true,
   });
-  const paymentMethods = useQuery(api.paymentMethods.list, {
+  const paymentMethodsWithBalances = useQuery(api.paymentMethods.listWithBalances, {
     includeArchived: true,
   });
+  const paymentMethods = paymentMethodsWithBalances?.wallets;
+  const totalWalletBalance = paymentMethodsWithBalances?.totalWalletBalance ?? 0;
 
   const createCategory = useMutation(api.categories.create);
   const updateCategory = useMutation(api.categories.update);
@@ -29,12 +42,15 @@ export function CategoryPaymentManager() {
   const archivePaymentMethod = useMutation(api.paymentMethods.archive);
   const restorePaymentMethod = useMutation(api.paymentMethods.restore);
   const removePaymentMethod = useMutation(api.paymentMethods.remove);
+  const setOpeningBalanceMutation = useMutation(api.paymentMethods.setOpeningBalance);
+  const reconcileBalanceMutation = useMutation(api.paymentMethods.reconcileBalance);
 
   // Add/Edit category form state
   const [editingCatId, setEditingCatId] = useState<Id<"categories"> | null>(null);
   const [catName, setCatName] = useState("");
   const [catIcon, setCatIcon] = useState<IconKey>("utensils");
   const [catDesc, setCatDesc] = useState("");
+  const [catBucket, setCatBucket] = useState<BucketKind>("want");
   const [isAddingCat, setIsAddingCat] = useState(false);
   const [catError, setCatError] = useState<string | null>(null);
 
@@ -51,7 +67,19 @@ export function CategoryPaymentManager() {
   const [editingPmId, setEditingPmId] = useState<Id<"paymentMethods"> | null>(null);
   const [editingPmName, setEditingPmName] = useState("");
   const [pmError, setPmError] = useState<string | null>(null);
+  const [pmSuccess, setPmSuccess] = useState<string | null>(null);
   const [showArchivedPms, setShowArchivedPms] = useState(false);
+
+  // Wallet opening balance & reconcile state
+  const [openingPmId, setOpeningPmId] = useState<Id<"paymentMethods"> | null>(null);
+  const [openingAmountInput, setOpeningAmountInput] = useState("");
+  const [openingDateInput, setOpeningDateInput] = useState("");
+  const [reconcilingPm, setReconcilingPm] = useState<{
+    _id: Id<"paymentMethods">;
+    name: string;
+    runningBalance: number;
+  } | null>(null);
+  const [actualBalanceInput, setActualBalanceInput] = useState("");
 
   const activeCategories = (categories ?? []).filter((c) => !c.archivedAt);
   const archivedCategories = (categories ?? []).filter((c) => Boolean(c.archivedAt));
@@ -73,6 +101,7 @@ export function CategoryPaymentManager() {
           name: trimmed,
           icon: catIcon,
           description: catDesc || undefined,
+          ...(catType === "expense" ? { bucket: catBucket } : {}),
         });
         setEditingCatId(null);
       } else {
@@ -81,11 +110,13 @@ export function CategoryPaymentManager() {
           type: catType,
           icon: catIcon,
           description: catDesc || undefined,
+          ...(catType === "expense" ? { bucket: catBucket } : {}),
         });
         setIsAddingCat(false);
       }
       setCatName("");
       setCatDesc("");
+      setCatBucket("want");
     } catch (err) {
       setCatError(err instanceof Error ? err.message : "Failed to save category.");
     }
@@ -167,6 +198,7 @@ export function CategoryPaymentManager() {
                 setEditingCatId(null);
                 setCatName("");
                 setCatDesc("");
+                setCatBucket("want");
                 setCatError(null);
               }}
               className="min-h-11 px-3 py-2 rounded-xl bg-primary text-on-primary font-label-xs flex items-center gap-1 hover:bg-primary-container"
@@ -190,7 +222,7 @@ export function CategoryPaymentManager() {
                 onChange={(e) => setCatName(e.target.value)}
                 placeholder="Category name"
                 aria-label="Category name"
-                className="min-h-11 px-3 py-2 bg-white border border-outline-variant rounded-lg font-body-sm text-on-surface"
+                className="min-h-11 px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-on-surface"
               />
               <input
                 type="text"
@@ -198,9 +230,31 @@ export function CategoryPaymentManager() {
                 onChange={(e) => setCatDesc(e.target.value)}
                 placeholder="Description (optional)"
                 aria-label="Category description"
-                className="min-h-11 px-3 py-2 bg-white border border-outline-variant rounded-lg font-body-sm text-on-surface"
+                className="min-h-11 px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-on-surface"
               />
             </div>
+            {catType === "expense" && (
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                <label
+                  htmlFor="category-bucket-select"
+                  className="font-label-xs text-on-surface shrink-0"
+                >
+                  {t.LABEL_CATEGORY_BUCKET}
+                </label>
+                <select
+                  id="category-bucket-select"
+                  value={catBucket}
+                  onChange={(e) => setCatBucket(e.target.value as BucketKind)}
+                  className="min-h-11 px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-on-surface sm:max-w-xs"
+                >
+                  {t.BUCKET_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="flex flex-wrap gap-1.5">
               {CATEGORY_ICON_OPTIONS.map((opt) => {
                 const OptIcon = ICON_MAP[opt.value];
@@ -213,7 +267,7 @@ export function CategoryPaymentManager() {
                     className={`w-9 h-9 rounded-lg flex items-center justify-center border ${
                       catIcon === opt.value
                         ? "border-primary bg-primary/15 text-primary"
-                        : "border-transparent bg-white text-on-surface-variant"
+                        : "border-transparent bg-surface-container-lowest text-on-surface-variant"
                     }`}
                   >
                     <OptIcon className="w-4 h-4" />
@@ -257,7 +311,7 @@ export function CategoryPaymentManager() {
                 id="reassign-select"
                 value={reassignCatTarget}
                 onChange={(e) => setReassignCatTarget(e.target.value)}
-                className="min-h-11 px-3 py-1.5 bg-white border border-outline-variant rounded-lg font-body-sm text-on-surface"
+                className="min-h-11 px-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-on-surface"
               >
                 <option value="Uncategorized">Uncategorized</option>
                 {activeCategories
@@ -314,8 +368,13 @@ export function CategoryPaymentManager() {
                     <Icon className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="font-label-md text-on-surface truncate">{cat.name}</span>
+                      {catType === "expense" && cat.bucket && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-tertiary-fixed/60 text-on-surface font-label-xs text-[10px]">
+                          {BUCKET_LABEL_MAP[cat.bucket as BucketKind] ?? cat.bucket}
+                        </span>
+                      )}
                       {isSystem && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-xs text-[10px]">
                           <Lock className="w-2.5 h-2.5" />
@@ -340,6 +399,7 @@ export function CategoryPaymentManager() {
                         setCatName(cat.name);
                         setCatIcon((cat.icon as IconKey) || "utensils");
                         setCatDesc(cat.description || "");
+                        setCatBucket((cat.bucket as BucketKind) || "want");
                       }}
                       className="min-w-11 min-h-11 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-primary hover:bg-surface-container-low"
                     >
@@ -404,13 +464,26 @@ export function CategoryPaymentManager() {
 
       {/* Payment Methods Section */}
       <div className="bg-surface-container-lowest border border-outline-variant/30 rounded-2xl p-5 space-y-4">
-        <div>
-          <h2 className="font-h2 text-lg font-bold text-on-surface">{t.MANAGER_WALLETS_TITLE}</h2>
-          <p className="text-secondary text-sm">{t.MANAGER_WALLETS_SUBTITLE}</p>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="font-h2 text-lg font-bold text-on-surface">{t.MANAGER_WALLETS_TITLE}</h2>
+            <p className="text-secondary text-sm">{t.MANAGER_WALLETS_SUBTITLE}</p>
+          </div>
+          <div className="px-3.5 py-2 rounded-xl bg-surface-container-low border border-outline-variant/40 text-right">
+            <p className="font-label-xs text-[11px] text-on-surface-variant uppercase tracking-wider">
+              {t.WALLET_TOTAL_LABEL}
+            </p>
+            <p className="font-currency text-lg font-bold text-primary tabular-nums">
+              {formatCurrency(totalWalletBalance, { showDecimals: true })}
+            </p>
+          </div>
         </div>
 
         {pmError && (
           <p className="text-error font-body-sm bg-error-container/30 px-3 py-2 rounded-lg">{pmError}</p>
+        )}
+        {pmSuccess && (
+          <p className="text-primary font-body-sm bg-primary/10 border border-primary/25 px-3 py-2 rounded-lg">{pmSuccess}</p>
         )}
 
         <div className="flex gap-2">
@@ -432,76 +505,271 @@ export function CategoryPaymentManager() {
           </button>
         </div>
 
+        {reconcilingPm && (
+          <div className="p-4 rounded-xl bg-surface-container-low border border-outline-variant/60 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-label-md text-on-surface">
+                {t.RECONCILE_TITLE.replace("{name}", reconcilingPm.name)}
+              </h3>
+              <span className="font-body-sm text-xs text-on-surface-variant tabular-nums">
+                {t.RECONCILE_CURRENT.replace(
+                  "{amount}",
+                  formatCurrency(reconcilingPm.runningBalance, { showDecimals: true })
+                )}
+              </span>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                value={actualBalanceInput}
+                onChange={(e) => setActualBalanceInput(e.target.value)}
+                aria-label={t.RECONCILE_ACTUAL_LABEL}
+                placeholder={t.RECONCILE_ACTUAL_LABEL}
+                className="flex-1 min-h-11 px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-on-surface tabular-nums"
+              />
+              <button
+                type="button"
+                onClick={async () => {
+                  setPmError(null);
+                  setPmSuccess(null);
+                  const parsed = parseFloat(actualBalanceInput);
+                  if (!Number.isFinite(parsed)) {
+                    setPmError("Enter a valid actual balance.");
+                    return;
+                  }
+                  try {
+                    const res = await reconcileBalanceMutation({
+                      id: reconcilingPm._id,
+                      actualBalance: parsed,
+                    });
+                    if (!res.reconciled) {
+                      setPmSuccess(t.RECONCILE_ALREADY_MATCHED.replace("{name}", reconcilingPm.name));
+                    } else {
+                      const sign = res.delta > 0 ? "+" : "-";
+                      setPmSuccess(
+                        t.RECONCILE_SUCCESS.replace("{name}", reconcilingPm.name).replace(
+                          "{delta}",
+                          `${sign}₱${Math.abs(res.delta).toLocaleString("en-PH")}`
+                        )
+                      );
+                    }
+                    setReconcilingPm(null);
+                  } catch (err) {
+                    setPmError(err instanceof Error ? err.message : "Failed to reconcile balance.");
+                  }
+                }}
+                className="min-h-11 px-4 rounded-lg bg-primary text-on-primary font-label-xs"
+              >
+                {t.RECONCILE_CONFIRM}
+              </button>
+              <button
+                type="button"
+                onClick={() => setReconcilingPm(null)}
+                className="min-h-11 px-3 rounded-lg border border-outline-variant font-label-xs text-on-surface-variant"
+              >
+                {t.BTN_CANCEL}
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="divide-y divide-outline-variant/25 border border-outline-variant/30 rounded-xl overflow-hidden">
           {activePms.map((pm) => {
             const isSystem = Boolean(pm.isProtected);
             const isEditing = editingPmId === pm._id;
+            const isEditingOpening = openingPmId === pm._id;
+            const isPersisted = !String(pm._id).startsWith("default_pm_");
             return (
-              <div key={String(pm._id)} className="flex items-center justify-between px-4 py-2.5">
-                {isEditing ? (
-                  <div className="flex items-center gap-2 flex-1">
-                    <input
-                      type="text"
-                      value={editingPmName}
-                      onChange={(e) => setEditingPmName(e.target.value)}
-                      aria-label="Edit payment method name"
-                      className="min-h-9 px-2.5 py-1 bg-white border border-outline-variant rounded-lg font-body-sm"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => void handleSaveEditPm(pm._id)}
-                      className="min-h-9 px-3 rounded-lg bg-primary text-on-primary font-label-xs"
-                    >
-                      {t.BTN_SAVE}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditingPmId(null)}
-                      className="min-h-9 px-2 rounded-lg font-label-xs text-on-surface-variant"
-                    >
-                      {t.BTN_CANCEL}
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2">
-                    <span className="font-label-md text-on-surface">{pm.name}</span>
-                    {isSystem && (
-                      <span className="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-xs text-[10px]">
-                        {t.LABEL_PROTECTED}
-                      </span>
-                    )}
-                  </div>
-                )}
+              <div key={String(pm._id)} className="px-4 py-3 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {isEditing ? (
+                    <div className="flex items-center gap-2 flex-1">
+                      <input
+                        type="text"
+                        value={editingPmName}
+                        onChange={(e) => setEditingPmName(e.target.value)}
+                        aria-label="Edit payment method name"
+                        className="min-h-11 px-2.5 py-1 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handleSaveEditPm(pm._id)}
+                        className="min-h-11 px-3 rounded-lg bg-primary text-on-primary font-label-xs"
+                      >
+                        {t.BTN_SAVE}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingPmId(null)}
+                        className="min-h-11 px-2 rounded-lg font-label-xs text-on-surface-variant"
+                      >
+                        {t.BTN_CANCEL}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-label-md text-on-surface">{pm.name}</span>
+                        {isSystem && (
+                          <span className="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-xs text-[10px]">
+                            {t.LABEL_PROTECTED}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-on-surface-variant tabular-nums mt-0.5">
+                        <span>
+                          {t.WALLET_RUNNING_LABEL}:{" "}
+                          <strong className="text-on-surface">
+                            {formatCurrency(pm.runningBalance ?? 0, { showDecimals: true })}
+                          </strong>
+                        </span>
+                        <span>
+                          {t.WALLET_OPENING_LABEL}:{" "}
+                          {formatCurrency(pm.openingBalance ?? 0, { showDecimals: true })}
+                          {pm.openingBalanceDate ? ` (${pm.openingBalanceDate})` : ""}
+                        </span>
+                      </div>
+                    </div>
+                  )}
 
-                {!isSystem && !isEditing && (
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      aria-label={`Edit ${pm.name}`}
-                      onClick={() => {
-                        setEditingPmId(pm._id);
-                        setEditingPmName(pm.name);
-                      }}
-                      className="min-w-11 min-h-11 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-primary"
-                    >
-                      <Pencil className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Archive ${pm.name}`}
-                      onClick={() => void archivePaymentMethod({ id: pm._id })}
-                      className="min-w-11 min-h-11 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-amber-600"
-                    >
-                      <Archive className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Delete ${pm.name}`}
-                      onClick={() => void removePaymentMethod({ id: pm._id, reassignTo: "Others" })}
-                      className="min-w-11 min-h-11 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-error"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                  {!isEditing && (
+                    <div className="flex flex-wrap items-center gap-1">
+                      {isPersisted && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpeningPmId(isEditingOpening ? null : pm._id);
+                              setOpeningAmountInput(String(pm.openingBalance ?? 0));
+                              setOpeningDateInput(pm.openingBalanceDate ?? "");
+                              setReconcilingPm(null);
+                              setPmError(null);
+                              setPmSuccess(null);
+                            }}
+                            className="min-h-11 px-2.5 rounded-lg border border-outline-variant/50 text-on-surface-variant hover:text-primary font-label-xs text-xs"
+                          >
+                            {t.BTN_SET_OPENING}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setReconcilingPm({
+                                _id: pm._id,
+                                name: pm.name,
+                                runningBalance: pm.runningBalance ?? 0,
+                              });
+                              setActualBalanceInput(String(pm.runningBalance ?? 0));
+                              setOpeningPmId(null);
+                              setPmError(null);
+                              setPmSuccess(null);
+                            }}
+                            className="min-h-11 px-2.5 rounded-lg border border-outline-variant/50 text-on-surface-variant hover:text-primary font-label-xs text-xs flex items-center gap-1"
+                          >
+                            <Scale className="w-3.5 h-3.5" />
+                            {t.BTN_RECONCILE}
+                          </button>
+                        </>
+                      )}
+                      {!isSystem && (
+                        <>
+                          <button
+                            type="button"
+                            aria-label={`Edit ${pm.name}`}
+                            onClick={() => {
+                              setEditingPmId(pm._id);
+                              setEditingPmName(pm.name);
+                            }}
+                            className="min-w-11 min-h-11 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-primary"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Archive ${pm.name}`}
+                            onClick={() => void archivePaymentMethod({ id: pm._id })}
+                            className="min-w-11 min-h-11 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-amber-600"
+                          >
+                            <Archive className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Delete ${pm.name}`}
+                            onClick={() => void removePaymentMethod({ id: pm._id, reassignTo: "Others" })}
+                            className="min-w-11 min-h-11 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-error"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {isEditingOpening && (
+                  <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant/40 flex flex-col sm:flex-row gap-2 items-stretch sm:items-end">
+                    <div className="flex-1 space-y-1">
+                      <label className="font-label-xs text-[11px] text-on-surface-variant">
+                        {t.OPENING_BALANCE_LABEL}
+                      </label>
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        step="0.01"
+                        value={openingAmountInput}
+                        onChange={(e) => setOpeningAmountInput(e.target.value)}
+                        aria-label={`${pm.name} opening balance`}
+                        className="w-full min-h-11 px-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-on-surface tabular-nums"
+                      />
+                    </div>
+                    <div className="flex-1 space-y-1">
+                      <label className="font-label-xs text-[11px] text-on-surface-variant">
+                        {t.OPENING_DATE_LABEL}
+                      </label>
+                      <input
+                        type="date"
+                        value={openingDateInput}
+                        onChange={(e) => setOpeningDateInput(e.target.value)}
+                        aria-label={`${pm.name} opening date`}
+                        className="w-full min-h-11 px-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-on-surface"
+                      />
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setPmError(null);
+                          setPmSuccess(null);
+                          const parsed = parseFloat(openingAmountInput);
+                          if (!Number.isFinite(parsed)) {
+                            setPmError("Opening balance must be a valid number.");
+                            return;
+                          }
+                          try {
+                            await setOpeningBalanceMutation({
+                              id: pm._id,
+                              openingBalance: parsed,
+                              openingBalanceDate: openingDateInput || undefined,
+                            });
+                            setPmSuccess(t.OPENING_SAVED.replace("{name}", pm.name));
+                            setOpeningPmId(null);
+                          } catch (err) {
+                            setPmError(err instanceof Error ? err.message : "Failed to save opening balance.");
+                          }
+                        }}
+                        className="min-h-11 px-4 rounded-lg bg-primary text-on-primary font-label-xs"
+                      >
+                        {t.BTN_SAVE}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setOpeningPmId(null)}
+                        className="min-h-11 px-3 rounded-lg border border-outline-variant font-label-xs text-on-surface-variant"
+                      >
+                        {t.BTN_CANCEL}
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>

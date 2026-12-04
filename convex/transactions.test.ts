@@ -2,6 +2,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import {
   addTransaction,
+  createTransfer,
   updateTransaction,
   deleteTransaction,
   bulkDeleteTransactions,
@@ -345,5 +346,70 @@ describe("convex/transactions", () => {
     expect(res.deletedSnapshots).toHaveLength(2);
     expect(ctx.db.tables.transactions).toHaveLength(1);
     expect(ctx.db.tables.transactions[0]._id).toBe(goalTxId);
+  });
+
+  it("creates paired transfer legs excluded from getTotals and deletes both legs atomically", async () => {
+    await getHandler(addTransaction)(ctx as any, {
+      type: "income",
+      title: "Salary",
+      amount: 20000,
+      category: "Salary",
+      paymentMethod: "Bank Transfer",
+      date: "2026-11-01",
+    });
+
+    await getHandler(addTransaction)(ctx as any, {
+      type: "income",
+      title: "Starting Balance (Statement Carry-Over)",
+      amount: 5000,
+      category: "Other Income",
+      paymentMethod: "GCash",
+      date: "2026-11-01",
+      entryKind: "opening_balance",
+    });
+
+    const transfer = await getHandler(createTransfer)(ctx as any, {
+      fromPaymentMethod: "Cash",
+      toPaymentMethod: "GCash",
+      amount: 2000,
+      date: "2026-11-15",
+      note: "Cash-in",
+    });
+
+    expect(transfer.transferGroupId).toBeTruthy();
+
+    const totals = await getHandler(getTotals)(ctx as any, { month: "2026-11" });
+    expect(totals.totalIncome).toBe(20000);
+    expect(totals.totalExpenses).toBe(0);
+
+    // Same-wallet transfer must be rejected
+    await expect(
+      getHandler(createTransfer)(ctx as any, {
+        fromPaymentMethod: "GCash",
+        toPaymentMethod: "GCash",
+        amount: 500,
+        date: "2026-11-15",
+      })
+    ).rejects.toThrow(/different/i);
+
+    // Editing a transfer leg directly is blocked
+    await expect(
+      getHandler(updateTransaction)(ctx as any, {
+        id: transfer.outflowId,
+        type: "expense",
+        title: "Hack",
+        amount: 100,
+        category: "Transfer",
+        paymentMethod: "Cash",
+        date: "2026-11-15",
+      })
+    ).rejects.toThrow(/transfer/i);
+
+    // Deleting one leg deletes both paired legs
+    await getHandler(deleteTransaction)(ctx as any, { id: transfer.outflowId });
+    const remainingTransfers = ctx.db.tables.transactions.filter(
+      (t) => t.entryKind === "transfer"
+    );
+    expect(remainingTransfers).toHaveLength(0);
   });
 });

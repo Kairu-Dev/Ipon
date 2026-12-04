@@ -9,6 +9,9 @@ import { SAVINGS_CATEGORY } from "./constants";
 import { askGeminiChat } from "./lib/gemini/chat";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, PAYMENT_METHODS } from "@/constants/transactions";
 import { logActivity } from "./activityLogs";
+import { calculateMonthlyTotals } from "../src/lib/finance/transactions";
+import { calculateSafeToSpendPerDay } from "../src/lib/finance/reports";
+import { calculateWalletBalances } from "../src/lib/finance/wallets";
 
 // ---------------------------------------------------------------------------
 // Public query — used by the UI to render chat history
@@ -53,7 +56,8 @@ export const getContextForAI = internalQuery({
   args: { userId: v.id("users"), month: v.string() },
   handler: async (ctx, args) => {
     // Fetch real data in parallel (including user's custom categories & payment methods)
-    const [transactions, budgets, goals, userCategories, userPaymentMethods] = await Promise.all([
+    const [userDoc, transactions, allTransactions, budgets, goals, userCategories, userPaymentMethods] = await Promise.all([
+      ctx.db.get(args.userId),
       ctx.db
         .query("transactions")
         .withIndex("by_user_and_date", (q) =>
@@ -61,6 +65,10 @@ export const getContextForAI = internalQuery({
            .gte("date", `${args.month}-01`)
            .lte("date", `${args.month}-31`)
         )
+        .collect(),
+      ctx.db
+        .query("transactions")
+        .withIndex("by_user", (q) => q.eq("userId", args.userId))
         .collect(),
       ctx.db
         .query("budgets")
@@ -88,25 +96,40 @@ export const getContextForAI = internalQuery({
     const activeIncomeCategories = userCategories
       .filter((c) => !c.archivedAt && c.type === "income")
       .map((c) => c.name);
-    const activePaymentMethods = userPaymentMethods
-      .filter((m) => !m.archivedAt && m.name !== "Main Savings")
-      .map((m) => m.name);
+    const activeWallets = userPaymentMethods.filter(
+      (m) => !m.archivedAt && m.name !== "Main Savings"
+    );
+    const activePaymentMethods = activeWallets.map((m) => m.name);
 
-    // Compute totals (exclude Savings from expenses — those are goal contributions)
-    let totalIncome = 0;
-    let totalExpenses = 0;
-    for (const tx of transactions) {
-      if (tx.type === "income") totalIncome += tx.amount;
-      if (tx.type === "expense" && tx.category !== SAVINGS_CATEGORY) totalExpenses += tx.amount;
-    }
+    const monthlyTotals = calculateMonthlyTotals(transactions);
+    const categoryTotals = monthlyTotals.spentByCategory;
 
-    // Spending by category for the prompt
-    const categoryTotals: Record<string, number> = {};
-    for (const tx of transactions) {
-      if (tx.type === "expense" && tx.category !== SAVINGS_CATEGORY) {
-        categoryTotals[tx.category] = (categoryTotals[tx.category] || 0) + tx.amount;
-      }
-    }
+    const phtToday = new Date(Date.now() + 8 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    const { safeToSpendPerDay, daysLeft } = calculateSafeToSpendPerDay({
+      totalIncome: monthlyTotals.totalIncome,
+      totalExpenses: monthlyTotals.totalExpenses,
+      totalSaved: monthlyTotals.totalSaved,
+      paydayCycle: userDoc?.paydayCycle,
+      referenceDate: phtToday,
+    });
+
+    const walletSummary = calculateWalletBalances(
+      activeWallets.map((w) => ({
+        name: w.name,
+        openingBalance: w.openingBalance,
+        openingBalanceDate: w.openingBalanceDate,
+      })),
+      allTransactions.map((t) => ({
+        type: t.type,
+        amount: t.amount,
+        paymentMethod: t.paymentMethod,
+        date: t.date,
+        category: t.category,
+        entryKind: t.entryKind,
+      }))
+    );
 
     // Top spending categories sorted descending
     const topCategories = Object.entries(categoryTotals)
@@ -116,10 +139,18 @@ export const getContextForAI = internalQuery({
 
     return {
       totals: {
-        totalIncome,
-        totalExpenses,
-        remainingBalance: totalIncome - totalExpenses,
+        totalIncome: monthlyTotals.totalIncome,
+        totalExpenses: monthlyTotals.totalExpenses,
+        totalSaved: monthlyTotals.totalSaved,
+        remainingBalance: monthlyTotals.remainingBalance,
       },
+      plannedNetIncome: userDoc?.plannedNetIncome,
+      safeToSpendPerDay,
+      daysLeft,
+      walletBalances: activeWallets.map((w) => ({
+        name: w.name,
+        runningBalance: walletSummary.byWallet[w.name]?.runningBalance ?? 0,
+      })),
       topCategories,
       budgets: budgets.map((b) => ({
         category: b.category,
@@ -249,7 +280,11 @@ const CHAT_TOOLS = [{
 // Build the system prompt with real financial context
 // ---------------------------------------------------------------------------
 function buildChatSystemPrompt(contextData: {
-  totals: { totalIncome: number; totalExpenses: number; remainingBalance: number };
+  totals: { totalIncome: number; totalExpenses: number; totalSaved?: number; remainingBalance: number };
+  plannedNetIncome?: number;
+  safeToSpendPerDay?: number;
+  daysLeft?: number;
+  walletBalances?: { name: string; runningBalance: number }[];
   topCategories: string[];
   budgets: { category: string; limit: number; spent: number }[];
   goals: { _id: string; name: string; target: number; saved: number; deadline: string }[];
@@ -280,7 +315,9 @@ You have access to the user's real financial data provided below.
 Today's Date (Philippine Time, YYYY-MM-DD): ${phtDateIso} (${phtNow.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone: "UTC" })})
 Total Income this month: ₱${contextData.totals.totalIncome.toLocaleString()}
 Total Expenses this month: ₱${contextData.totals.totalExpenses.toLocaleString()}
+Total Saved this month: ₱${(contextData.totals.totalSaved ?? 0).toLocaleString()}
 Remaining Balance: ₱${contextData.totals.remainingBalance.toLocaleString()}
+${contextData.plannedNetIncome ? `Planned Monthly Net Income: ₱${contextData.plannedNetIncome.toLocaleString()}\n` : ""}${contextData.safeToSpendPerDay !== undefined ? `Safe to Spend per day: ₱${contextData.safeToSpendPerDay.toLocaleString()} (${contextData.daysLeft ?? 1} days left in cycle)\n` : ""}${contextData.walletBalances && contextData.walletBalances.length > 0 ? `Wallet Balances: ${contextData.walletBalances.map((w) => `${w.name}: ₱${w.runningBalance.toLocaleString()}`).join(", ")}\n` : ""}
 
 Budget limits:
 ${contextData.budgets.length > 0

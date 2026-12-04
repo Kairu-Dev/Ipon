@@ -1,7 +1,9 @@
 // src/lib/sound-effects.ts
 // Lightweight, zero-asset Web Audio API synthesizer providing strictly TWO tactile sound types:
-// 1. "tick" — Subtle, soft high-frequency micro-tick for hovers, slice inspection, and drag pickup.
-// 2. "pop"  — Warm, resonant tactile pop for clicks, drops, toggles, and action confirmations.
+// 1. "tick" — Micro-interaction hover/drag feedback.
+// 2. "pop"  — Action confirmation, toggle, and drop feedback.
+// Automatically adapts its timbre when the "charlotte" (Hoshinoumi Horizon) theme is active,
+// shifting from crisp percussive ticks to soft felt-piano / Kimi no Moji acoustic fifth harmonics.
 
 export type SoundEffectType = "tick" | "pop";
 
@@ -28,6 +30,11 @@ function getAudioContext(): AudioContext | null {
   } catch {
     return null;
   }
+}
+
+function isCharlotteThemeActive(): boolean {
+  if (typeof document === "undefined") return false;
+  return document.documentElement.getAttribute("data-theme") === "charlotte";
 }
 
 export function isSoundMuted(): boolean {
@@ -75,11 +82,63 @@ export function playUiSound(type: SoundEffectType): boolean {
     }
 
     const now = ctx.currentTime;
+    const isCharlotte = isCharlotteThemeActive();
+
+    if (isCharlotte) {
+      if (type === "tick") {
+        // Charlotte "Morning / Fallin'" crystalline harmonic whisper (D5 -> A5 gentle shimmer)
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(587.33, now);
+        osc.frequency.exponentialRampToValueAtTime(880, now + 0.032);
+
+        gain.gain.setValueAtTime(0.026, now);
+        gain.gain.exponentialRampToValueAtTime(0.0006, now + 0.036);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.038);
+      } else {
+        // Charlotte "Kimi no Moji" warm acoustic fifth dyad (A4 440Hz + E5 659.25Hz)
+        const rootOsc = ctx.createOscillator();
+        const fifthOsc = ctx.createOscillator();
+        const rootGain = ctx.createGain();
+        const fifthGain = ctx.createGain();
+
+        rootOsc.type = "triangle";
+        rootOsc.frequency.setValueAtTime(440, now);
+        rootOsc.frequency.exponentialRampToValueAtTime(440, now + 0.085);
+
+        fifthOsc.type = "sine";
+        fifthOsc.frequency.setValueAtTime(659.25, now);
+        fifthOsc.frequency.exponentialRampToValueAtTime(659.25, now + 0.075);
+
+        rootGain.gain.setValueAtTime(0.06, now);
+        rootGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.09);
+
+        fifthGain.gain.setValueAtTime(0.032, now);
+        fifthGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.08);
+
+        rootOsc.connect(rootGain);
+        rootGain.connect(ctx.destination);
+        fifthOsc.connect(fifthGain);
+        fifthGain.connect(ctx.destination);
+
+        rootOsc.start(now);
+        fifthOsc.start(now);
+        rootOsc.stop(now + 0.095);
+        fifthOsc.stop(now + 0.085);
+      }
+      return true;
+    }
+
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
 
     if (type === "tick") {
-      // Type 1: Soft Apple-Watch crown micro-tick (short sine pitch drop)
+      // Classic Type 1: Soft Apple-Watch crown micro-tick (short sine pitch drop)
       osc.type = "sine";
       osc.frequency.setValueAtTime(1150, now);
       osc.frequency.exponentialRampToValueAtTime(520, now + 0.022);
@@ -92,7 +151,7 @@ export function playUiSound(type: SoundEffectType): boolean {
       osc.start(now);
       osc.stop(now + 0.024);
     } else {
-      // Type 2: Warm tactile pop for clicks, drag drops, and confirmations
+      // Classic Type 2: Warm tactile pop for clicks, drag drops, and confirmations
       osc.type = "triangle";
       osc.frequency.setValueAtTime(340, now);
       osc.frequency.exponentialRampToValueAtTime(640, now + 0.055);

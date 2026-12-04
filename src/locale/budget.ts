@@ -6,6 +6,8 @@ export const BUDGET_STRINGS = {
   // Page header
   PAGE_TITLE: "Budget Setup",
   PAGE_SUBTITLE: "Limits save automatically as you edit.",
+  BTN_BROWSE_PRESETS: "Browse Presets",
+  ACTIVE_PRESET_LABEL: "Active plan",
   BTN_COPY_LAST_MONTH: "Copy last month",
   BTN_COPYING_LAST_MONTH: "Copying…",
 
@@ -21,6 +23,9 @@ export const BUDGET_STRINGS = {
   INCOME_UNALLOCATED_SUFFIX: "unallocated funds",
   INCOME_ON_TRACK: "On Track",
   INCOME_OVER_ALLOCATED: "Over Allocated",
+  INCOME_BASIS_PLANNED: "Based on Planned Net Income",
+  INCOME_BASIS_LOGGED: "Based on Logged Income",
+  INCOME_SET_PLANNED_HINT: "Set planned net income in Settings",
 
   // Category rows & groups
   CATEGORIES_HEADING: "Budgeted Categories",

@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, beforeEach } from "vitest";
-import { undoAction, UNDO_WINDOW_MS } from "./chat";
+import { undoAction, UNDO_WINDOW_MS, getContextForAI } from "./chat";
 import { normalizeChatHistory } from "./lib/gemini/chat";
 
 function createMockCtx(clerkId = "clerk_user_1") {
@@ -57,14 +57,29 @@ function createMockCtx(clerkId = "clerk_user_1") {
         withIndex: (_indexName: string, fn?: (q: any) => any) => {
           if (fn) {
             const filters: Array<[string, any]> = [];
+            const gtes: Array<[string, any]> = [];
+            const ltes: Array<[string, any]> = [];
             const qObj = {
               eq: (field: string, val: any) => {
                 filters.push([field, val]);
                 return qObj;
               },
+              gte: (field: string, val: any) => {
+                gtes.push([field, val]);
+                return qObj;
+              },
+              lte: (field: string, val: any) => {
+                ltes.push([field, val]);
+                return qObj;
+              },
             };
             fn(qObj);
-            rows = rows.filter((r) => filters.every(([k, v]) => r[k] === v));
+            rows = rows.filter(
+              (r) =>
+                filters.every(([k, v]) => r[k] === v) &&
+                gtes.every(([k, v]) => r[k] >= v) &&
+                ltes.every(([k, v]) => r[k] <= v)
+            );
           }
           return chain;
         },
@@ -207,5 +222,30 @@ describe("convex/chat undoAction", () => {
     expect(normalized[1].role).toBe("model");
     expect(normalized[1].parts[0].text).toContain("Done! ₱200 logged.");
     expect(normalized[1].parts[0].text).not.toContain("|||GOAL_PROGRESS|||");
+  });
+
+  it("getContextForAI excludes transfer/opening_balance entries and includes plannedNetIncome and walletBalances", async () => {
+    const ctx = createMockCtx();
+    ctx.db.tables.users[0].plannedNetIncome = 45000;
+    ctx.db.tables.users[0].paydayCycle = "1st & 15th";
+    ctx.db.tables.categories = [];
+    ctx.db.tables.paymentMethods = [
+      { _id: "pm_1", userId: "users_1", name: "GCash", openingBalance: 5000, isDefault: true },
+    ];
+    ctx.db.tables.transactions = [
+      { _id: "tx_1", userId: "users_1", type: "income", title: "Salary", amount: 22500, category: "Salary", paymentMethod: "GCash", date: "2026-11-05" },
+      { _id: "tx_2", userId: "users_1", type: "income", title: "Transfer In", amount: 3000, category: "Transfer", paymentMethod: "GCash", date: "2026-11-06", entryKind: "transfer" },
+      { _id: "tx_3", userId: "users_1", type: "expense", title: "Lunch", amount: 500, category: "Food & Dining", paymentMethod: "GCash", date: "2026-11-07" },
+    ];
+
+    const aiCtx = await getHandler(getContextForAI)(ctx as any, {
+      userId: "users_1",
+      month: "2026-11",
+    });
+
+    expect(aiCtx.totals.totalIncome).toBe(22500);
+    expect(aiCtx.totals.totalExpenses).toBe(500);
+    expect(aiCtx.plannedNetIncome).toBe(45000);
+    expect(aiCtx.walletBalances).toEqual([{ name: "GCash", runningBalance: 30000 }]);
   });
 });

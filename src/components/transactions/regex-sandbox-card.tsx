@@ -188,7 +188,7 @@ export function RegexSandboxCard({
                           <option
                             key={opt.type}
                             value={opt.type}
-                            className="text-on-surface bg-white normal-case"
+                            className="text-on-surface bg-surface-container-lowest normal-case"
                           >
                             [{opt.label}]
                           </option>
@@ -225,7 +225,7 @@ export function RegexSandboxCard({
                   title: e.target.value,
                 })
               }
-              className="w-full min-h-10 px-2.5 py-1.5 bg-white border border-outline-variant rounded-lg font-body-sm text-xs text-on-surface"
+              className="w-full min-h-10 px-2.5 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-xs text-on-surface"
             />
             <input
               type="number"
@@ -239,7 +239,7 @@ export function RegexSandboxCard({
                   amount: parseFloat(e.target.value) || 0,
                 })
               }
-              className="w-full min-h-10 px-2.5 py-1.5 bg-white border border-outline-variant rounded-lg font-body-sm text-xs text-on-surface"
+              className="w-full min-h-10 px-2.5 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-xs text-on-surface"
             />
             <select
               aria-label="Preview row category"
@@ -250,7 +250,7 @@ export function RegexSandboxCard({
                   category: e.target.value,
                 })
               }
-              className="w-full min-h-10 px-2 py-1.5 bg-white border border-outline-variant rounded-lg font-body-sm text-xs text-on-surface"
+              className="w-full min-h-10 px-2 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-xs text-on-surface"
             >
               <option value="">{t.PLACEHOLDER_SELECT}</option>
               {categories.map((c) => (
@@ -299,7 +299,7 @@ export function RegexSandboxCard({
               variant="outline"
               size="sm"
               onClick={onSavePresetClick}
-              className="min-h-10 h-10 px-3 rounded-lg bg-white border-outline-variant text-on-surface font-label-xs text-xs hover:bg-surface-container-low flex-1 sm:flex-initial"
+              className="min-h-10 h-10 px-3 rounded-lg bg-surface-container-lowest border-outline-variant text-on-surface font-label-xs text-xs hover:bg-surface-container-low flex-1 sm:flex-initial"
             >
               {t.BTN_SAVE_AS_PRESET}
             </Button>
