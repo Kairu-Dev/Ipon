@@ -3,7 +3,14 @@ export const dashboardLocale = {
     totalIncome: "Total Income",
     totalExpenses: "Total Expenses",
     remainingBalance: "Remaining Balance",
-    safeToSpend: "Safe to spend this week",
+    safeToSpend: "Safe to spend / day",
+    daysLeftInCycle: "{days} day(s) left in cycle",
+    noMonthlyIncomeHint:
+      "Log this month's income to calculate Remaining Balance & Safe to Spend.",
+    totalWalletBalance: "Total across wallets",
+    walletBalancesTitle: "Wallet Balances",
+    manageWallets: "Manage wallets",
+    walletBalancesEmpty: "No starting wallet balances yet. Add them in Settings.",
     vsLastMonth: "vs last month",
     noComparison: "No comparison yet — keep tracking!",
   },
@@ -16,7 +23,7 @@ export const dashboardLocale = {
     remainingBalance:
       "Your total income minus total expenses this month. This is how much you have left to work with.",
     safeToSpend:
-      "Your remaining balance divided by the weeks left this month — a rough weekly spending guide to avoid running out before month-end.",
+      "Your remaining balance divided by the days left in your current payday cycle — a daily spending guide to avoid running out before sahod.",
     spendingBar:
       "You've used {percent}% of your {category} budget this month. Your limit is {limit}.",
   },
@@ -41,6 +48,35 @@ export const dashboardLocale = {
   header: {
     greeting: "Kumusta, {name}!",
     subtitle: "Here's your financial overview for this month.",
+    horizonSubtitle: "Ordinary days, kept with care. Here is where this month stands.",
     fallbackName: "there",
+  },
+  brand: {
+    emeraldSubtitle: "Financial Growth",
+    horizonSubtitle: "Everyday Horizon",
+  },
+  theme: {
+    horizonShort: "Horizon",
+    emeraldShort: "Emerald",
+    switchToHorizon: "Switch to Hoshinoumi Horizon theme",
+    switchToEmerald: "Switch to Classic Emerald theme",
+    switchToDark: "Switch to Stargazing Night mode",
+    switchToLight: "Switch to Daylight mode",
+    mobileSectionLabel: "Appearance",
+  },
+  nav: {
+    dashboard: "Dashboard",
+    transactions: "Transactions",
+    budget: "Budget",
+    reports: "Reports",
+    more: "More",
+    moreSheetTitle: "More sections",
+    savingsGoals: "Savings Goals",
+    savingsGoalsDesc: "Track targets, deposits, and withdrawals",
+    aiChat: "AI Chat",
+    aiChatDesc: "Ask Ipon AI about your spending and goals",
+    settings: "Settings",
+    settingsDesc: "Categories, wallets, preferences, and activity log",
+    quickAddTx: "Log Transaction",
   },
 };

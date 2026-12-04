@@ -1,6 +1,5 @@
 // src/constants/icons.ts
-// Shared mapping from category icon string → Lucide component.
-// Used by AddTransactionModal, TransactionRow, and BudgetCategoryRow.
+// Shared mapping from category/payment icon string → Lucide component.
 import {
   Utensils,
   Bus,
@@ -17,6 +16,14 @@ import {
   Star,
   Heart,
   Gift,
+  Wallet,
+  CreditCard,
+  Smartphone,
+  Landmark,
+  Coffee,
+  Car,
+  Zap,
+  BookOpen,
 } from "lucide-react";
 
 export const ICON_MAP = {
@@ -35,4 +42,39 @@ export const ICON_MAP = {
   star: Star,
   heart: Heart,
   gift: Gift,
+  wallet: Wallet,
+  "credit-card": CreditCard,
+  smartphone: Smartphone,
+  landmark: Landmark,
+  coffee: Coffee,
+  car: Car,
+  zap: Zap,
+  book: BookOpen,
 } as const;
+
+export type IconKey = keyof typeof ICON_MAP;
+
+export const CATEGORY_ICON_OPTIONS: ReadonlyArray<{ value: IconKey; label: string }> = [
+  { value: "utensils", label: "Food" },
+  { value: "coffee", label: "Cafe" },
+  { value: "bus", label: "Transit" },
+  { value: "car", label: "Ride" },
+  { value: "wifi", label: "Load & Net" },
+  { value: "zap", label: "Utilities" },
+  { value: "home", label: "Home" },
+  { value: "shopping-bag", label: "Shopping" },
+  { value: "heart", label: "Health" },
+  { value: "book", label: "Education" },
+  { value: "plane", label: "Travel" },
+  { value: "laptop", label: "Tech" },
+  { value: "gift", label: "Gift" },
+  { value: "star", label: "Personal" },
+  { value: "briefcase", label: "Work" },
+  { value: "monitor", label: "Freelance" },
+  { value: "layout", label: "Allowance" },
+  { value: "wallet", label: "Wallet" },
+  { value: "smartphone", label: "E-Wallet" },
+  { value: "credit-card", label: "Card" },
+  { value: "landmark", label: "Bank" },
+  { value: "more-horizontal", label: "Other" },
+] as const;

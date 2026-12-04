@@ -4,6 +4,11 @@ import { useState, useRef, useEffect, useMemo } from "react";
 import { useQuery } from "convex/react";
 import { api } from "@convex/_generated/api";
 import Link from "next/link";
+import {
+  CHANGELOG_SEEN_STORAGE_KEY,
+  CHANGELOG_STRINGS,
+  LATEST_CHANGELOG_VERSION,
+} from "@/locale/changelog";
 
 interface NotificationItem {
   id: string;
@@ -19,6 +24,17 @@ const pad = (n: number) => String(n).padStart(2, "0");
 export function NotificationCenter() {
   const [isOpen, setIsOpen] = useState(false);
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
+  const [hasSeenChangelog, setHasSeenChangelog] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return (
+        window.localStorage.getItem(CHANGELOG_SEEN_STORAGE_KEY) ===
+        LATEST_CHANGELOG_VERSION
+      );
+    } catch {
+      return false;
+    }
+  });
   const panelRef = useRef<HTMLDivElement>(null);
 
   const today = new Date();
@@ -43,6 +59,17 @@ export function NotificationCenter() {
   // Compute contextual alerts
   const notifications = useMemo(() => {
     const items: NotificationItem[] = [];
+
+    if (!hasSeenChangelog) {
+      items.push({
+        id: `changelog-${LATEST_CHANGELOG_VERSION}`,
+        type: "info",
+        title: CHANGELOG_STRINGS.NOTIFICATION_TITLE,
+        message: CHANGELOG_STRINGS.NOTIFICATION_MESSAGE,
+        link: "/dashboard/changelog",
+        timestamp: CHANGELOG_STRINGS.NOTIFICATION_TIMESTAMP,
+      });
+    }
 
     // Check budget thresholds (> 80% or > 100%)
     if (budgets && spentMap) {
@@ -102,13 +129,26 @@ export function NotificationCenter() {
     }
 
     return items;
-  }, [budgets, spentMap, goals]);
+  }, [budgets, spentMap, goals, hasSeenChangelog]);
 
   const activeNotifications = notifications.filter((n) => !dismissedIds.includes(n.id));
   const hasUnread = activeNotifications.length > 0;
 
+  const markChangelogSeen = () => {
+    setHasSeenChangelog(true);
+    try {
+      window.localStorage.setItem(
+        CHANGELOG_SEEN_STORAGE_KEY,
+        LATEST_CHANGELOG_VERSION
+      );
+    } catch {
+      // ignore storage errors
+    }
+  };
+
   const handleDismissAll = () => {
     setDismissedIds(notifications.map((n) => n.id));
+    markChangelogSeen();
   };
 
   return (
@@ -118,19 +158,19 @@ export function NotificationCenter() {
         onClick={() => setIsOpen((prev) => !prev)}
         aria-label="Notifications"
         aria-expanded={isOpen}
-        className="text-slate-500 hover:text-green-600 dark:hover:text-green-400 transition-colors p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 relative cursor-pointer focus:outline-none"
+        className="text-on-surface-variant hover:text-primary transition-colors p-2 rounded-full hover:bg-surface-container-low relative cursor-pointer focus:outline-none"
       >
         <span className="material-symbols-outlined text-xl" aria-hidden="true">notifications</span>
         {hasUnread && (
-          <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-primary rounded-full ring-2 ring-white dark:ring-slate-900" />
+          <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-primary rounded-full ring-2 ring-surface-container-lowest" />
         )}
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl py-3 z-50 animate-in fade-in zoom-in-95 duration-100">
-          <div className="flex items-center justify-between px-4 pb-2.5 border-b border-slate-100 dark:border-slate-800/80">
+        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-surface-container-lowest border border-outline-variant/60 rounded-2xl shadow-xl py-3 z-50 animate-in fade-in zoom-in-95 duration-100">
+          <div className="flex items-center justify-between px-4 pb-2.5 border-b border-outline-variant/30">
             <div className="flex items-center gap-2">
-              <h3 className="font-semibold text-sm text-slate-900 dark:text-slate-100">Notifications</h3>
+              <h3 className="font-semibold text-sm text-on-surface">Notifications</h3>
               {hasUnread && (
                 <span className="px-2 py-0.5 text-xs bg-primary/10 text-primary font-bold rounded-full">
                   {activeNotifications.length}
@@ -148,42 +188,67 @@ export function NotificationCenter() {
             )}
           </div>
 
-          <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/50">
+          <div className="max-h-80 overflow-y-auto divide-y divide-outline-variant/25">
             {activeNotifications.length === 0 ? (
               <div className="py-8 px-4 text-center">
-                <span className="material-symbols-outlined text-3xl text-slate-300 dark:text-slate-600 mb-1" aria-hidden="true">
+                <span className="material-symbols-outlined text-3xl text-outline-variant mb-1" aria-hidden="true">
                   notifications_paused
                 </span>
-                <p className="text-xs text-slate-500 dark:text-slate-400">All caught up! No active financial alerts.</p>
+                <p className="text-xs text-on-surface-variant">All caught up! No active financial alerts.</p>
               </div>
             ) : (
               activeNotifications.map((item) => (
                 <Link
                   key={item.id}
                   href={item.link}
-                  onClick={() => setIsOpen(false)}
-                  className="block p-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                  onClick={() => {
+                    if (item.type === "info") {
+                      markChangelogSeen();
+                    }
+                    setIsOpen(false);
+                  }}
+                  className="block p-3.5 hover:bg-surface-container-low transition-colors"
                 >
                   <div className="flex items-start gap-3">
                     <span
                       className={`material-symbols-outlined text-base mt-0.5 shrink-0 ${
-                        item.type === "budget" ? "text-amber-500" : "text-primary"
+                        item.type === "budget" ? "text-warning" : "text-primary"
                       }`}
                       aria-hidden="true"
                     >
-                      {item.type === "budget" ? "warning" : "savings"}
+                      {item.type === "budget"
+                        ? "warning"
+                        : item.type === "info"
+                          ? "auto_awesome"
+                          : "savings"}
                     </span>
                     <div className="flex-1 space-y-0.5">
                       <div className="flex items-center justify-between">
-                        <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">{item.title}</p>
-                        <span className="text-[10px] text-slate-400">{item.timestamp}</span>
+                        <p className="text-xs font-semibold text-on-surface">{item.title}</p>
+                        <span className="text-[10px] text-on-surface-variant">{item.timestamp}</span>
                       </div>
-                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-snug">{item.message}</p>
+                      <p className="text-xs text-on-surface-variant leading-snug">{item.message}</p>
                     </div>
                   </div>
                 </Link>
               ))
             )}
+          </div>
+
+          <div className="px-4 pt-2.5 border-t border-outline-variant/30 flex items-center justify-between">
+            <Link
+              href="/dashboard/changelog"
+              onClick={() => {
+                markChangelogSeen();
+                setIsOpen(false);
+              }}
+              className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1"
+            >
+              <span className="material-symbols-outlined text-sm" aria-hidden="true">
+                auto_awesome
+              </span>
+              {CHANGELOG_STRINGS.FOOTER_LINK_LABEL}
+            </Link>
           </div>
         </div>
       )}

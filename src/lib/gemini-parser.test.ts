@@ -19,4 +19,13 @@ describe("Gemini Category Parser", () => {
   it("returns null for unrecognized categories", () => {
     expect(parseGeminiCategorySuggestion("Unknown Category", "expense")).toBeNull();
   });
+
+  it("matches against a user's custom category list when provided", () => {
+    const userCategories = [
+      { name: "Food & Dining", label: "Food" },
+      { name: "Pet Care", label: "Pet Care" },
+    ];
+    expect(parseGeminiCategorySuggestion("pet care", "expense", userCategories)).toBe("Pet Care");
+    expect(parseGeminiCategorySuggestion("Rent", "expense", userCategories)).toBeNull();
+  });
 });

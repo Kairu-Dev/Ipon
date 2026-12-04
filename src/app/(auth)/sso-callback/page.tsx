@@ -7,9 +7,9 @@ export default function SSOCallbackPage() {
       <p className="text-on-surface-variant font-body-sm">Completing authentication...</p>
       <AuthenticateWithRedirectCallback
         signInForceRedirectUrl="/dashboard"
-        signUpForceRedirectUrl="/dashboard"
+        signUpForceRedirectUrl="/onboarding"
         signInFallbackRedirectUrl="/dashboard"
-        signUpFallbackRedirectUrl="/dashboard"
+        signUpFallbackRedirectUrl="/onboarding"
       />
       <div id="clerk-captcha" />
     </div>

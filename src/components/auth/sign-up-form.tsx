@@ -45,7 +45,7 @@ export function SignUpForm() {
     if (!isLoaded || !signUp) return;
     if (signUp.status === "complete") {
       void setActive({ session: signUp.createdSessionId }).then(() => {
-        router.push("/dashboard");
+        router.replace("/onboarding");
       });
     }
   }, [isLoaded, signUp, setActive, router]);
@@ -120,7 +120,7 @@ export function SignUpForm() {
 
       if (signUp.status === "complete") {
         await setActive({ session: signUp.createdSessionId });
-        router.push("/dashboard");
+        router.replace("/onboarding");
         return;
       }
 
@@ -196,7 +196,7 @@ export function SignUpForm() {
 
       if (completeSignUp.status === "complete") {
         await setActive({ session: completeSignUp.createdSessionId });
-        router.push("/dashboard");
+        router.replace("/onboarding");
       } else {
         setError("Verification incomplete. Please check the code and try again.");
       }
@@ -239,7 +239,7 @@ export function SignUpForm() {
       await signUp.authenticateWithRedirect({
         strategy,
         redirectUrl: "/sso-callback",
-        redirectUrlComplete: "/dashboard",
+        redirectUrlComplete: "/onboarding",
         continueSignUp: true,
       });
     } catch (err: unknown) {

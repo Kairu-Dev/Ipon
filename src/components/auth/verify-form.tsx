@@ -82,7 +82,7 @@ export function VerifyForm() {
 
       if (completeSignUp.status === "complete") {
         await setActive({ session: completeSignUp.createdSessionId });
-        router.push("/dashboard");
+        router.replace("/onboarding");
       } else {
         setError("Verification incomplete. Please check the code.");
       }

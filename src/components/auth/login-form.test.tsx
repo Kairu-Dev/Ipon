@@ -1,6 +1,6 @@
 // src/components/auth/login-form.test.tsx
 // Unit tests for the LoginForm component.
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { LoginForm } from "./login-form";
 import { describe, it, expect, vi, beforeEach } from "vitest";
