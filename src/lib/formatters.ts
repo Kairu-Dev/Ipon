@@ -8,11 +8,13 @@ export function formatCurrency(
   amount: number, 
   options: { showDecimals?: boolean; showSign?: boolean; type?: "income" | "expense" } = {}
 ): string {
-  const { showDecimals = false, showSign = false, type } = options;
+  const { showDecimals, showSign = false, type } = options;
+  const hasCents = Math.abs(amount - Math.round(amount)) > 0.001;
+  const shouldShowDecimals = showDecimals ?? hasCents;
   
   const formatted = new Intl.NumberFormat("en-PH", {
-    minimumFractionDigits: showDecimals ? 2 : 0,
-    maximumFractionDigits: showDecimals ? 2 : 0,
+    minimumFractionDigits: shouldShowDecimals ? 2 : 0,
+    maximumFractionDigits: shouldShowDecimals ? 2 : 0,
   }).format(amount);
 
   if (!showSign) return `₱${formatted}`;

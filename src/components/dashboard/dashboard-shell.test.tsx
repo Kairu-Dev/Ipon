@@ -1,15 +1,19 @@
 // src/components/dashboard/dashboard-shell.test.tsx
 // Unit tests for the DashboardShell component.
 // Mocks Clerk and Convex Auth hooks and Next.js navigation.
-import { render, screen } from "@testing-library/react";
+import "@testing-library/jest-dom";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import { DashboardShell } from "./dashboard-shell";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+import { getFunctionName } from "convex/server";
+
 // Mock useConvexAuth to control isAuthenticated and isLoading
 const mockUseConvexAuth = vi.fn();
+const mockUseQuery = vi.fn();
 vi.mock("convex/react", () => ({
   useConvexAuth: () => mockUseConvexAuth(),
-  useQuery: vi.fn(),
+  useQuery: (...args: unknown[]) => mockUseQuery(...args),
   useMutation: vi.fn(),
   useAction: vi.fn(),
 }));
@@ -20,12 +24,21 @@ vi.mock("@/hooks/use-ensure-user", () => ({
   useEnsureUser: () => mockUseEnsureUser(),
 }));
 
-// Mock useClerk (signOut) and useAuth
+// Mock useClerk (signOut), useAuth, and useUser
 const mockSignOut = vi.fn();
 const mockUseAuth = vi.fn(() => ({ isLoaded: true, isSignedIn: true }));
+const mockUseUser = vi.fn(() => ({
+  isLoaded: true,
+  user: {
+    fullName: "Kyle Soliman",
+    primaryEmailAddress: { emailAddress: "kyle@example.com" },
+    imageUrl: "https://example.com/avatar.jpg",
+  },
+}));
 vi.mock("@clerk/nextjs", () => ({
   useClerk: () => ({ signOut: mockSignOut }),
   useAuth: () => mockUseAuth(),
+  useUser: () => mockUseUser(),
 }));
 
 // Mock Next.js navigation
@@ -48,7 +61,14 @@ vi.mock("next/link", () => ({
 describe("DashboardShell", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUseAuth.mockReturnValue({ isLoaded: true, isSignedIn: true });
     mockUseEnsureUser.mockReturnValue({ isReady: true, isLoading: false });
+    mockUseQuery.mockImplementation((ref: unknown) => {
+      if (ref && getFunctionName(ref as never) === "users:getCurrentUser") {
+        return { onboardingStatus: "done" };
+      }
+      return undefined;
+    });
   });
 
   it("shows loading skeleton when auth is loading", () => {
@@ -74,6 +94,22 @@ describe("DashboardShell", () => {
     expect(screen.getByText("Dashboard Content")).toBeDefined();
   });
 
+  // onboarding-qa-fixes: prevent dashboard flash before /onboarding redirect
+  it("keeps loading skeleton and redirects when onboardingStatus is pending", () => {
+    mockUseConvexAuth.mockReturnValue({ isAuthenticated: true, isLoading: false });
+    mockUseEnsureUser.mockReturnValue({ isReady: true, isLoading: false });
+    mockUseQuery.mockImplementation((ref: unknown) => {
+      if (ref && getFunctionName(ref as never) === "users:getCurrentUser") {
+        return { onboardingStatus: "pending" };
+      }
+      return undefined;
+    });
+    render(<DashboardShell>Secret Content</DashboardShell>);
+    expect(screen.getByText("Loading your dashboard…")).toBeDefined();
+    expect(screen.queryByText("Secret Content")).toBeNull();
+    expect(mockReplace).toHaveBeenCalledWith("/onboarding");
+  });
+
   it("triggers redirect and keeps styled container when not authenticated", () => {
     mockUseAuth.mockReturnValue({ isLoaded: true, isSignedIn: false });
     mockUseConvexAuth.mockReturnValue({ isAuthenticated: false, isLoading: false });
@@ -96,5 +132,65 @@ describe("DashboardShell", () => {
     expect(screen.getAllByText("Dashboard").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Transactions").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Budget").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Reports").length).toBeGreaterThan(0);
+  });
+
+  it("opens the mobile More sheet exposing Savings Goals, AI Chat, and Settings", () => {
+    mockUseConvexAuth.mockReturnValue({ isAuthenticated: true, isLoading: false });
+    render(<DashboardShell>Content</DashboardShell>);
+
+    const moreBtn = screen.getByRole("button", { name: /More/i });
+    fireEvent.click(moreBtn);
+
+    const dialog = screen.getByRole("dialog", { name: /More sections/i });
+    expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: /Savings Goals/i })).toHaveAttribute(
+      "href",
+      "/dashboard/savings-goals"
+    );
+    expect(within(dialog).getByRole("link", { name: /AI Chat/i })).toHaveAttribute(
+      "href",
+      "/dashboard/chat"
+    );
+    expect(within(dialog).getByRole("link", { name: /Settings/i })).toHaveAttribute(
+      "href",
+      "/dashboard/settings"
+    );
+  });
+
+  it("uses full-width scroll canvas after sidebar offset without conflicting mx-auto and md:ml-64 on main", () => {
+    mockUseConvexAuth.mockReturnValue({ isAuthenticated: true, isLoading: false });
+    render(<DashboardShell>Content</DashboardShell>);
+
+    const mainCanvas = screen.getByTestId("dashboard-main-canvas");
+    expect(mainCanvas.className).toContain("md:ml-64");
+    expect(mainCanvas.className).not.toContain("mx-auto");
+    expect(mainCanvas.className).not.toContain("max-w-[1280px]");
+  });
+
+  it("toggles the desktop sidebar between expanded (256px) and collapsed icon rail (72px)", () => {
+    mockUseConvexAuth.mockReturnValue({ isAuthenticated: true, isLoading: false });
+    render(<DashboardShell>Content</DashboardShell>);
+
+    const sidebarNav = screen.getByTestId("desktop-sidebar-nav");
+    const mainCanvas = screen.getByTestId("dashboard-main-canvas");
+    expect(sidebarNav).toHaveAttribute("data-collapsed", "false");
+    expect(mainCanvas.className).toContain("md:ml-64");
+
+    fireEvent.click(screen.getByTestId("sidebar-collapse-toggle"));
+    expect(sidebarNav).toHaveAttribute("data-collapsed", "true");
+    expect(mainCanvas.className).toContain("md:ml-[4.5rem]");
+  });
+
+  it("toggles between Classic Emerald and Hoshinoumi Horizon (Charlotte) from the top bar", () => {
+    document.documentElement.removeAttribute("data-theme");
+    window.localStorage.clear();
+    mockUseConvexAuth.mockReturnValue({ isAuthenticated: true, isLoading: false });
+    render(<DashboardShell>Content</DashboardShell>);
+
+    const themeToggle = screen.getByTestId("theme-palette-toggle");
+    fireEvent.click(themeToggle);
+
+    expect(document.documentElement.getAttribute("data-theme")).toBe("charlotte");
   });
 });

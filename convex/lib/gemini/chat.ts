@@ -35,6 +35,46 @@ interface GeminiChatResult {
  *
  * On HTTP 429 (rate limit), automatically falls back to Groq.
  */
+/**
+ * Normalizes conversation history for Gemini & Groq:
+ * - Drops empty/whitespace messages
+ * - Strips internal `|||TAG|||...|||END|||` blocks so old structured JSON never pollutes future prompts
+ * - Coalesces consecutive turns from the same role (`user`/`user` or `model`/`model`) so Gemini never rejects or misaligns long multi-action sessions
+ * - Ensures the history starts with a `user` turn and ends with a `model` turn before the new user message is appended
+ */
+export function normalizeChatHistory(rawHistory: ChatMessage[]): ChatMessage[] {
+  const cleaned: ChatMessage[] = [];
+
+  for (const item of rawHistory) {
+    const rawText = (item.parts?.[0]?.text ?? "")
+      .replace(/\|\|\|[A-Z_]+\|\|\|[\s\S]*?\|\|\|END\|\|\|/g, "")
+      .trim();
+    if (!rawText) continue;
+
+    const prev = cleaned[cleaned.length - 1];
+    if (prev && prev.role === item.role) {
+      prev.parts[0].text = `${prev.parts[0].text}\n${rawText}`;
+    } else {
+      cleaned.push({
+        role: item.role,
+        parts: [{ text: rawText }],
+      });
+    }
+  }
+
+  // Gemini contents must start with role "user"
+  while (cleaned.length > 0 && cleaned[0].role !== "user") {
+    cleaned.shift();
+  }
+
+  // Because we append the new userMessage at the end, if the last history item is also "user", merge or drop it
+  while (cleaned.length > 0 && cleaned[cleaned.length - 1].role === "user") {
+    cleaned.pop();
+  }
+
+  return cleaned;
+}
+
 export async function askGeminiChat(
   options: GeminiChatOptions
 ): Promise<GeminiChatResult> {
@@ -44,13 +84,14 @@ export async function askGeminiChat(
     return { text: null, functionCall: null };
   }
 
+  const normalizedHistory = normalizeChatHistory(options.history);
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 15000);
 
   try {
-    // Build the contents array: history + new user message
+    // Build the contents array: strictly alternating history + new user message
     const contents = [
-      ...options.history,
+      ...normalizedHistory,
       { role: "user" as const, parts: [{ text: options.userMessage }] },
     ];
 
@@ -58,8 +99,8 @@ export async function askGeminiChat(
       system_instruction: { parts: [{ text: options.systemInstruction }] },
       contents,
       generationConfig: {
-        temperature: 0.7,
-        maxOutputTokens: 500,
+        temperature: 0.25,
+        maxOutputTokens: 600,
       },
     };
 
@@ -173,10 +214,11 @@ async function askGroqFallback(
   const timeoutId = setTimeout(() => controller.abort(), 15000);
 
   try {
+    const normalizedHistory = normalizeChatHistory(options.history);
     // Convert Gemini message format → OpenAI message format
     const messages: { role: string; content: string }[] = [
       { role: "system", content: options.systemInstruction },
-      ...options.history.map((m) => ({
+      ...normalizedHistory.map((m) => ({
         role: m.role === "model" ? "assistant" : "user",
         content: m.parts[0]?.text || "",
       })),

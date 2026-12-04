@@ -1,6 +1,6 @@
 "use client";
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
-import { useQuery, useAction } from "convex/react";
+import { useQuery, useAction, useMutation } from "convex/react";
 import { api } from "@convex/_generated/api";
 import {
   ChatMessage,
@@ -51,11 +51,30 @@ export default function ChatPage() {
 
   const sendMessage = useAction(api.chat.sendMessage);
   const executeActionMutation = useAction(api.chat.executeAction);
+  const undoActionMutation = useMutation(api.chat.undoAction);
+  const clearChatHistoryMutation = useMutation(api.chat.clearChatHistory);
 
   const [localMessages, setLocalMessages] = useState<LocalMessage[]>([]);
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
+  const [lastExecutedAction, setLastExecutedAction] = useState<{
+    action: PendingAction;
+    message: string;
+    undoToken: {
+      actionType: "addTransaction" | "contributeToGoal" | "setBudgetLimit" | "createGoal";
+      recordId: string;
+      secondaryRecordId?: string;
+      expectedAmount?: number;
+      expectedTitle?: string;
+      previousLimit?: number;
+      previousSavedAmount?: number;
+      createdAt: number;
+    };
+    undone?: boolean;
+    undoError?: string | null;
+  } | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isExecuting, setIsExecuting] = useState(false);
+  const [isUndoing, setIsUndoing] = useState(false);
   const [error, setError] = useState<ErrorState | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -76,12 +95,35 @@ export default function ChatPage() {
       role: m.role,
       content: m.content,
     }));
-    const dbContents = new Set(dbMessages.map((m) => `${m.role}:${m.content}`));
-    const uniqueLocal = localMessages.filter(
-      (lm) => !dbContents.has(`${lm.role}:${lm.content}`)
-    );
+    // Once chatHistory resolves from Convex, only keep optimistic local messages that aren't persisted yet
+    const remainingCounts = new Map<string, number>();
+    for (const m of dbMessages) {
+      const key = `${m.role}:${m.content}`;
+      remainingCounts.set(key, (remainingCounts.get(key) ?? 0) + 1);
+    }
+    const uniqueLocal = localMessages.filter((lm) => {
+      const key = `${lm.role}:${lm.content}`;
+      const count = remainingCounts.get(key) ?? 0;
+      if (count > 0) {
+        remainingCounts.set(key, count - 1);
+        return false;
+      }
+      return true;
+    });
     return [...dbMessages, ...uniqueLocal];
   }, [chatHistory, localMessages]);
+
+  const handleClearChat = useCallback(async () => {
+    setPendingAction(null);
+    setLastExecutedAction(null);
+    setLocalMessages([]);
+    setError(null);
+    try {
+      await clearChatHistoryMutation({});
+    } catch {
+      // ignore if mocked or offline
+    }
+  }, [clearChatHistoryMutation]);
 
   const handleSend = useCallback(
     async (message: string) => {
@@ -148,10 +190,20 @@ export default function ChatPage() {
         params: { ...pendingAction.params, ...overrides },
       });
 
-      setLocalMessages((prev) => [
-        ...prev,
-        { id: `confirm-${Date.now()}`, role: "assistant", content: result.message },
-      ]);
+      if (result.undoToken) {
+        setLastExecutedAction({
+          action: pendingAction,
+          message: result.message.split("|||")[0].trim(),
+          undoToken: result.undoToken,
+          undone: false,
+          undoError: null,
+        });
+      } else {
+        setLocalMessages((prev) => [
+          ...prev,
+          { id: `confirm-${Date.now()}`, role: "assistant", content: result.message },
+        ]);
+      }
       setPendingAction(null);
     } catch (err) {
       console.error("Action execution error:", err);
@@ -161,6 +213,29 @@ export default function ChatPage() {
       setIsExecuting(false);
     }
   }, [executeActionMutation, pendingAction]);
+
+  const handleUndoLastAction = useCallback(async () => {
+    if (!lastExecutedAction || lastExecutedAction.undone) return;
+    setIsUndoing(true);
+    try {
+      await undoActionMutation(lastExecutedAction.undoToken);
+      setLastExecutedAction((prev) =>
+        prev ? { ...prev, undone: true, undoError: null } : null
+      );
+    } catch (err) {
+      setLastExecutedAction((prev) =>
+        prev
+          ? {
+              ...prev,
+              undoError:
+                err instanceof Error ? err.message : "Could not undo action.",
+            }
+          : null
+      );
+    } finally {
+      setIsUndoing(false);
+    }
+  }, [lastExecutedAction, undoActionMutation]);
 
   const handleCancelAction = useCallback(() => {
     setPendingAction(null);
@@ -181,17 +256,37 @@ export default function ChatPage() {
     <div id="chat-page">
       {/* Left: Chat Thread */}
       <div className="left-panel relative pb-24 h-[calc(100vh-6rem)] flex flex-col">
-        {/* Mobile Header (Chat Page Only) */}
-        <div className="lg:hidden flex justify-between items-center px-6 pt-2 pb-4">
-          <h1 className="font-h3 text-h3 text-on-surface">Ipon AI</h1>
-          <Sheet>
-            <SheetTrigger render={<button className="text-on-surface-variant hover:text-primary transition-colors p-2 hover:bg-primary/5 rounded-full" type="button" aria-label="View Monthly Context" />}>
-              <span className="material-symbols-outlined text-xl" aria-hidden="true">analytics</span>
-            </SheetTrigger>
-            <SheetContent side="right" className="w-[85vw] sm:w-[400px] overflow-y-auto pt-10">
-              <MonthlyChatContext currentMonth={currentMonth} />
-            </SheetContent>
-          </Sheet>
+        {/* Top Chat Bar (Desktop & Mobile): Title + A2UI Badge + Reset Conversation + Mobile Context Sheet */}
+        <div className="flex justify-between items-center px-4 sm:px-6 py-3 border-b border-outline-variant/40 bg-surface-container-lowest">
+          <div className="flex items-center gap-2.5">
+            <h1 className="font-h3 text-lg sm:text-h3 font-extrabold text-on-surface">
+              Ipon AI
+            </h1>
+            <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-label-xs text-[10px] font-bold uppercase tracking-wider">
+              Google A2UI
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            {allMessages.length > 0 && (
+              <button
+                type="button"
+                onClick={() => void handleClearChat()}
+                className="min-h-9 px-3 py-1.5 rounded-xl border border-outline-variant/60 bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface font-label-xs text-xs font-bold transition-colors"
+              >
+                New Chat
+              </button>
+            )}
+            <div className="lg:hidden">
+              <Sheet>
+                <SheetTrigger render={<button className="text-on-surface-variant hover:text-primary transition-colors p-2 hover:bg-primary/5 rounded-full" type="button" aria-label="View Monthly Context" />}>
+                  <span className="material-symbols-outlined text-xl" aria-hidden="true">analytics</span>
+                </SheetTrigger>
+                <SheetContent side="right" className="w-[85vw] sm:w-[400px] overflow-y-auto pt-10">
+                  <MonthlyChatContext currentMonth={currentMonth} />
+                </SheetContent>
+              </Sheet>
+            </div>
+          </div>
         </div>
 
         {/* Suggestion Chips */}
@@ -206,7 +301,13 @@ export default function ChatPage() {
           {allMessages.length === 0 && (
             <div className="flex flex-col items-center justify-center h-full text-center">
               <div className="w-12 h-12 rounded-full bg-primary-container flex items-center justify-center mb-4">
-                <span className="material-symbols-outlined text-primary text-2xl" aria-hidden="true">auto_awesome</span>
+                <span
+                  className="material-symbols-outlined text-on-primary-container text-2xl"
+                  style={{ fontVariationSettings: "'FILL' 1" }}
+                  aria-hidden="true"
+                >
+                  auto_awesome
+                </span>
               </div>
               <p className="font-body-sm text-on-surface-variant max-w-sm mx-auto">{t.EMPTY_STATE}</p>
             </div>
@@ -225,6 +326,24 @@ export default function ChatPage() {
               onConfirm={handleConfirmAction}
               onCancel={handleCancelAction}
               isExecuting={isExecuting}
+            />
+          )}
+
+          {/* Recently executed action undo card */}
+          {!pendingAction && lastExecutedAction && (
+            <ActionConfirmationCard
+              action={lastExecutedAction.action}
+              onConfirm={() => {}}
+              onCancel={() => {}}
+              isExecuting={false}
+              executedState={{
+                message: lastExecutedAction.message,
+                createdAt: lastExecutedAction.undoToken.createdAt,
+                undone: lastExecutedAction.undone,
+                undoError: lastExecutedAction.undoError,
+              }}
+              onUndo={() => void handleUndoLastAction()}
+              isUndoing={isUndoing}
             />
           )}
 

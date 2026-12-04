@@ -25,7 +25,7 @@ export function SuggestionChips({
   ];
 
   return (
-    <div className="p-4 flex gap-2 overflow-x-auto whitespace-nowrap border-b border-slate-100 bg-surface-container-lowest z-10 shrink-0 scrollbar-hide">
+    <div className="p-4 flex gap-2 overflow-x-auto whitespace-nowrap border-b border-outline-variant/40 bg-surface-container-lowest z-10 shrink-0 scrollbar-hide">
       {chips.map((chip) => (
         <button
           key={chip.text}

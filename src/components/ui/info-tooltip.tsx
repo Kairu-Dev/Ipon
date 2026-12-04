@@ -11,60 +11,76 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Info } from "lucide-react";
+import { CircleHelp } from "lucide-react";
 import { useState } from "react";
+import { COMMON_STRINGS as t } from "@/locale/common";
 
 interface InfoTooltipProps {
   content: string;
   children?: React.ReactNode;
   side?: "top" | "bottom" | "left" | "right";
+  /** Accessible name for the help trigger. Defaults to "More info". */
+  label?: string;
 }
 
-export function InfoTooltip({ content, children, side = "top" }: InfoTooltipProps) {
-  const [isTouchDevice] = useState(
-    () => typeof window !== "undefined"
-      ? window.matchMedia("(hover: none)").matches
-      : false
-  );
+// Subtle icon, with the touch target extended invisibly to 44px so it takes no extra space.
+const triggerClassName =
+  "group relative inline-flex items-center gap-1 cursor-pointer outline-none text-left rounded-sm " +
+  "after:absolute after:inset-x-0 after:-inset-y-3 after:content-[''] " +
+  "focus-visible:ring-2 focus-visible:ring-primary/40";
 
-  const triggerClassName = "inline-flex items-center gap-1 cursor-pointer outline-none text-left";
+const contentClassName =
+  "max-w-[260px] text-left font-body-sm text-body-sm bg-inverse-surface text-inverse-on-surface border-none p-3";
+
+export function InfoTooltip({ content, children, side = "top", label = t.TIP_DEFAULT_LABEL }: InfoTooltipProps) {
+  const [isTouchDevice] = useState(
+    () =>
+      typeof window !== "undefined" && typeof window.matchMedia === "function"
+        ? window.matchMedia("(hover: none)").matches
+        : false
+  );
+  const [open, setOpen] = useState(false);
 
   const triggerContent = (
     <>
       {children}
-      <Info className="w-3 h-3 text-amber-400 shrink-0" />
+      <CircleHelp
+        aria-hidden="true"
+        className="w-3.5 h-3.5 shrink-0 text-on-surface-variant/70 transition-colors group-hover:text-primary group-focus-visible:text-primary"
+      />
+      <span className="sr-only">{label}</span>
     </>
   );
 
-  // Touch devices (mobile/tablet) — use Popover (tap to open, tap to close)
+  // Touch devices: tap to open, stays open until dismissed (outside tap or "Got it").
   if (isTouchDevice) {
     return (
-      <Popover>
+      <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger render={<button type="button" />} className={triggerClassName}>
           {triggerContent}
         </PopoverTrigger>
-        <PopoverContent
-          side={side}
-          className="max-w-[220px] text-center font-body-sm text-body-sm bg-primary text-on-primary border-none p-3"
-        >
-          {content}
+        <PopoverContent side={side} className={`${contentClassName} w-64 gap-2`}>
+          <p>{content}</p>
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            className="self-end min-h-11 px-3 font-label-md text-label-md text-primary-fixed hover:underline"
+          >
+            {t.TIP_DISMISS}
+          </button>
         </PopoverContent>
       </Popover>
     );
   }
 
-  // Desktop — use Tooltip (hover)
-  // Use Base UI's delay prop instead of delayDuration
+  // Pointer devices: hover or keyboard focus.
   return (
     <TooltipProvider delay={300}>
       <Tooltip>
         <TooltipTrigger render={<button type="button" />} className={triggerClassName}>
           {triggerContent}
         </TooltipTrigger>
-        <TooltipContent
-          side={side}
-          className="max-w-[220px] text-center font-body-sm text-body-sm bg-primary text-on-primary border-none p-3"
-        >
+        <TooltipContent side={side} className={contentClassName}>
           {content}
         </TooltipContent>
       </Tooltip>

@@ -1,13 +1,17 @@
 // convex/chat.ts
 // Queries, mutations, and actions for the AI chat feature.
 // Uses chatMessages table defined in schema.ts.
-import { internalQuery, internalMutation, query, action } from "./_generated/server";
+import { internalQuery, internalMutation, query, mutation, action } from "./_generated/server";
 import { v, ConvexError } from "convex/values";
 import { internal, api } from "./_generated/api";
-import { getCurrentUserId, getUserIdFromAction } from "./lib/auth";
+import { getCurrentUserId, getUserIdFromAction, requireUserId } from "./lib/auth";
 import { SAVINGS_CATEGORY } from "./constants";
 import { askGeminiChat } from "./lib/gemini/chat";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, PAYMENT_METHODS } from "@/constants/transactions";
+import { logActivity } from "./activityLogs";
+import { calculateMonthlyTotals } from "../src/lib/finance/transactions";
+import { calculateSafeToSpendPerDay } from "../src/lib/finance/reports";
+import { calculateWalletBalances } from "../src/lib/finance/wallets";
 
 // ---------------------------------------------------------------------------
 // Public query — used by the UI to render chat history
@@ -51,8 +55,9 @@ export const getRecentHistory = internalQuery({
 export const getContextForAI = internalQuery({
   args: { userId: v.id("users"), month: v.string() },
   handler: async (ctx, args) => {
-    // Fetch real data in parallel
-    const [transactions, budgets, goals] = await Promise.all([
+    // Fetch real data in parallel (including user's custom categories & payment methods)
+    const [userDoc, transactions, allTransactions, budgets, goals, userCategories, userPaymentMethods] = await Promise.all([
+      ctx.db.get(args.userId),
       ctx.db
         .query("transactions")
         .withIndex("by_user_and_date", (q) =>
@@ -60,6 +65,10 @@ export const getContextForAI = internalQuery({
            .gte("date", `${args.month}-01`)
            .lte("date", `${args.month}-31`)
         )
+        .collect(),
+      ctx.db
+        .query("transactions")
+        .withIndex("by_user", (q) => q.eq("userId", args.userId))
         .collect(),
       ctx.db
         .query("budgets")
@@ -71,23 +80,56 @@ export const getContextForAI = internalQuery({
         .query("goals")
         .withIndex("by_user", (q) => q.eq("userId", args.userId))
         .collect(),
+      ctx.db
+        .query("categories")
+        .withIndex("by_user", (q) => q.eq("userId", args.userId))
+        .collect(),
+      ctx.db
+        .query("paymentMethods")
+        .withIndex("by_user", (q) => q.eq("userId", args.userId))
+        .collect(),
     ]);
 
-    // Compute totals (exclude Savings from expenses — those are goal contributions)
-    let totalIncome = 0;
-    let totalExpenses = 0;
-    for (const tx of transactions) {
-      if (tx.type === "income") totalIncome += tx.amount;
-      if (tx.type === "expense" && tx.category !== SAVINGS_CATEGORY) totalExpenses += tx.amount;
-    }
+    const activeExpenseCategories = userCategories
+      .filter((c) => !c.archivedAt && c.type === "expense" && c.name !== SAVINGS_CATEGORY)
+      .map((c) => c.name);
+    const activeIncomeCategories = userCategories
+      .filter((c) => !c.archivedAt && c.type === "income")
+      .map((c) => c.name);
+    const activeWallets = userPaymentMethods.filter(
+      (m) => !m.archivedAt && m.name !== "Main Savings"
+    );
+    const activePaymentMethods = activeWallets.map((m) => m.name);
 
-    // Spending by category for the prompt
-    const categoryTotals: Record<string, number> = {};
-    for (const tx of transactions) {
-      if (tx.type === "expense" && tx.category !== SAVINGS_CATEGORY) {
-        categoryTotals[tx.category] = (categoryTotals[tx.category] || 0) + tx.amount;
-      }
-    }
+    const monthlyTotals = calculateMonthlyTotals(transactions);
+    const categoryTotals = monthlyTotals.spentByCategory;
+
+    const phtToday = new Date(Date.now() + 8 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    const { safeToSpendPerDay, daysLeft } = calculateSafeToSpendPerDay({
+      totalIncome: monthlyTotals.totalIncome,
+      totalExpenses: monthlyTotals.totalExpenses,
+      totalSaved: monthlyTotals.totalSaved,
+      paydayCycle: userDoc?.paydayCycle,
+      referenceDate: phtToday,
+    });
+
+    const walletSummary = calculateWalletBalances(
+      activeWallets.map((w) => ({
+        name: w.name,
+        openingBalance: w.openingBalance,
+        openingBalanceDate: w.openingBalanceDate,
+      })),
+      allTransactions.map((t) => ({
+        type: t.type,
+        amount: t.amount,
+        paymentMethod: t.paymentMethod,
+        date: t.date,
+        category: t.category,
+        entryKind: t.entryKind,
+      }))
+    );
 
     // Top spending categories sorted descending
     const topCategories = Object.entries(categoryTotals)
@@ -97,10 +139,18 @@ export const getContextForAI = internalQuery({
 
     return {
       totals: {
-        totalIncome,
-        totalExpenses,
-        remainingBalance: totalIncome - totalExpenses,
+        totalIncome: monthlyTotals.totalIncome,
+        totalExpenses: monthlyTotals.totalExpenses,
+        totalSaved: monthlyTotals.totalSaved,
+        remainingBalance: monthlyTotals.remainingBalance,
       },
+      plannedNetIncome: userDoc?.plannedNetIncome,
+      safeToSpendPerDay,
+      daysLeft,
+      walletBalances: activeWallets.map((w) => ({
+        name: w.name,
+        runningBalance: walletSummary.byWallet[w.name]?.runningBalance ?? 0,
+      })),
       topCategories,
       budgets: budgets.map((b) => ({
         category: b.category,
@@ -118,6 +168,9 @@ export const getContextForAI = internalQuery({
           deadline: g.deadline,
         })),
       spentPerCategory: categoryTotals,
+      customExpenseCategories: activeExpenseCategories,
+      customIncomeCategories: activeIncomeCategories,
+      customPaymentMethods: activePaymentMethods,
     };
   },
 });
@@ -227,20 +280,44 @@ const CHAT_TOOLS = [{
 // Build the system prompt with real financial context
 // ---------------------------------------------------------------------------
 function buildChatSystemPrompt(contextData: {
-  totals: { totalIncome: number; totalExpenses: number; remainingBalance: number };
+  totals: { totalIncome: number; totalExpenses: number; totalSaved?: number; remainingBalance: number };
+  plannedNetIncome?: number;
+  safeToSpendPerDay?: number;
+  daysLeft?: number;
+  walletBalances?: { name: string; runningBalance: number }[];
   topCategories: string[];
   budgets: { category: string; limit: number; spent: number }[];
   goals: { _id: string; name: string; target: number; saved: number; deadline: string }[];
   spentPerCategory: Record<string, number>;
+  customExpenseCategories?: string[];
+  customIncomeCategories?: string[];
+  customPaymentMethods?: string[];
 }): string {
+  const expenseCatList =
+    contextData.customExpenseCategories && contextData.customExpenseCategories.length > 0
+      ? Array.from(new Set([...VALID_EXPENSE_CATEGORIES, ...contextData.customExpenseCategories]))
+      : VALID_EXPENSE_CATEGORIES;
+  const incomeCatList =
+    contextData.customIncomeCategories && contextData.customIncomeCategories.length > 0
+      ? Array.from(new Set([...VALID_INCOME_CATEGORIES, ...contextData.customIncomeCategories]))
+      : VALID_INCOME_CATEGORIES;
+  const paymentMethodList =
+    contextData.customPaymentMethods && contextData.customPaymentMethods.length > 0
+      ? Array.from(new Set([...VALID_PAYMENT_METHODS, ...contextData.customPaymentMethods]))
+      : VALID_PAYMENT_METHODS;
+  const phtNow = new Date(Date.now() + 8 * 60 * 60 * 1000);
+  const phtDateIso = phtNow.toISOString().split("T")[0];
+
   return `You are Ipon, a personal budgeting assistant for Filipino users.
 You have access to the user's real financial data provided below.
 
 === FINANCIAL CONTEXT ===
-Today's Date: ${new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
+Today's Date (Philippine Time, YYYY-MM-DD): ${phtDateIso} (${phtNow.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone: "UTC" })})
 Total Income this month: ₱${contextData.totals.totalIncome.toLocaleString()}
 Total Expenses this month: ₱${contextData.totals.totalExpenses.toLocaleString()}
+Total Saved this month: ₱${(contextData.totals.totalSaved ?? 0).toLocaleString()}
 Remaining Balance: ₱${contextData.totals.remainingBalance.toLocaleString()}
+${contextData.plannedNetIncome ? `Planned Monthly Net Income: ₱${contextData.plannedNetIncome.toLocaleString()}\n` : ""}${contextData.safeToSpendPerDay !== undefined ? `Safe to Spend per day: ₱${contextData.safeToSpendPerDay.toLocaleString()} (${contextData.daysLeft ?? 1} days left in cycle)\n` : ""}${contextData.walletBalances && contextData.walletBalances.length > 0 ? `Wallet Balances: ${contextData.walletBalances.map((w) => `${w.name}: ₱${w.runningBalance.toLocaleString()}`).join(", ")}\n` : ""}
 
 Budget limits:
 ${contextData.budgets.length > 0
@@ -345,9 +422,9 @@ When user asks to "show all my budget limits" or similar:
 - Use bullet points (•) for general lists ONLY — never for budget numbers
 - No emojis anywhere
 
-Valid expense categories: ${VALID_EXPENSE_CATEGORIES.join(", ")}
-Valid income categories: ${VALID_INCOME_CATEGORIES.join(", ")}
-Valid payment methods: ${VALID_PAYMENT_METHODS.join(", ")}`;
+Valid expense categories: ${expenseCatList.join(", ")}
+Valid income categories: ${incomeCatList.join(", ")}
+Valid payment methods: ${paymentMethodList.join(", ")}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -440,7 +517,7 @@ export const sendMessage = action({
       await ctx.runMutation(internal.chat.saveMessage, {
         userId,
         role: "assistant",
-        content: `[SYSTEM: Generated confirmation card for ${name} action.]`,
+        content: `[SYSTEM: Generated A2UI confirmation surface for ${name} with parameters ${JSON.stringify(functionArgs)}.]`,
       });
 
       // Thread the user-selected month through so executeAction uses the right month
@@ -505,11 +582,38 @@ export const executeAction = action({
       icon: v.optional(v.string()),
     }),
   },
-  handler: async (ctx, args) => {
+  handler: async (
+    ctx,
+    args
+  ): Promise<{
+    success: boolean;
+    message: string;
+    messageId: string;
+    undoToken: {
+      actionType: "addTransaction" | "contributeToGoal" | "setBudgetLimit" | "createGoal";
+      recordId: string;
+      secondaryRecordId?: string;
+      expectedAmount?: number;
+      expectedTitle?: string;
+      previousLimit?: number;
+      previousSavedAmount?: number;
+      createdAt: number;
+    };
+  }> => {
     const userId = await getUserIdFromAction(ctx);
     if (!userId) throw new ConvexError("Not authenticated");
 
     let successMsg: string;
+    let undoToken: {
+      actionType: "addTransaction" | "contributeToGoal" | "setBudgetLimit" | "createGoal";
+      recordId: string;
+      secondaryRecordId?: string;
+      expectedAmount?: number;
+      expectedTitle?: string;
+      previousLimit?: number;
+      previousSavedAmount?: number;
+      createdAt: number;
+    };
 
     if (args.actionType === "setBudgetLimit") {
       // Validate AI-supplied params before trusting them
@@ -532,21 +636,33 @@ export const executeAction = action({
         month,
       });
 
+      let budgetRecordId: string;
       if (existing) {
         await ctx.runMutation(internal.budgets.patchBudget, {
           id: existing._id,
           monthlyLimit: limit,
+          icon: args.params.icon,
           description: args.params.description,
         });
+        budgetRecordId = existing._id;
       } else {
-        await ctx.runMutation(internal.budgets.insertBudget, {
+        budgetRecordId = await ctx.runMutation(internal.budgets.insertBudget, {
           userId,
           category,
           monthlyLimit: limit,
           month,
+          icon: args.params.icon,
           description: args.params.description,
         });
       }
+
+      undoToken = {
+        actionType: "setBudgetLimit",
+        recordId: String(budgetRecordId),
+        expectedAmount: limit,
+        previousLimit: existing ? existing.monthlyLimit : undefined,
+        createdAt: Date.now(),
+      };
 
       // Derive action from DB lookup, not AI-supplied isNew
       const action = existing ? "updated" : "created";
@@ -565,7 +681,7 @@ export const executeAction = action({
         throw new ConvexError("Invalid amount");
       }
 
-      await ctx.runMutation(api.transactions.addTransaction, {
+      const txId = await ctx.runMutation(api.transactions.addTransaction, {
         title,
         amount,
         type,
@@ -574,6 +690,14 @@ export const executeAction = action({
         date,
         note: args.params.note,
       });
+
+      undoToken = {
+        actionType: "addTransaction",
+        recordId: String(txId),
+        expectedAmount: amount,
+        expectedTitle: title.trim(),
+        createdAt: Date.now(),
+      };
 
       successMsg = `Done! ₱${amount.toLocaleString()} logged for "${title}".`;
     } else if (args.actionType === "createGoal") {
@@ -586,8 +710,9 @@ export const executeAction = action({
         throw new ConvexError("Target amount must be a positive number.");
       }
 
-      // Automatically set the creation date to today in the local timezone (approximate)
-      const date = new Date().toISOString().split("T")[0];
+      // Automatically set the creation date to today in Philippine Time (UTC+8)
+      const phtMs = Date.now() + 8 * 60 * 60 * 1000;
+      const date = new Date(phtMs).toISOString().split("T")[0];
 
       const newGoalId = await ctx.runMutation(api.goals.createGoal, {
         name: name as string,
@@ -597,6 +722,14 @@ export const executeAction = action({
         deadline: deadline as string,
         date
       });
+
+      undoToken = {
+        actionType: "createGoal",
+        recordId: String(newGoalId),
+        expectedAmount: targetAmount as number,
+        expectedTitle: (name as string).trim(),
+        createdAt: Date.now(),
+      };
 
       const successText = `Done! Savings goal "${name}" created with a target of ₱${(targetAmount as number).toLocaleString()}.`;
       successMsg = `${successText}\n\n|||GOAL_PROGRESS|||${JSON.stringify({ goalId: newGoalId })}|||END|||`;
@@ -611,31 +744,198 @@ export const executeAction = action({
         throw new ConvexError("Contribution amount must be greater than 0");
       }
 
-      // Let the mutation's v.id("goals") validator handle ID format checking.
-      // Wrap in try/catch to surface a clear user-facing error if the ID is invalid.
+      let contribResult: {
+        transactionId: string;
+        previousSavedAmount: number;
+        newSavedAmount: number;
+      };
       try {
-        await ctx.runMutation(api.goals.contributeToGoal, {
+        contribResult = (await ctx.runMutation(api.goals.contributeToGoal, {
           goalId: goalId as unknown as import('./_generated/dataModel').Id<'goals'>,
           amount,
           date,
-        });
+        })) as unknown as {
+          transactionId: string;
+          previousSavedAmount: number;
+          newSavedAmount: number;
+        };
       } catch (err) {
         const message = err instanceof ConvexError ? (err.data as string) : "Goal not found or invalid.";
         throw new ConvexError(`Could not contribute to "${goalName}": ${message}`);
       }
+
+      undoToken = {
+        actionType: "contributeToGoal",
+        recordId: String(goalId),
+        secondaryRecordId: contribResult ? String(contribResult.transactionId) : undefined,
+        expectedAmount: contribResult ? contribResult.newSavedAmount : amount,
+        previousSavedAmount: contribResult ? contribResult.previousSavedAmount : undefined,
+        createdAt: Date.now(),
+      };
 
       const successText = `Done! ₱${amount.toLocaleString()} contributed to "${goalName}".`;
       successMsg = `${successText}\n\n|||GOAL_PROGRESS|||${JSON.stringify({ goalId })}|||END|||`;
     }
 
     // User message is already saved by sendMessage. Just save the execution confirmation.
-    await ctx.runMutation(internal.chat.saveMessage, {
+    const messageId = await ctx.runMutation(internal.chat.saveMessage, {
       userId,
       role: "assistant",
       content: successMsg,
     });
 
-    return { success: true, message: successMsg };
+    return {
+      success: true,
+      message: successMsg,
+      messageId: String(messageId),
+      undoToken,
+    };
+  },
+});
+
+export const UNDO_WINDOW_MS = 5 * 60 * 1000; // 5 minutes
+
+export const undoAction = mutation({
+  args: {
+    actionType: v.union(
+      v.literal("addTransaction"),
+      v.literal("contributeToGoal"),
+      v.literal("setBudgetLimit"),
+      v.literal("createGoal")
+    ),
+    recordId: v.string(),
+    secondaryRecordId: v.optional(v.string()),
+    expectedAmount: v.optional(v.number()),
+    expectedTitle: v.optional(v.string()),
+    previousLimit: v.optional(v.number()),
+    previousSavedAmount: v.optional(v.number()),
+    createdAt: v.number(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUserId(ctx);
+
+    if (Date.now() - args.createdAt > UNDO_WINDOW_MS) {
+      throw new ConvexError("Undo window has expired.");
+    }
+
+    if (args.actionType === "addTransaction") {
+      const normalizedTxId = ctx.db.normalizeId("transactions", args.recordId);
+      const tx = normalizedTxId ? await ctx.db.get(normalizedTxId) : null;
+      if (!tx || tx.userId !== userId) {
+        throw new ConvexError("Cannot undo: transaction was already deleted.");
+      }
+      if (
+        (args.expectedAmount !== undefined && tx.amount !== args.expectedAmount) ||
+        (args.expectedTitle !== undefined && tx.title !== args.expectedTitle)
+      ) {
+        throw new ConvexError(
+          "Cannot undo: transaction was modified since it was logged."
+        );
+      }
+      await ctx.db.delete(tx._id);
+      await logActivity(ctx, {
+        userId,
+        entityType: "chat",
+        action: "undo",
+        summary: `Undid AI chat transaction "${tx.title}" (₱${tx.amount.toLocaleString("en-PH")})`,
+      });
+      return { undone: true };
+    }
+
+    if (args.actionType === "createGoal") {
+      const normalizedGoalId = ctx.db.normalizeId("goals", args.recordId);
+      const goal = normalizedGoalId ? await ctx.db.get(normalizedGoalId) : null;
+      if (!goal || goal.userId !== userId) {
+        throw new ConvexError("Cannot undo: goal was already deleted.");
+      }
+      if (
+        goal.savedAmount > 0 ||
+        (args.expectedAmount !== undefined && goal.targetAmount !== args.expectedAmount) ||
+        (args.expectedTitle !== undefined && goal.name !== args.expectedTitle)
+      ) {
+        throw new ConvexError(
+          "Cannot undo: goal was modified or funded since creation."
+        );
+      }
+      await ctx.db.delete(goal._id);
+      await logActivity(ctx, {
+        userId,
+        entityType: "chat",
+        action: "undo",
+        summary: `Undid AI chat goal creation "${goal.name}"`,
+      });
+      return { undone: true };
+    }
+
+    if (args.actionType === "setBudgetLimit") {
+      const normalizedBudgetId = ctx.db.normalizeId("budgets", args.recordId);
+      const budget = normalizedBudgetId ? await ctx.db.get(normalizedBudgetId) : null;
+      if (!budget || budget.userId !== userId) {
+        throw new ConvexError("Cannot undo: budget was already removed.");
+      }
+      if (
+        args.expectedAmount !== undefined &&
+        budget.monthlyLimit !== args.expectedAmount
+      ) {
+        throw new ConvexError(
+          "Cannot undo: budget limit was changed since the action."
+        );
+      }
+      if (args.previousLimit !== undefined) {
+        await ctx.db.patch(budget._id, { monthlyLimit: args.previousLimit });
+      } else {
+        await ctx.db.delete(budget._id);
+      }
+      await logActivity(ctx, {
+        userId,
+        entityType: "chat",
+        action: "undo",
+        summary: `Undid AI chat budget limit change for "${budget.category}"`,
+      });
+      return { undone: true };
+    }
+
+    if (args.actionType === "contributeToGoal") {
+      const normalizedGoalId = ctx.db.normalizeId("goals", args.recordId);
+      const goal = normalizedGoalId ? await ctx.db.get(normalizedGoalId) : null;
+      if (!goal || goal.userId !== userId) {
+        throw new ConvexError("Cannot undo: goal was deleted.");
+      }
+      if (
+        args.expectedAmount !== undefined &&
+        goal.savedAmount !== args.expectedAmount
+      ) {
+        throw new ConvexError(
+          "Cannot undo: goal balance was modified after this contribution."
+        );
+      }
+      if (args.secondaryRecordId) {
+        const normalizedTxId = ctx.db.normalizeId("transactions", args.secondaryRecordId);
+        const tx = normalizedTxId ? await ctx.db.get(normalizedTxId) : null;
+        if (!tx || tx.userId !== userId) {
+          throw new ConvexError(
+            "Cannot undo: contribution transaction was already removed."
+          );
+        }
+        await ctx.db.delete(tx._id);
+      }
+      const restoredSaved = args.previousSavedAmount ?? 0;
+      const isNowCompleted = restoredSaved >= goal.targetAmount;
+      await ctx.db.patch(goal._id, {
+        savedAmount: restoredSaved,
+        isCompleted: isNowCompleted,
+        completedAt: isNowCompleted ? goal.completedAt : undefined,
+      });
+      await logActivity(ctx, {
+        userId,
+        entityType: "chat",
+        action: "undo",
+        summary: `Undid AI chat contribution to goal "${goal.name}"`,
+      });
+      return { undone: true };
+    }
+
+    return { undone: false };
   },
 });
 
@@ -661,15 +961,36 @@ export const clearOldMessages = internalMutation({
   },
 });
 
+/**
+ * Allows the user to clear their current AI conversation history when starting a fresh topic.
+ */
+export const clearChatHistory = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await requireUserId(ctx);
+    const msgs = await ctx.db
+      .query("chatMessages")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+    for (const m of msgs) {
+      await ctx.db.delete(m._id);
+    }
+    return { clearedCount: msgs.length };
+  },
+});
+
 export const getBudgetRecord = internalQuery({
   args: { userId: v.id("users"), category: v.string(), month: v.string() },
   handler: async (ctx, args) => {
-    return await ctx.db
+    const monthBudgets = await ctx.db
       .query("budgets")
       .withIndex("by_user_and_month", (q) =>
         q.eq("userId", args.userId).eq("month", args.month)
       )
-      .filter((q) => q.eq(q.field("category"), args.category))
-      .first();
+      .collect();
+    const targetLower = args.category.trim().toLowerCase();
+    return (
+      monthBudgets.find((b) => b.category.toLowerCase() === targetLower) ?? null
+    );
   },
 });

@@ -19,6 +19,9 @@ export const CHAT_STRINGS = {
   CONFIRM_GOAL_TITLE: "I'll contribute to your goal:",
   CONFIRM_YES: "Yes, do it",
   CONFIRM_CANCEL: "Cancel",
+  BTN_UNDO_ACTION: "Undo",
+  STATUS_UNDONE: "Action undone.",
+  STATUS_UNDO_EXPIRED: "Undo expired",
 
   // Action results
   ACTION_CANCELLED: "No problem! Let me know if you need anything else.",

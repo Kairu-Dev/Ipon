@@ -44,7 +44,7 @@ export function ChatInput({ onSend, disabled }: ChatInputProps) {
   ];
 
   return (
-    <div className="absolute bottom-0 left-0 right-0 p-4 bg-surface-container-lowest border-t border-slate-100">
+    <div className="absolute bottom-0 left-0 right-0 p-4 bg-surface-container-lowest border-t border-outline-variant/40">
       <div className="max-w-3xl mx-auto relative flex items-center">
         <Dialog>
           <DialogTrigger render={<button className="absolute left-3 text-on-surface-variant transition-colors p-2 hover:text-primary hover:bg-primary/5 rounded-full" type="button" aria-label="Help Guide" />}>
@@ -62,7 +62,7 @@ export function ChatInput({ onSend, disabled }: ChatInputProps) {
             </DialogHeader>
             <div className="grid gap-4 py-4 max-h-[60vh] overflow-y-auto pr-2">
               {capabilities.map((item, i) => (
-                <div key={i} className="flex items-start gap-4 p-3 rounded-lg bg-surface-container-lowest border border-slate-100 shadow-sm">
+                <div key={i} className="flex items-start gap-4 p-3 rounded-lg bg-surface-container-lowest border border-outline-variant/40 shadow-sm">
                   <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
                     <span className="material-symbols-outlined text-primary" aria-hidden="true">{item.icon}</span>
                   </div>
