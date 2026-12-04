@@ -290,7 +290,7 @@ describe("ReportsPage (/dashboard/reports)", () => {
           body: "You spent ₱8,000 against a ₱6,000 limit.",
           whyTriggered: "Food & Dining is at 133% of its ₱6,000 budget.",
           actionLabel: "Adjust budget",
-          actionHref: "/dashboard/budgets",
+          actionHref: "/dashboard/budget",
           cooldownDays: 7,
         },
       ],

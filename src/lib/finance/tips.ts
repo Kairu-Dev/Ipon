@@ -107,7 +107,7 @@ export const TIP_RULES: ReadonlyArray<TipRuleDefinition> = [
         body: "High monthly debt obligations leave little breathing room. Consider prioritizing high-interest payoff before adding new commitments.",
         whyTriggered: `Debt-to-Income is ${ctx.vitals.dtiPct}% (threshold: ${DTI_CRITICAL_PCT}%).`,
         actionLabel: "Adjust preset",
-        actionHref: "/dashboard/budgets",
+        actionHref: "/dashboard/budget/presets",
         cooldownDays: 14,
       };
     },
@@ -143,7 +143,7 @@ export const TIP_RULES: ReadonlyArray<TipRuleDefinition> = [
         body: `You currently have ${months} month(s) of essential expenses saved. Aim for a starter 1-month buffer first.`,
         whyTriggered: `Liquid savings (${php(ctx.vitals.liquidSavings)}) ÷ monthly essentials (${php(ctx.vitals.monthlyEssentialSpend)}) = ${months} mo.`,
         actionLabel: "Set an emergency goal",
-        actionHref: "/dashboard/goals",
+        actionHref: "/dashboard/savings-goals",
         cooldownDays: 14,
       };
     },
@@ -163,7 +163,7 @@ export const TIP_RULES: ReadonlyArray<TipRuleDefinition> = [
         body: `You're at ${months} months of essentials. Steady payday transfers will close the gap to ${target} months.`,
         whyTriggered: `Current runway (${months} mo) is below your ${target}-month target.`,
         actionLabel: "View goals",
-        actionHref: "/dashboard/goals",
+        actionHref: "/dashboard/savings-goals",
         cooldownDays: 21,
       };
     },
@@ -182,7 +182,7 @@ export const TIP_RULES: ReadonlyArray<TipRuleDefinition> = [
         body: `${exceeded.map((e) => e.category).slice(0, 3).join(", ")} exceeded their monthly limits. Rebalance or trim remaining discretionary spend.`,
         whyTriggered: `${exceeded.length} budgeted categories have status "exceeded".`,
         actionLabel: "Review budgets",
-        actionHref: "/dashboard/budgets",
+        actionHref: "/dashboard/budget",
         cooldownDays: 7,
       };
     },
@@ -202,7 +202,7 @@ export const TIP_RULES: ReadonlyArray<TipRuleDefinition> = [
         body: `You've spent ${php(row.spent)} against a ${php(row.limit)} limit (${row.pct}%).`,
         whyTriggered: `${row.category} is at ${row.pct}% of its ${php(row.limit)} budget.`,
         actionLabel: "Adjust budget",
-        actionHref: "/dashboard/budgets",
+        actionHref: "/dashboard/budget",
         cooldownDays: 7,
       };
     },
@@ -256,7 +256,7 @@ export const TIP_RULES: ReadonlyArray<TipRuleDefinition> = [
         body: "Even a small ₱200–₱500 transfer to a goal builds the pay-yourself-first habit.",
         whyTriggered: `Earned income is ${php(ctx.totalIncome)}, but net goal savings is ₱0.`,
         actionLabel: "Fund a goal",
-        actionHref: "/dashboard/goals",
+        actionHref: "/dashboard/savings-goals",
         cooldownDays: 7,
       };
     },
@@ -280,7 +280,7 @@ export const TIP_RULES: ReadonlyArray<TipRuleDefinition> = [
         body: "Automating a fixed amount right on payday helps lock in your 20% target before discretionary spending.",
         whyTriggered: `Saved ${php(ctx.totalSaved)} out of ${php(ctx.totalIncome)} (${ctx.vitals.savingsRatePct}%).`,
         actionLabel: "View goals",
-        actionHref: "/dashboard/goals",
+        actionHref: "/dashboard/savings-goals",
         cooldownDays: 14,
       };
     },
@@ -316,7 +316,7 @@ export const TIP_RULES: ReadonlyArray<TipRuleDefinition> = [
         body: "Fixed costs are running above your target. If rent or bills are structurally high, try the High-Cost 70/20/10 preset.",
         whyTriggered: `Needs actual ${need.actualPct}% vs target ${need.targetPct}%.`,
         actionLabel: "Explore presets",
-        actionHref: "/dashboard/budgets",
+        actionHref: "/dashboard/budget/presets",
         cooldownDays: 21,
       };
     },
@@ -478,7 +478,7 @@ export const TIP_RULES: ReadonlyArray<TipRuleDefinition> = [
         body: "Reports is currently using the 50/30/20 baseline. Pick a preset that matches your income style.",
         whyTriggered: "No active budget preset is configured on your profile.",
         actionLabel: "Browse presets",
-        actionHref: "/dashboard/budgets",
+        actionHref: "/dashboard/budget/presets",
         cooldownDays: 30,
       };
     },
@@ -496,7 +496,7 @@ export const TIP_RULES: ReadonlyArray<TipRuleDefinition> = [
         body: "Tracking an Emergency Fund or specific target unlocks monthly pace guidance on Reports.",
         whyTriggered: "You currently have 0 active savings goals.",
         actionLabel: "Create goal",
-        actionHref: "/dashboard/goals",
+        actionHref: "/dashboard/savings-goals",
         cooldownDays: 30,
       };
     },
