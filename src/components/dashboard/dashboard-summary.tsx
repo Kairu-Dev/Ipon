@@ -208,7 +208,11 @@ export function DashboardSummary() {
           {income === 0 && totalWalletBalance > 0 && (
             <p
               data-testid="no-monthly-income-hint"
-              className="mt-2 font-body-sm text-xs text-primary-fixed-dim/90"
+              className={`mt-2 font-body-sm text-xs ${
+                remaining < 0
+                  ? "text-on-surface-variant"
+                  : "horizon-hero-label text-on-primary/90"
+              }`}
             >
               {dashboardLocale.summary.noMonthlyIncomeHint}
             </p>
@@ -216,7 +220,9 @@ export function DashboardSummary() {
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <span
               className={`font-label-xs text-[11px] tabular-nums ${
-                remaining < 0 ? "text-on-surface-variant" : "text-primary-fixed-dim/90"
+                remaining < 0
+                  ? "text-on-surface-variant"
+                  : "horizon-hero-label text-on-primary/90"
               }`}
             >
               {dashboardLocale.summary.totalWalletBalance}:{" "}
