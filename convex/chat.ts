@@ -205,7 +205,7 @@ const CHAT_TOOLS = [{
   functionDeclarations: [
     {
       name: "addTransaction",
-      description: "Log an income or expense transaction. CRITICAL: If the user did not explicitly state the amount, DO NOT use this tool. You must reply with a normal message asking for the exact **Amount** (formatted in bold).",
+      description: "Log an ACTUAL completed income or expense transaction ONLY when the user explicitly asks to log/add/record it. NEVER call this for hypothetical questions like 'Can I afford X?' or spending summaries ('Summarize my spending'). CRITICAL: If the user did not explicitly state the amount, DO NOT use this tool. Reply asking for the exact **Amount** (in bold).",
       parameters: {
         type: "object",
         properties: {
@@ -339,7 +339,7 @@ ${contextData.goals.length > 0
 
 === TOOL USAGE RULES — READ CAREFULLY ===
 - ALWAYS use the provided tools to perform actions. NEVER output text claiming an action was completed (e.g., "Done! Budget updated...") without actually calling the tool first. If you just output text, the database will NOT be updated.
-- addTransaction → ONLY for logging actual spending or income. If the user doesn't specify a payment method, default to "Cash". Do NOT ask.
+- addTransaction → ONLY for logging actual spending or income when the user explicitly asks to log/add/record it. NEVER call addTransaction for affordability questions ("Can I afford X?"), spending summaries ("Summarize my spending"), or balance checks—answer those in text only. If the user doesn't specify a payment method, default to "Cash". Do NOT ask.
 - setBudgetLimit → ONLY for setting or adjusting budget category limits
 - createGoal → ONLY for creating a new savings goal (NOT for contributing to one)
 - contributeToGoal → ONLY for adding money to an EXISTING savings goal (must already exist in the goals list above)
@@ -427,6 +427,20 @@ Valid income categories: ${incomeCatList.join(", ")}
 Valid payment methods: ${paymentMethodList.join(", ")}`;
 }
 
+function isReadOnlyFinancialQuestion(message: string): boolean {
+  const lower = message.trim().toLowerCase();
+  const hasExplicitActionVerb =
+    /\b(log|add|record|spend|spent|paid|bought|set|create|update|contribute|deposit|buy it|log it)\b/.test(
+      lower
+    );
+  if (hasExplicitActionVerb) return false;
+  return (
+    /^(can i afford|do i have enough|summarize|summary|how much|what('s| is) my|show my spending|where did my money)/.test(
+      lower
+    ) || /\b(afford|summarize my|spending summary)\b/.test(lower)
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Action — send a user message and get an AI response
 // ---------------------------------------------------------------------------
@@ -471,18 +485,19 @@ export const sendMessage = action({
     // 3. Build system prompt
     const systemPrompt = buildChatSystemPrompt(contextData);
 
-    // 4. Inject context if there was a canceled action the user is trying to edit
+    // 4. Inject context if there was a canceled action the user might be editing
     let finalUserMessage = trimmed;
-    if (args.canceledActionContext) {
-      finalUserMessage = `[SYSTEM NOTE: The user just canceled the following pending action to edit it: ${args.canceledActionContext}. Use this as context for their next request.]\n\nUser: ${trimmed}`;
+    const isReadOnly = isReadOnlyFinancialQuestion(trimmed);
+    if (args.canceledActionContext && !isReadOnly) {
+      finalUserMessage = `[SYSTEM NOTE: The user dismissed a previous pending action (${args.canceledActionContext}). ONLY reference it if their new message explicitly asks to edit or retry it; otherwise ignore it completely and answer their new message.]\n\nUser: ${trimmed}`;
     }
 
-    // 5. Call Gemini
+    // 5. Call Gemini (omit mutation tools for pure read-only/affordability/summary questions)
     const result = await askGeminiChat({
       systemInstruction: systemPrompt,
       history,
       userMessage: finalUserMessage,
-      tools: CHAT_TOOLS,
+      tools: isReadOnly ? [] : CHAT_TOOLS,
     });
 
     // 6. Save the user's message to history immediately so the AI remembers it
