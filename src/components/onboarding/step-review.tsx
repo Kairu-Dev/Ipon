@@ -1,7 +1,10 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
+import gsap from "gsap";
 import { CheckCircle2, FileSpreadsheet, Sparkles } from "lucide-react";
+import { MOTION_TOKENS, prefersReducedMotion } from "@/lib/motion";
 import type { PresetBucket, PresetDefinition } from "@/lib/budget-presets/types";
 import { ONBOARDING_STRINGS as t } from "@/locale/onboarding";
 import type { OnboardingDraft } from "./use-onboarding-draft";
@@ -25,13 +28,57 @@ export function StepReview({
   isCompleted,
   errorMessage,
 }: StepReviewProps) {
+  const completionRootRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!isCompleted || prefersReducedMotion() || !completionRootRef.current) {
+      return;
+    }
+
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        '[data-completion-ring="true"]',
+        { scale: 0.85, opacity: 0.65 },
+        {
+          scale: 1.35,
+          opacity: 0,
+          duration: 0.45,
+          ease: MOTION_TOKENS.ease.out,
+        }
+      );
+      gsap.fromTo(
+        '[data-checklist-item="true"]',
+        { y: 8, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: MOTION_TOKENS.duration.base,
+          stagger: 0.05,
+          ease: MOTION_TOKENS.ease.out,
+          clearProps: "transform,opacity",
+        }
+      );
+    }, completionRootRef);
+
+    return () => {
+      ctx.revert();
+    };
+  }, [isCompleted]);
+
   if (isCompleted) {
     return (
-      <div className="space-y-6">
+      <div ref={completionRootRef} className="space-y-6">
         <div className="space-y-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/15 text-primary font-label-xs text-xs font-semibold">
-            <Sparkles className="w-4 h-4" aria-hidden="true" />
-            Setup Complete
+          <div className="relative inline-flex items-center">
+            <span
+              data-completion-ring="true"
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-1 rounded-full border border-primary/50 opacity-0"
+            />
+            <div className="relative inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/15 text-primary font-label-xs text-xs font-semibold">
+              <Sparkles className="w-4 h-4" aria-hidden="true" />
+              Setup Complete
+            </div>
           </div>
           <h2 className="font-h2 text-2xl font-bold text-on-surface">
             {t.DONE_TITLE}
@@ -45,6 +92,7 @@ export function StepReview({
           {t.FIRST_WEEK_CHECKLIST.map((item) => (
             <div
               key={item.title}
+              data-checklist-item="true"
               className="flex items-start gap-3 p-4 rounded-xl bg-surface-container-lowest border border-outline-variant/50"
             >
               <CheckCircle2

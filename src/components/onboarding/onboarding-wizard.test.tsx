@@ -334,4 +334,38 @@ describe("OnboardingWizard", () => {
     expect(mockMutationFns.get("goals.createGoal")).toHaveBeenCalledTimes(1);
     expect(completeMock).toHaveBeenCalledTimes(2);
   });
+
+  it("applies directional GSAP step transitions when motion is enabled and bypasses under prefers-reduced-motion", async () => {
+    const gsap = (await import("gsap")).default;
+    const fromToSpy = vi.spyOn(gsap, "fromTo");
+
+    vi.spyOn(window, "matchMedia").mockReturnValue({
+      matches: false,
+    } as MediaQueryList);
+
+    render(<OnboardingWizard />);
+    expect(screen.getByTestId("onboarding-progress-segment-1")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /continue/i }));
+    expect(fromToSpy).toHaveBeenCalledWith(
+      expect.any(HTMLElement),
+      expect.objectContaining({ x: 24, opacity: 0 }),
+      expect.objectContaining({ x: 0, opacity: 1 })
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /back/i }));
+    expect(fromToSpy).toHaveBeenLastCalledWith(
+      expect.any(HTMLElement),
+      expect.objectContaining({ x: -24, opacity: 0 }),
+      expect.objectContaining({ x: 0, opacity: 1 })
+    );
+
+    fromToSpy.mockClear();
+    vi.spyOn(window, "matchMedia").mockReturnValue({
+      matches: true,
+    } as MediaQueryList);
+
+    fireEvent.click(screen.getByRole("button", { name: /continue/i }));
+    expect(fromToSpy).not.toHaveBeenCalled();
+  });
 });

@@ -16,10 +16,22 @@ import {
   Trash2,
 } from "lucide-react";
 import { GOALS_STRINGS as t } from "@/locale/goals";
+import { dashboardLocale } from "@/locale/dashboard";
 
-export function GoalCard({ goal }: { goal: Doc<"goals"> }) {
+const QUICK_DEPOSIT_AMOUNTS = [100, 500] as const;
+
+export function GoalCard({
+  goal,
+  showQuickDepositChips = false,
+}: {
+  goal: Doc<"goals">;
+  showQuickDepositChips?: boolean;
+}) {
   const setContributeGoalPanelOpen = useUIStore((s) => s.setContributeGoalPanelOpen);
   const setContributeGoalMode = useUIStore((s) => s.setContributeGoalMode);
+  const setContributeGoalPresetAmount = useUIStore(
+    (s) => s.setContributeGoalPresetAmount
+  );
   const setSelectedGoalId = useUIStore((s) => s.setSelectedGoalId);
   const setEditingGoalId = useUIStore((s) => s.setEditingGoalId);
   const setCreateGoalModalOpen = useUIStore((s) => s.setCreateGoalModalOpen);
@@ -202,10 +214,39 @@ export function GoalCard({ goal }: { goal: Doc<"goals"> }) {
         </div>
         <div className="w-full bg-primary/12 rounded-full h-2.5 overflow-hidden">
           <div
-            className="bg-primary h-full rounded-full transition-all"
-            style={{ width: `${percentage}%` }}
-          ></div>
+            className="bg-primary h-full w-full rounded-full origin-left transition-transform duration-200 ease-out motion-reduce:transition-none"
+            style={{
+              transform: `scaleX(${Math.min(1, Math.max(0, percentage / 100))})`,
+            }}
+          />
         </div>
+
+        {showQuickDepositChips && !isCompletedState && (
+          <div
+            className="mt-3 flex items-center gap-2"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {QUICK_DEPOSIT_AMOUNTS.map((amount) => (
+              <button
+                key={amount}
+                type="button"
+                aria-label={dashboardLocale.goals.quickDepositAria
+                  .replace("{amount}", String(amount))
+                  .replace("{name}", goal.name)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedGoalId(goal._id);
+                  setContributeGoalMode("contribute");
+                  setContributeGoalPresetAmount(amount);
+                  setContributeGoalPanelOpen(true);
+                }}
+                className="flex-1 min-h-11 rounded-xl border border-primary/30 bg-primary/8 hover:bg-primary/15 font-label-sm text-xs font-bold text-primary tabular-nums transition-all active:scale-[0.98] cursor-pointer"
+              >
+                +₱{amount}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

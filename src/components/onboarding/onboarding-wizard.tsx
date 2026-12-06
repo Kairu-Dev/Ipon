@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import gsap from "gsap";
 import { useMutation, useQuery } from "convex/react";
+import { MOTION_TOKENS, prefersReducedMotion } from "@/lib/motion";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { CheckCircle2, Loader2, Sparkles } from "lucide-react";
@@ -113,6 +115,39 @@ export function OnboardingWizard() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const createdCustomPresetIdRef = useRef<Id<"budgetPresets"> | null>(null);
   const createdGoalRef = useRef(false);
+  const prevStepRef = useRef<OnboardingStep>(draft.step);
+  const stepContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const prevStep = prevStepRef.current;
+    prevStepRef.current = draft.step;
+
+    if (prevStep === draft.step || prefersReducedMotion()) {
+      return;
+    }
+
+    const el = stepContainerRef.current;
+    if (!el) return;
+
+    const dir = draft.step > prevStep ? 1 : -1;
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        el,
+        { x: dir * 24, opacity: 0 },
+        {
+          x: 0,
+          opacity: 1,
+          duration: 0.2,
+          ease: MOTION_TOKENS.ease.out,
+          clearProps: "transform,opacity",
+        }
+      );
+    }, stepContainerRef);
+
+    return () => {
+      ctx.revert();
+    };
+  }, [draft.step]);
 
   const availablePresets: PresetDefinition[] = useMemo(() => {
     if (gallery?.items && gallery.items.length > 0) {
@@ -467,12 +502,16 @@ export function OnboardingWizard() {
                   className="space-y-1"
                 >
                   <div
-                    className={`h-1.5 rounded-full transition-colors ${
-                      isDone || isCurrent
-                        ? "bg-primary"
-                        : "bg-outline-variant/40"
-                    }`}
-                  />
+                    data-testid={`onboarding-progress-segment-${stepNum}`}
+                    className="h-1.5 rounded-full bg-outline-variant/40 overflow-hidden"
+                  >
+                    <div
+                      className="h-full w-full rounded-full bg-primary origin-left transition-transform duration-200 ease-out motion-reduce:transition-none"
+                      style={{
+                        transform: `scaleX(${isDone || isCurrent ? 1 : 0})`,
+                      }}
+                    />
+                  </div>
                   <span
                     className={`hidden sm:block font-label-xs text-[11px] truncate ${
                       isCurrent
@@ -509,6 +548,7 @@ export function OnboardingWizard() {
             {submitError}
           </div>
         )}
+        <div ref={stepContainerRef}>
         {isCompleted ? (
           <StepReview
             draft={draft}
@@ -591,6 +631,7 @@ export function OnboardingWizard() {
             )}
           </>
         )}
+        </div>
       </main>
 
       {!isCompleted && (

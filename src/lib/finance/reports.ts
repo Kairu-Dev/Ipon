@@ -39,6 +39,9 @@ export interface SafeToSpendInput {
 export interface SafeToSpendResult {
   daysLeft: number;
   safeToSpendPerDay: number;
+  dayOfCycle: number;
+  totalDaysInCycle: number;
+  cycleProgressPct: number;
 }
 
 export function calculateSafeToSpendPerDay(
@@ -61,19 +64,32 @@ export function calculateSafeToSpendPerDay(
   const daysInMonth = new Date(year, month, 0).getDate();
   const cycle = (input.paydayCycle || "").toLowerCase();
 
+  let totalDaysInCycle = Math.max(1, daysInMonth);
+  let dayOfCycle = Math.min(totalDaysInCycle, Math.max(1, day));
   let daysLeft = Math.max(1, daysInMonth - day + 1);
 
-  if (cycle.includes("15") && (cycle.includes("30") || cycle.includes("end"))) {
+  if (cycle.includes("15")) {
     if (day <= 15) {
+      totalDaysInCycle = 15;
+      dayOfCycle = Math.max(1, day);
       daysLeft = Math.max(1, 15 - day + 1);
     } else {
+      totalDaysInCycle = Math.max(1, daysInMonth - 15);
+      dayOfCycle = Math.max(1, day - 15);
       daysLeft = Math.max(1, daysInMonth - day + 1);
     }
   } else if (cycle.includes("weekly")) {
     const refDate = new Date(year, month - 1, day);
-    const dow = refDate.getDay(); // 0=Sun..6=Sat
+    const dow = refDate.getDay();
+    totalDaysInCycle = 7;
+    dayOfCycle = dow + 1;
     daysLeft = Math.max(1, 7 - dow);
   }
+
+  const cycleProgressPct = Math.min(
+    100,
+    Math.max(0, Math.round((dayOfCycle / totalDaysInCycle) * 100))
+  );
 
   const netAvailable = Math.max(
     0,
@@ -84,6 +100,9 @@ export function calculateSafeToSpendPerDay(
   return {
     daysLeft,
     safeToSpendPerDay,
+    dayOfCycle,
+    totalDaysInCycle,
+    cycleProgressPct,
   };
 }
 

@@ -10,7 +10,7 @@ import { contributeGoalSchema, ContributeGoalInput } from "@/lib/validation";
 import { GOAL_ICON_MAP } from "@/constants/goals";
 import { formatCurrency } from "@/lib/formatters";
 import { GOALS_STRINGS as t } from "@/locale/goals";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { PlusCircle, ArrowDownLeft, Wallet, History } from "lucide-react";
 
@@ -19,6 +19,9 @@ export function ContributeGoalSheet() {
   const setContributeGoalPanelOpen = useUIStore((s) => s.setContributeGoalPanelOpen);
   const contributeGoalMode = useUIStore((s) => s.contributeGoalMode);
   const setContributeGoalMode = useUIStore((s) => s.setContributeGoalMode);
+  const contributeGoalPresetAmount = useUIStore(
+    (s) => s.contributeGoalPresetAmount
+  );
   const selectedGoalId = useUIStore((s) => s.selectedGoalId);
 
   const today = new Date();
@@ -50,6 +53,16 @@ export function ContributeGoalSheet() {
 
   const amountValue = useWatch({ control, name: "amount" });
   const isWithdraw = contributeGoalMode === "withdraw";
+
+  useEffect(() => {
+    if (
+      isContributeGoalPanelOpen &&
+      contributeGoalPresetAmount !== null &&
+      contributeGoalPresetAmount > 0
+    ) {
+      setValue("amount", contributeGoalPresetAmount, { shouldValidate: true });
+    }
+  }, [isContributeGoalPanelOpen, contributeGoalPresetAmount, setValue]);
 
   const handleOpenChange = (open: boolean) => {
     setContributeGoalPanelOpen(open);

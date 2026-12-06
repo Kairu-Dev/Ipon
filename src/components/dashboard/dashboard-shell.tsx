@@ -204,16 +204,25 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 <div className="h-4 w-64 bg-surface-container-low rounded animate-pulse" />
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="h-32 bg-surface-container-lowest border border-outline-variant/50 rounded-2xl p-6 space-y-4 animate-pulse">
-                    <div className="h-4 w-24 bg-surface-container rounded" />
-                    <div className="h-8 w-36 bg-surface-container rounded-lg" />
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="lg:col-span-8 space-y-6">
+                  <div className="h-60 bg-surface-container-lowest border border-outline-variant/50 rounded-2xl p-6 space-y-4 animate-pulse">
+                    <div className="h-4 w-32 bg-surface-container rounded" />
+                    <div className="h-10 w-48 bg-surface-container rounded-lg" />
+                    <div className="h-2 w-full bg-surface-container rounded-full" />
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+                      {[1, 2, 3, 4].map((i) => (
+                        <div key={i} className="h-10 bg-surface-container-low rounded-lg" />
+                      ))}
+                    </div>
                   </div>
-                ))}
+                  <div className="h-56 bg-surface-container-lowest border border-outline-variant/50 rounded-2xl p-6 animate-pulse" />
+                </div>
+                <div className="lg:col-span-4 space-y-5">
+                  <div className="h-36 bg-surface-container-lowest border border-outline-variant/50 rounded-2xl p-5 animate-pulse" />
+                  <div className="h-52 bg-surface-container-lowest border border-outline-variant/50 rounded-2xl p-5 animate-pulse" />
+                </div>
               </div>
-
-              <div className="h-72 bg-surface-container-lowest border border-outline-variant/50 rounded-2xl p-6 animate-pulse" />
             </div>
           </main>
         </div>

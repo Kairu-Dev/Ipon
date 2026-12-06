@@ -4,7 +4,16 @@ export const dashboardLocale = {
     totalExpenses: "Total Expenses",
     remainingBalance: "Remaining Balance",
     safeToSpend: "Safe to spend / day",
+    safeToSpendToday: "Safe to spend today",
     daysLeftInCycle: "{days} day(s) left in cycle",
+    cycleTimeline: "Day {day} of {total} · {daysLeft} day(s) to sahod",
+    logPaydayCta: "+ Log Payday / Allowance",
+    transferChip: "+ Transfer",
+    incomeLabel: "Income",
+    spentLabel: "Spent",
+    savedLabel: "Saved",
+    remainingLabel: "Remaining",
+    overspentBadge: "Over monthly income",
     noMonthlyIncomeHint:
       "Log this month's income to calculate Remaining Balance & Safe to Spend.",
     totalWalletBalance: "Total across wallets",
@@ -13,6 +22,18 @@ export const dashboardLocale = {
     walletBalancesEmpty: "No starting wallet balances yet. Add them in Settings.",
     vsLastMonth: "vs last month",
     noComparison: "No comparison yet — keep tracking!",
+  },
+  quickActions: {
+    title: "Quick Actions",
+    logExpense: "Log Expense",
+    logIncome: "Log Income",
+    transfer: "Transfer",
+    importStatement: "Import Statement",
+  },
+  spendingPulse: {
+    title: "Spending Pulse",
+    showAll: "Show all {count} categories",
+    showFewer: "Show fewer",
   },
   tooltips: {
     noComparison:
@@ -40,10 +61,11 @@ export const dashboardLocale = {
     refreshing: "Refreshing...",
   },
   goals: {
-    title: "Savings Goals",
+    title: "Savings Milestones",
     viewAll: "View All",
     emptyState: "No savings goals yet",
     createGoal: "Create Goal",
+    quickDepositAria: "Quick deposit ₱{amount} to {name}",
   },
   header: {
     greeting: "Kumusta, {name}!",

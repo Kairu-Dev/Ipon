@@ -54,6 +54,9 @@ const getLocalDateString = () => {
 export function AddTransactionModal() {
   const isAddTransactionModalOpen = useUIStore((s) => s.isAddTransactionModalOpen);
   const setAddTransactionModalOpen = useUIStore((s) => s.setAddTransactionModalOpen);
+  const transactionModalInitialMode = useUIStore(
+    (s) => s.transactionModalInitialMode
+  );
   const editingTransaction = useUIStore((s) => s.editingTransaction);
   const setEditingTransaction = useUIStore((s) => s.setEditingTransaction);
 
@@ -74,6 +77,7 @@ export function AddTransactionModal() {
   const receiptCameraInputRef = useRef<HTMLInputElement | null>(null);
   const screenshotInputRef = useRef<HTMLInputElement | null>(null);
   const statementFileInputRef = useRef<HTMLInputElement | null>(null);
+  const statementImportButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const [importProgressText, setImportProgressText] = useState<string | null>(null);
   const [importErrorText, setImportErrorText] = useState<string | null>(null);
@@ -138,6 +142,7 @@ export function AddTransactionModal() {
       const targetId = String(editingTransaction._id);
       if (hydratedTxIdRef.current !== targetId) {
         hydratedTxIdRef.current = targetId;
+        setIsTransferMode(false);
         reset({
           type: editingTransaction.type,
           amount: editingTransaction.amount,
@@ -148,19 +153,36 @@ export function AddTransactionModal() {
           note: editingTransaction.note ?? "",
         });
       }
-    } else if (hydratedTxIdRef.current !== "__create__") {
-      hydratedTxIdRef.current = "__create__";
-      reset({
-        type: "expense",
-        amount: 0,
-        title: "",
-        category: "",
-        paymentMethod: "",
-        date: getLocalDateString(),
-        note: "",
-      });
+    } else {
+      const createKey = `__create__:${transactionModalInitialMode ?? "default"}`;
+      if (hydratedTxIdRef.current !== createKey) {
+        hydratedTxIdRef.current = createKey;
+        const nextIsTransfer = transactionModalInitialMode === "transfer";
+        const nextType =
+          transactionModalInitialMode === "income" ? "income" : "expense";
+        setIsTransferMode(nextIsTransfer);
+        reset({
+          type: nextType,
+          amount: 0,
+          title: "",
+          category: "",
+          paymentMethod: "",
+          date: getLocalDateString(),
+          note: "",
+        });
+        if (transactionModalInitialMode === "import") {
+          requestAnimationFrame(() => {
+            statementImportButtonRef.current?.focus();
+          });
+        }
+      }
     }
-  }, [isAddTransactionModalOpen, editingTransaction, reset]);
+  }, [
+    isAddTransactionModalOpen,
+    editingTransaction,
+    transactionModalInitialMode,
+    reset,
+  ]);
 
   const type = useWatch({ control, name: "type" });
   const note = useWatch({ control, name: "note" });
@@ -663,14 +685,22 @@ export function AddTransactionModal() {
   };
 
   return (
-    <Dialog open={isAddTransactionModalOpen} onOpenChange={handleOpenChange}>
+    <Dialog
+      open={isAddTransactionModalOpen}
+      onOpenChange={handleOpenChange}
+      modal={Boolean(stagedRows)}
+    >
       <DialogContent
+        variant={stagedRows ? "center" : "drawer"}
+        hideOverlayOnDesktop={!stagedRows}
         className={cn(
-          "bg-surface p-0 overflow-hidden border-outline-variant/40 flex flex-col max-h-[90dvh] rounded-t-2xl sm:rounded-2xl gap-0 transition-all duration-200",
-          stagedRows ? "sm:max-w-4xl lg:max-w-5xl" : "sm:max-w-md"
+          "bg-surface p-0 overflow-hidden border-outline-variant/60 flex flex-col gap-0",
+          stagedRows
+            ? "max-h-[90dvh] rounded-t-2xl sm:rounded-2xl sm:max-w-4xl lg:max-w-5xl"
+            : "sm:w-[440px]"
         )}
       >
-        <DialogHeader className="px-6 pr-12 py-4 border-b border-outline-variant/50 flex justify-between items-center bg-surface-container-lowest rounded-t-2xl">
+        <DialogHeader className="px-5 pr-14 py-4 border-b border-outline-variant/50 flex flex-row justify-between items-center bg-surface-container-lowest">
           <DialogTitle className="font-h3 text-h3 text-on-surface">
             {stagedRows
               ? im.REVIEW_TITLE
@@ -735,9 +765,14 @@ export function AddTransactionModal() {
                     </button>
 
                     <button
+                      ref={statementImportButtonRef}
                       type="button"
                       onClick={() => statementFileInputRef.current?.click()}
-                      className="min-h-11 px-2.5 py-2 rounded-xl bg-surface-container-lowest border border-outline-variant text-on-surface font-label-xs flex flex-col items-center justify-center gap-1 hover:border-primary/60 hover:bg-primary/5 transition-all"
+                      className={cn(
+                        "min-h-11 px-2.5 py-2 rounded-xl bg-surface-container-lowest border border-outline-variant text-on-surface font-label-xs flex flex-col items-center justify-center gap-1 hover:border-primary/60 hover:bg-primary/5 transition-all",
+                        transactionModalInitialMode === "import" &&
+                          "ring-2 ring-primary/40 border-primary"
+                      )}
                     >
                       <FileSpreadsheet className="w-4 h-4 text-primary" />
                       <span>{im.BTN_IMPORT_STATEMENT}</span>
@@ -1234,12 +1269,13 @@ export function AddTransactionModal() {
                 {errors.category && <span className="text-error font-body-sm block">{errors.category.message}</span>}
               </div>
 
-              {/* Payment Method & Date */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <div className="flex justify-between items-center">
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5">
-                      <label htmlFor="paymentMethod" className="font-label-md text-on-surface">{t.LABEL_PAYMENT_METHOD}</label>
+                      <label htmlFor="paymentMethod" className="font-label-md text-on-surface whitespace-nowrap">
+                        {t.LABEL_PAYMENT_METHOD}
+                      </label>
                       {receiptUncertainFields.includes("paymentMethod") && (
                         <span className="font-label-xs text-[11px] text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded-full">
                           {im.FIELD_UNCERTAIN_HINT}
@@ -1252,30 +1288,59 @@ export function AddTransactionModal() {
                         setIsAddingPayment((prev) => !prev);
                         setInlinePaymentError(null);
                       }}
-                      className="font-label-xs text-primary hover:underline"
+                      className="font-label-xs text-primary hover:underline whitespace-nowrap cursor-pointer"
                     >
-                      {t.BTN_NEW_PAYMENT_METHOD}
+                      {isAddingPayment ? t.INLINE_BTN_CANCEL : t.BTN_NEW_PAYMENT_METHOD}
                     </button>
                   </div>
-                  <select
-                    id="paymentMethod"
-                    {...register("paymentMethod")}
-                    className={cn(
-                      "w-full min-h-11 px-3 py-2.5 bg-surface-container-lowest border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface appearance-none",
-                      receiptUncertainFields.includes("paymentMethod")
-                        ? "border-warning bg-tertiary-fixed/25"
-                        : "border-outline-variant"
-                    )}
-                  >
-                    <option value="" disabled>{t.PLACEHOLDER_SELECT}</option>
-                    {paymentMethods.map((pm) => (
-                      <option key={pm} value={pm}>{pm}</option>
-                    ))}
-                  </select>
-                  {errors.paymentMethod && <span className="text-error font-body-sm block">{errors.paymentMethod.message}</span>}
+
+                  {isAddingPayment ? (
+                    <div className="space-y-2">
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={newPaymentName}
+                          onChange={(e) => setNewPaymentName(e.target.value)}
+                          placeholder={t.INLINE_PAYMENT_NAME_PLACEHOLDER}
+                          maxLength={50}
+                          autoFocus
+                          className="flex-1 min-h-11 px-3 py-2 bg-surface-container-lowest border border-primary/50 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleInlineAddPayment}
+                          className="min-h-11 px-4 rounded-xl font-label-xs font-bold bg-primary text-on-primary hover:bg-primary-container transition-colors cursor-pointer"
+                        >
+                          {t.INLINE_BTN_ADD}
+                        </button>
+                      </div>
+                      {inlinePaymentError && (
+                        <p className="text-error font-label-xs">{inlinePaymentError}</p>
+                      )}
+                    </div>
+                  ) : (
+                    <select
+                      id="paymentMethod"
+                      {...register("paymentMethod")}
+                      className={cn(
+                        "w-full min-h-11 px-3 py-2.5 bg-surface-container-lowest border rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface appearance-none",
+                        receiptUncertainFields.includes("paymentMethod")
+                          ? "border-warning bg-tertiary-fixed/25"
+                          : "border-outline-variant"
+                      )}
+                    >
+                      <option value="" disabled>{t.PLACEHOLDER_SELECT}</option>
+                      {paymentMethods.map((pm) => (
+                        <option key={pm} value={pm}>{pm}</option>
+                      ))}
+                    </select>
+                  )}
+                  {errors.paymentMethod && (
+                    <span className="text-error font-body-sm block">{errors.paymentMethod.message}</span>
+                  )}
                 </div>
 
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
                     <label className="font-label-md text-on-surface">{t.LABEL_DATE}</label>
                     {receiptUncertainFields.includes("date") && (
@@ -1289,7 +1354,7 @@ export function AddTransactionModal() {
                     type="date"
                     max={today}
                     className={cn(
-                      "w-full min-h-11 px-3 py-2.5 bg-surface-container-lowest border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all",
+                      "w-full min-h-11 px-3 py-2.5 bg-surface-container-lowest border rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all",
                       receiptUncertainFields.includes("date")
                         ? "border-warning bg-tertiary-fixed/25"
                         : "border-outline-variant"
@@ -1298,31 +1363,6 @@ export function AddTransactionModal() {
                   {errors.date && <span className="text-error font-body-sm block">{errors.date.message}</span>}
                 </div>
               </div>
-
-              {isAddingPayment && (
-                <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant/50 space-y-2">
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={newPaymentName}
-                      onChange={(e) => setNewPaymentName(e.target.value)}
-                      placeholder={t.INLINE_PAYMENT_NAME_PLACEHOLDER}
-                      maxLength={50}
-                      className="flex-1 min-h-11 px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-on-surface"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleInlineAddPayment}
-                      className="px-4 rounded-lg font-label-xs bg-primary text-on-primary hover:bg-primary-container"
-                    >
-                      {t.INLINE_BTN_ADD}
-                    </button>
-                  </div>
-                  {inlinePaymentError && (
-                    <p className="text-error font-label-xs">{inlinePaymentError}</p>
-                  )}
-                </div>
-              )}
 
               {/* Note Textarea */}
               <div className="space-y-1">

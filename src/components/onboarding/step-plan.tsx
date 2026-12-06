@@ -2,6 +2,7 @@
 
 import { Sparkles } from "lucide-react";
 import { allocateBucketAmounts } from "@/lib/budget-presets/engine";
+import { AnimatedCurrency } from "@/components/motion/animated-currency";
 import type { PresetBucket, PresetDefinition } from "@/lib/budget-presets/types";
 import { ONBOARDING_STRINGS as t } from "@/locale/onboarding";
 import type { OnboardingDraft } from "./use-onboarding-draft";
@@ -80,7 +81,7 @@ export function StepPlan({
               type="button"
               aria-pressed={selectedPreset?.slug === recommendedPreset.slug}
               onClick={() => onSelectPreset(recommendedPreset)}
-              className={`min-h-11 px-4 rounded-xl font-label-md text-sm transition-colors ${
+              className={`min-h-11 px-4 rounded-xl font-label-md text-sm transition-all active:scale-[0.98] ${
                 selectedPreset?.slug === recommendedPreset.slug
                   ? "bg-primary text-on-primary"
                   : "border border-outline-variant bg-surface-container-lowest text-on-surface hover:border-primary"
@@ -107,7 +108,7 @@ export function StepPlan({
                 type="button"
                 aria-pressed={isSelected}
                 onClick={() => onSelectPreset(preset)}
-                className={`min-h-11 p-3.5 rounded-xl border text-left transition-colors ${
+                className={`min-h-11 p-3.5 rounded-xl border text-left transition-all active:scale-[0.98] ${
                   isSelected
                     ? "border-primary bg-primary/10 text-on-surface"
                     : "border-outline-variant bg-surface-container-lowest text-on-surface hover:border-primary/50"
@@ -186,10 +187,12 @@ export function StepPlan({
                       {bucket.label}
                     </label>
                     <div className="flex items-center gap-3">
-                      <span className="font-currency text-sm font-bold text-on-surface">
-                        ₱{amount.toLocaleString()}
-                      </span>
-                      <span className="font-label-xs text-xs font-semibold text-on-surface-variant w-10 text-right">
+                      <AnimatedCurrency
+                        value={amount}
+                        showDecimals={false}
+                        className="font-currency text-sm font-bold text-on-surface"
+                      />
+                      <span className="font-label-xs text-xs font-semibold text-on-surface-variant w-10 text-right tabular-nums">
                         {bucket.pct}%
                       </span>
                     </div>

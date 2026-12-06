@@ -51,7 +51,7 @@ export function DashboardGoalsPreview() {
               key={goal._id}
               className="min-w-[240px] max-w-[280px] snap-start flex-shrink-0"
             >
-              <GoalCard goal={goal} />
+              <GoalCard goal={goal} showQuickDepositChips />
             </div>
           ))}
         </div>

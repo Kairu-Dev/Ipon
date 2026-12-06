@@ -50,6 +50,60 @@ describe("src/lib/finance/reports", () => {
     expect(res.safeToSpendPerDay).toBe(0);
   });
 
+  it("computes cycle progress for 1st & 15th semi-monthly cycle (first and second half)", () => {
+    const firstHalf = calculateSafeToSpendPerDay({
+      totalIncome: 15000,
+      totalExpenses: 4000,
+      totalSaved: 0,
+      paydayCycle: "1st & 15th",
+      referenceDate: "2026-11-05",
+    });
+    expect(firstHalf.dayOfCycle).toBe(5);
+    expect(firstHalf.totalDaysInCycle).toBe(15);
+    expect(firstHalf.daysLeft).toBe(11);
+    expect(firstHalf.cycleProgressPct).toBe(33);
+    expect(firstHalf.safeToSpendPerDay).toBe(1000);
+
+    const secondHalf = calculateSafeToSpendPerDay({
+      totalIncome: 15000,
+      totalExpenses: 3000,
+      totalSaved: 0,
+      paydayCycle: "1st & 15th",
+      referenceDate: "2026-11-20",
+    });
+    expect(secondHalf.dayOfCycle).toBe(5);
+    expect(secondHalf.totalDaysInCycle).toBe(15);
+    expect(secondHalf.daysLeft).toBe(11);
+    expect(secondHalf.cycleProgressPct).toBe(33);
+  });
+
+  it("computes cycle progress for weekly and monthly/allowance cycles", () => {
+    // 2026-11-18 is Wednesday (dow = 3) -> dayOfCycle = 4 of 7, daysLeft = 4
+    const weekly = calculateSafeToSpendPerDay({
+      totalIncome: 4000,
+      totalExpenses: 0,
+      totalSaved: 0,
+      paydayCycle: "Weekly",
+      referenceDate: "2026-11-18",
+    });
+    expect(weekly.dayOfCycle).toBe(4);
+    expect(weekly.totalDaysInCycle).toBe(7);
+    expect(weekly.daysLeft).toBe(4);
+    expect(weekly.cycleProgressPct).toBe(57);
+
+    const monthly = calculateSafeToSpendPerDay({
+      totalIncome: 30000,
+      totalExpenses: 0,
+      totalSaved: 0,
+      paydayCycle: "Monthly",
+      referenceDate: "2026-11-15",
+    });
+    expect(monthly.dayOfCycle).toBe(15);
+    expect(monthly.totalDaysInCycle).toBe(30);
+    expect(monthly.daysLeft).toBe(16);
+    expect(monthly.cycleProgressPct).toBe(50);
+  });
+
   it("derives up to 3 rule-based insights and returns empty array when data is sparse", () => {
     const sparse = deriveReportInsights({
       transactionCount: 1,

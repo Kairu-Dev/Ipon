@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Manrope, Newsreader } from "next/font/google";
 import { ConvexClientProvider } from "@/components/convex-client-provider";
 import { SessionWatcher } from "@/components/auth/session-watcher";
+import { ThemeRippleOverlay } from "@/components/motion/theme-ripple-overlay";
 import { THEME_INIT_SCRIPT } from "@/lib/theme-script";
 import "./globals.css";
 
@@ -52,6 +53,7 @@ export default function RootLayout({
         >
           <ConvexClientProvider>
             <SessionWatcher />
+            <ThemeRippleOverlay />
             {children}
           </ConvexClientProvider>
         </body>

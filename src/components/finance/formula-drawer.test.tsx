@@ -25,7 +25,7 @@ describe("FormulaDrawer", () => {
     expect(screen.getByText("Savings Rate")).toBeTruthy();
     expect(screen.getByText("20%")).toBeTruthy();
 
-    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

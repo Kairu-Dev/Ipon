@@ -75,4 +75,53 @@ describe("UI Store", () => {
     expect(stateKeys).toContain("isContributeGoalPanelOpen");
     expect(stateKeys).toContain("clearStore");
   });
+
+  it("tracks transactionModalInitialMode and resets it on modal close and clearStore", () => {
+    const { result } = renderHook(() => useUIStore());
+    expect(result.current.transactionModalInitialMode).toBeNull();
+
+    act(() => {
+      result.current.openTransactionModal("income");
+    });
+    expect(result.current.isAddTransactionModalOpen).toBe(true);
+    expect(result.current.transactionModalInitialMode).toBe("income");
+
+    act(() => {
+      result.current.setAddTransactionModalOpen(false);
+    });
+    expect(result.current.isAddTransactionModalOpen).toBe(false);
+    expect(result.current.transactionModalInitialMode).toBeNull();
+
+    act(() => {
+      result.current.openTransactionModal("import");
+    });
+    expect(result.current.transactionModalInitialMode).toBe("import");
+
+    act(() => {
+      result.current.clearStore();
+    });
+    expect(result.current.transactionModalInitialMode).toBeNull();
+  });
+
+  it("tracks contributeGoalPresetAmount and resets it on panel close and clearStore", () => {
+    const { result } = renderHook(() => useUIStore());
+    expect(result.current.contributeGoalPresetAmount).toBeNull();
+
+    act(() => {
+      result.current.setContributeGoalPresetAmount(500);
+      result.current.setContributeGoalPanelOpen(true);
+    });
+    expect(result.current.contributeGoalPresetAmount).toBe(500);
+
+    act(() => {
+      result.current.setContributeGoalPanelOpen(false);
+    });
+    expect(result.current.contributeGoalPresetAmount).toBeNull();
+
+    act(() => {
+      result.current.setContributeGoalPresetAmount(100);
+      result.current.clearStore();
+    });
+    expect(result.current.contributeGoalPresetAmount).toBeNull();
+  });
 });

@@ -1,4 +1,5 @@
 "use client";
+
 import Link from "next/link";
 import { useQuery } from "convex/react";
 import { api } from "@convex/_generated/api";
@@ -11,51 +12,125 @@ import {
 } from "@/lib/finance";
 import { InfoTooltip } from "@/components/ui/info-tooltip";
 import { FormulaDrawer } from "@/components/finance/formula-drawer";
+import { AnimatedCurrency } from "@/components/motion/animated-currency";
+import { getTimeOfDayMood, type TimeOfDayMood } from "@/lib/motion";
 import { useTheme } from "@/lib/theme";
+import { useUIStore } from "@/store/ui-store";
 
-function TrendIndicator({ value }: { value: number | null | undefined }) {
+function TrendBadge({
+  value,
+  inverted,
+}: {
+  value: number | null | undefined;
+  inverted?: boolean;
+}) {
+  const tooltipIconClass = inverted
+    ? "horizon-hero-label text-on-primary/85 group-hover:text-on-primary"
+    : "text-on-surface-variant/80 group-hover:text-on-surface";
+
   if (value === null || value === undefined) {
     return (
-      <InfoTooltip content={dashboardLocale.tooltips.noComparison} side="bottom">
-        <span className="font-body-sm text-body-sm text-secondary">
-          {dashboardLocale.summary.noComparison}
+      <InfoTooltip
+        content={dashboardLocale.tooltips.noComparison}
+        side="bottom"
+        iconClassName={tooltipIconClass}
+      >
+        <span
+          className={`font-body-sm text-[11px] ${
+            inverted ? "horizon-hero-label text-on-primary/85" : "text-on-surface-variant"
+          }`}
+        >
+          —
         </span>
       </InfoTooltip>
     );
   }
   if (value > 1) {
     return (
-      <InfoTooltip content={dashboardLocale.tooltips.trendUp.replace("{value}", value.toString())} side="bottom">
-        <span className="font-body-sm text-body-sm text-sage flex items-center gap-1">
-          <span className="material-symbols-outlined text-xs" aria-hidden="true">trending_up</span>
-          +{value}% {dashboardLocale.summary.vsLastMonth}
+      <InfoTooltip
+        content={dashboardLocale.tooltips.trendUp.replace("{value}", value.toString())}
+        side="bottom"
+        iconClassName={tooltipIconClass}
+      >
+        <span
+          className={`font-label-xs text-[11px] inline-flex items-center gap-0.5 tabular-nums ${
+            inverted ? "horizon-hero-label text-on-primary/95" : "text-sage"
+          }`}
+        >
+          <span className="material-symbols-outlined text-[13px]" aria-hidden="true">
+            trending_up
+          </span>
+          +{value}%
         </span>
       </InfoTooltip>
     );
   }
   if (value < -1) {
     return (
-      <InfoTooltip content={dashboardLocale.tooltips.trendDown.replace("{value}", Math.abs(value).toString())} side="bottom">
-        <span className="font-body-sm text-body-sm text-error flex items-center gap-1">
-          <span className="material-symbols-outlined text-xs" aria-hidden="true">trending_down</span>
-          {value}% {dashboardLocale.summary.vsLastMonth}
+      <InfoTooltip
+        content={dashboardLocale.tooltips.trendDown.replace(
+          "{value}",
+          Math.abs(value).toString()
+        )}
+        side="bottom"
+        iconClassName={tooltipIconClass}
+      >
+        <span
+          className={`font-label-xs text-[11px] inline-flex items-center gap-0.5 tabular-nums ${
+            inverted ? "horizon-hero-label text-on-primary/95" : "text-error"
+          }`}
+        >
+          <span className="material-symbols-outlined text-[13px]" aria-hidden="true">
+            trending_down
+          </span>
+          {value}%
         </span>
       </InfoTooltip>
     );
   }
   return (
-    <InfoTooltip content={dashboardLocale.tooltips.trendFlat} side="bottom">
-      <span className="font-body-sm text-body-sm text-secondary flex items-center gap-1">
-        <span className="material-symbols-outlined text-xs" aria-hidden="true">trending_flat</span>
-        {value}% {dashboardLocale.summary.vsLastMonth}
+    <InfoTooltip
+      content={dashboardLocale.tooltips.trendFlat}
+      side="bottom"
+      iconClassName={tooltipIconClass}
+    >
+      <span
+        className={`font-label-xs text-[11px] inline-flex items-center gap-0.5 tabular-nums ${
+          inverted ? "horizon-hero-label text-on-primary/90" : "text-on-surface-variant"
+        }`}
+      >
+        <span className="material-symbols-outlined text-[13px]" aria-hidden="true">
+          trending_flat
+        </span>
+        {value}%
       </span>
     </InfoTooltip>
   );
 }
 
+function getHeroAtmosphereGradient(
+  mood: TimeOfDayMood,
+  isCharlotte: boolean
+): string {
+  if (mood === "golden") {
+    return isCharlotte
+      ? "radial-gradient(ellipse 85% 75% at 85% 15%, rgba(232, 201, 149, 0.24), transparent 70%)"
+      : "radial-gradient(ellipse 85% 75% at 85% 15%, rgba(255, 221, 184, 0.22), transparent 70%)";
+  }
+  if (mood === "night") {
+    return isCharlotte
+      ? "radial-gradient(ellipse 85% 75% at 80% 10%, rgba(157, 189, 212, 0.2), transparent 70%)"
+      : "radial-gradient(ellipse 85% 75% at 80% 10%, rgba(127, 252, 151, 0.16), transparent 70%)";
+  }
+  return isCharlotte
+    ? "radial-gradient(ellipse 85% 75% at 85% 15%, rgba(214, 230, 242, 0.22), transparent 70%)"
+    : "radial-gradient(ellipse 85% 75% at 85% 15%, rgba(220, 255, 228, 0.2), transparent 70%)";
+}
+
 export function DashboardSummary() {
   const { currentMonth, previousMonth } = getMonthOverMonthDates();
-  const { isCharlotte } = useTheme();
+  const { isCharlotte, isDark } = useTheme();
+  const openTransactionModal = useUIStore((s) => s.openTransactionModal);
 
   const totals = useQuery(api.transactions.getTotals, { month: currentMonth });
   const trend = useQuery(api.transactions.getMonthOverMonthTrend, {
@@ -69,250 +144,341 @@ export function DashboardSummary() {
   const expense = totals?.totalExpenses || 0;
   const saved = totals?.totalSaved || 0;
   const remaining = totals?.remainingBalance || 0;
+  const isNegative = remaining < 0;
 
-  const { safeToSpendPerDay, daysLeft } = calculateSafeToSpendPerDay({
+  const {
+    safeToSpendPerDay,
+    daysLeft,
+    dayOfCycle,
+    totalDaysInCycle,
+    cycleProgressPct,
+  } = calculateSafeToSpendPerDay({
     totalIncome: income,
     totalExpenses: expense,
     totalSaved: saved,
     paydayCycle: currentUser?.paydayCycle,
   });
+
   const totalWalletBalance = walletSummary?.totalWalletBalance ?? 0;
   const activeWallets = (walletSummary?.wallets ?? []).filter(
     (w) => Math.abs(w.runningBalance) > 0.005
   );
+  const mood = getTimeOfDayMood(undefined, isDark);
+
+  const timelineText = dashboardLocale.summary.cycleTimeline
+    .replace("{day}", String(dayOfCycle))
+    .replace("{total}", String(totalDaysInCycle))
+    .replace("{daysLeft}", String(daysLeft));
+
+  const secondaryLabelClass = isNegative
+    ? "text-on-surface-variant"
+    : "horizon-hero-label text-on-primary/90";
+  const heroTooltipIconClass = isNegative
+    ? "text-error group-hover:text-on-error-container"
+    : "horizon-hero-label text-on-primary/85 group-hover:text-on-primary";
 
   return (
-    <div className="space-y-4">
-    <section className="grid grid-cols-1 md:grid-cols-3 gap-5">
-      {/* Total Income */}
-      <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-6 shadow-xs hover:shadow-sm transition-shadow flex flex-col justify-between">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="font-label-md text-label-md font-bold text-secondary">
-            {dashboardLocale.summary.totalIncome}
-          </h3>
-          <div className="w-9 h-9 rounded-xl bg-sage/12 border border-sage/25 flex items-center justify-center text-sage">
-            <span className="material-symbols-outlined text-base" aria-hidden="true">arrow_downward</span>
-          </div>
-        </div>
-        <div>
-          <div className="font-display text-display font-extrabold text-on-surface mb-1 tabular-nums">
-            {formatCurrency(income)}
-          </div>
-          <TrendIndicator value={trend?.incomeTrend} />
-        </div>
-      </div>
+    <section
+      aria-label={dashboardLocale.summary.safeToSpendToday}
+      className={`relative overflow-hidden -mx-4 sm:mx-0 rounded-none sm:rounded-2xl border transition-colors shadow-sm ${
+        isNegative
+          ? "bg-error-container text-on-error-container border-error/40"
+          : isCharlotte
+            ? "bg-primary text-on-primary border-primary/25"
+            : "bg-primary text-on-primary border-primary/20"
+      }`}
+    >
+      {!isNegative && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backgroundImage: getHeroAtmosphereGradient(mood, isCharlotte),
+          }}
+        />
+      )}
 
-      {/* Total Expenses */}
-      <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-6 shadow-xs hover:shadow-sm transition-shadow flex flex-col justify-between">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="font-label-md text-label-md font-bold text-secondary">
-            {dashboardLocale.summary.totalExpenses}
-          </h3>
-          <div className="w-9 h-9 rounded-xl bg-error-container/70 border border-error/20 flex items-center justify-center text-error">
-            <span className="material-symbols-outlined text-base" aria-hidden="true">arrow_upward</span>
-          </div>
-        </div>
-        <div>
-          <div className="font-display text-display font-extrabold text-on-surface mb-1 tabular-nums">
-            {formatCurrency(expense)}
-          </div>
-          <TrendIndicator value={trend?.expenseTrend} />
-        </div>
-      </div>
-
-      {/* Remaining Balance / Horizon Hero Card */}
-      <div
-        className={`rounded-2xl p-6 flex flex-col justify-between relative overflow-hidden transition-all ${
-          remaining < 0
-            ? "bg-error-container/40 border border-error/30 shadow-xs text-on-surface"
-            : "bg-primary horizon-hero-card shadow-md text-on-primary"
-        }`}
-      >
-        {/* Original vector horizon arc & starlight glint in Charlotte mode */}
-        {isCharlotte && remaining >= 0 ? (
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 320 140"
+      {!isNegative && (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 600 120"
+          preserveAspectRatio="none"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-24 w-full opacity-20"
+        >
+          <path
+            d="M0 95 Q 300 20 600 95"
             fill="none"
-            className="pointer-events-none absolute inset-0 w-full h-full opacity-20"
-            preserveAspectRatio="none"
-          >
-            <path
-              d="M-20 118 Q 145 78 340 108"
-              stroke="#E8C995"
-              strokeWidth="1.25"
-            />
-            <circle cx="268" cy="34" r="2.2" fill="#E8C995" />
-            <path
-              d="M268 25 L268 43 M259 34 L277 34"
-              stroke="#E8C995"
-              strokeWidth="0.9"
-              strokeLinecap="round"
-            />
-          </svg>
-        ) : null}
+            stroke="currentColor"
+            strokeWidth="1.5"
+          />
+        </svg>
+      )}
 
-        <div className="relative z-10 flex items-center justify-between mb-4">
-          <InfoTooltip content={dashboardLocale.tooltips.remainingBalance} side="top">
-            <h3
-              className={`font-label-md text-label-md font-bold ${
-                remaining < 0
-                  ? "text-error"
-                  : "horizon-hero-label text-primary-fixed-dim opacity-95"
-              }`}
-            >
-              {dashboardLocale.summary.remainingBalance}
-            </h3>
-          </InfoTooltip>
-          <div
-            className={`w-9 h-9 rounded-xl flex items-center justify-center ${
-              remaining < 0
-                ? "bg-error-container text-error"
-                : "bg-white/18 text-white backdrop-blur-xs"
-            }`}
-          >
-            <span className="material-symbols-outlined text-base" aria-hidden="true">
-              account_balance_wallet
-            </span>
-          </div>
-        </div>
-
-        <div className="relative z-10">
-          <div
-            className={`font-display text-display font-extrabold mb-2 tabular-nums ${
-              remaining < 0 ? "text-error" : "horizon-hero-amount text-on-primary"
-            }`}
-          >
-            {formatCurrency(remaining)}
-          </div>
-          <InfoTooltip content={dashboardLocale.tooltips.safeToSpend} side="bottom">
-            {isCharlotte && remaining >= 0 ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-label-xs text-xs font-bold tabular-nums shadow-2xs">
-                <span className="material-symbols-outlined text-[14px]" style={{ fontVariationSettings: "'FILL' 1" }} aria-hidden="true">
-                  wb_sunny
-                </span>
-                {dashboardLocale.summary.safeToSpend}: {formatCurrency(safeToSpendPerDay, { showDecimals: true })} · {dashboardLocale.summary.daysLeftInCycle.replace("{days}", String(daysLeft))}
-              </span>
-            ) : (
-              <span
-                className={`font-body-sm text-body-sm font-semibold tabular-nums ${
-                  remaining < 0
-                    ? "text-secondary"
-                    : "horizon-hero-label text-primary-fixed-dim"
-                }`}
+      <div className="relative z-10 p-5 sm:p-6 space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <InfoTooltip
+                content={dashboardLocale.tooltips.safeToSpend}
+                side="bottom"
+                iconClassName={heroTooltipIconClass}
               >
-                {dashboardLocale.summary.safeToSpend}: {formatCurrency(safeToSpendPerDay, { showDecimals: true })} · {dashboardLocale.summary.daysLeftInCycle.replace("{days}", String(daysLeft))}
+                <span
+                  className={`font-label-md text-xs sm:text-sm font-bold uppercase tracking-wider ${secondaryLabelClass}`}
+                >
+                  {dashboardLocale.summary.safeToSpendToday}
+                </span>
+              </InfoTooltip>
+
+              {isNegative && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-error text-on-error px-2.5 py-0.5 text-xs font-bold">
+                  <span
+                    className="material-symbols-outlined text-[14px]"
+                    aria-hidden="true"
+                  >
+                    warning
+                  </span>
+                  {dashboardLocale.summary.overspentBadge}
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-baseline gap-2.5">
+              <AnimatedCurrency
+                value={safeToSpendPerDay}
+                showDecimals={false}
+                className="font-display text-4xl sm:text-5xl font-extrabold tracking-tight"
+              />
+              <span className={`font-body-sm text-xs ${secondaryLabelClass}`}>
+                {dashboardLocale.summary.safeToSpend}
               </span>
-            )}
-          </InfoTooltip>
-          {income === 0 && totalWalletBalance > 0 && (
-            <p
-              data-testid="no-monthly-income-hint"
-              className={`mt-2 font-body-sm text-xs ${
-                remaining < 0
-                  ? "text-on-surface-variant"
-                  : "horizon-hero-label text-on-primary/90"
-              }`}
-            >
-              {dashboardLocale.summary.noMonthlyIncomeHint}
-            </p>
-          )}
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <span
-              className={`font-label-xs text-[11px] tabular-nums ${
-                remaining < 0
-                  ? "text-on-surface-variant"
-                  : "horizon-hero-label text-on-primary/90"
-              }`}
-            >
-              {dashboardLocale.summary.totalWalletBalance}:{" "}
-              {formatCurrency(totalWalletBalance, { showDecimals: true })}
-            </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
             <FormulaDrawer
+              triggerLabel={f.TRIGGER_LABEL}
               triggerClassName={
-                remaining < 0
-                  ? undefined
-                  : "bg-white/15 border-white/25 text-white hover:bg-white/25 hover:text-white"
+                isNegative
+                  ? "bg-surface-container-lowest/90 border-error/30 text-on-surface hover:bg-surface-container-lowest"
+                  : "bg-on-primary/12 border-on-primary/25 text-on-primary hover:bg-on-primary/20 hover:text-on-primary"
               }
               items={[
                 {
                   title: f.SECTION_REMAINING,
                   formula: f.FORMULA_REMAINING,
-                  liveValue: formatCurrency(remaining, { showDecimals: true }),
+                  liveValue: formatCurrency(remaining),
                   detail: `${formatCurrency(income)} − ${formatCurrency(expense)} − ${formatCurrency(saved)}`,
                 },
                 {
                   title: f.SECTION_SAFE_TO_SPEND,
                   formula: f.FORMULA_SAFE_TO_SPEND,
-                  liveValue: `${formatCurrency(safeToSpendPerDay, { showDecimals: true })} / day`,
-                  detail: `${daysLeft} day(s) left in ${currentUser?.paydayCycle || "monthly"} cycle`,
+                  liveValue: `${formatCurrency(safeToSpendPerDay)}/day`,
+                  detail: `${formatCurrency(Math.max(0, remaining))} ÷ ${daysLeft} day(s) · ${
+                    currentUser?.paydayCycle
+                      ? `Payday cycle: ${currentUser.paydayCycle}`
+                      : "Cycle: remaining days in this month"
+                  }`,
                 },
                 {
                   title: f.SECTION_WALLETS,
                   formula: f.FORMULA_WALLETS,
-                  liveValue: formatCurrency(totalWalletBalance, { showDecimals: true }),
+                  liveValue: formatCurrency(totalWalletBalance),
+                  detail: `${walletSummary?.wallets.length ?? 0} active wallet(s)`,
                 },
               ]}
             />
           </div>
         </div>
-      </div>
-    </section>
 
-    <section
-      aria-label={dashboardLocale.summary.walletBalancesTitle}
-      data-testid="dashboard-wallet-balances"
-      className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl px-5 py-4 shadow-xs space-y-3"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0">
-            <span className="material-symbols-outlined text-base" aria-hidden="true">
-              account_balance_wallet
+        <div className="space-y-1.5" data-testid="payday-cycle-timeline">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className={`font-label-sm font-semibold tabular-nums ${secondaryLabelClass}`}>
+              {timelineText}
+            </span>
+            <span className={`font-label-xs tabular-nums ${secondaryLabelClass}`}>
+              {dashboardLocale.summary.daysLeftInCycle.replace(
+                "{days}",
+                String(daysLeft)
+              )}
             </span>
           </div>
-          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-            <h3 className="font-label-md text-label-md font-bold text-on-surface">
-              {dashboardLocale.summary.walletBalancesTitle}
-            </h3>
-            <span className="font-currency text-base font-extrabold text-primary tabular-nums">
-              {formatCurrency(totalWalletBalance, { showDecimals: true })}
-            </span>
+          <div
+            className={`h-2 w-full rounded-full overflow-hidden ${
+              isNegative ? "bg-error/20" : "bg-on-primary/20"
+            }`}
+            role="progressbar"
+            aria-valuenow={cycleProgressPct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label={timelineText}
+          >
+            <div
+              className={`h-full w-full rounded-full origin-left transition-transform duration-200 ease-out motion-reduce:transition-none ${
+                isNegative ? "bg-error" : "bg-on-primary"
+              }`}
+              style={{
+                transform: `scaleX(${Math.max(0.04, cycleProgressPct / 100)})`,
+              }}
+            />
           </div>
         </div>
-        <Link
-          href="/dashboard/settings"
-          className="min-h-11 px-3 rounded-xl inline-flex items-center gap-1 font-label-xs text-xs font-semibold text-primary hover:bg-surface-container-low transition-colors"
-        >
-          {dashboardLocale.summary.manageWallets}
-          <span className="material-symbols-outlined text-sm" aria-hidden="true">
-            arrow_forward
-          </span>
-        </Link>
-      </div>
 
-      {activeWallets.length > 0 ? (
-        <div className="flex flex-wrap gap-2">
-          {activeWallets.map((wallet) => (
-            <div
-              key={wallet._id}
-              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface-container-low border border-outline-variant/40 text-xs"
+        {income === 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 bg-on-primary/10 border border-on-primary/20">
+            <p
+              data-testid="no-monthly-income-hint"
+              className={`font-body-sm text-xs ${secondaryLabelClass}`}
             >
-              <span className="font-label-xs font-semibold text-on-surface-variant">
-                {wallet.name}
+              {dashboardLocale.summary.noMonthlyIncomeHint}
+            </p>
+            <button
+              type="button"
+              onClick={() => openTransactionModal("income")}
+              className={`min-h-11 px-4 rounded-xl font-label-md text-xs font-bold inline-flex items-center gap-1.5 transition-transform active:scale-[0.98] cursor-pointer ${
+                isNegative
+                  ? "bg-error text-on-error hover:opacity-95"
+                  : "bg-surface-container-lowest text-on-surface hover:bg-surface-container-low"
+              }`}
+            >
+              {dashboardLocale.summary.logPaydayCta}
+            </button>
+          </div>
+        )}
+
+        <div
+          data-testid="hero-secondary-strip"
+          className={`grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t ${
+            isNegative ? "border-error/20" : "border-on-primary/20"
+          }`}
+        >
+          <div className="space-y-0.5">
+            <div className="min-h-5 flex items-center gap-1.5">
+              <span className={`font-label-xs text-[11px] font-semibold ${secondaryLabelClass}`}>
+                {dashboardLocale.summary.incomeLabel}
               </span>
-              <span className="font-currency font-bold text-on-surface tabular-nums">
-                {formatCurrency(wallet.runningBalance, { showDecimals: true })}
+              <TrendBadge value={trend?.incomeTrend} inverted={!isNegative} />
+            </div>
+            <AnimatedCurrency
+              value={income}
+              showDecimals={false}
+              className="font-currency text-base sm:text-lg font-bold block"
+            />
+          </div>
+
+          <div className="space-y-0.5">
+            <div className="min-h-5 flex items-center gap-1.5">
+              <span className={`font-label-xs text-[11px] font-semibold ${secondaryLabelClass}`}>
+                {dashboardLocale.summary.spentLabel}
+              </span>
+              <TrendBadge value={trend?.expenseTrend} inverted={!isNegative} />
+            </div>
+            <AnimatedCurrency
+              value={expense}
+              showDecimals={false}
+              className="font-currency text-base sm:text-lg font-bold block"
+            />
+          </div>
+
+          <div className="space-y-0.5">
+            <div className="min-h-5 flex items-center">
+              <span className={`font-label-xs text-[11px] font-semibold ${secondaryLabelClass}`}>
+                {dashboardLocale.summary.savedLabel}
               </span>
             </div>
-          ))}
+            <AnimatedCurrency
+              value={saved}
+              showDecimals={false}
+              className="font-currency text-base sm:text-lg font-bold block"
+            />
+          </div>
+
+          <div className="space-y-0.5">
+            <div className="min-h-5 flex items-center">
+              <InfoTooltip
+                content={dashboardLocale.tooltips.remainingBalance}
+                side="bottom"
+                iconClassName={heroTooltipIconClass}
+              >
+                <span className={`font-label-xs text-[11px] font-semibold ${secondaryLabelClass}`}>
+                  {dashboardLocale.summary.remainingLabel}
+                </span>
+              </InfoTooltip>
+            </div>
+            <AnimatedCurrency
+              value={remaining}
+              showDecimals={false}
+              className="font-currency text-base sm:text-lg font-bold block"
+            />
+          </div>
         </div>
-      ) : (
-        <p className="font-body-sm text-xs text-on-surface-variant">
-          {dashboardLocale.summary.walletBalancesEmpty}
-        </p>
-      )}
+      </div>
+
+      <section
+        data-testid="dashboard-wallet-balances"
+        aria-label={dashboardLocale.summary.walletBalancesTitle}
+        className="relative z-10 bg-surface-container-lowest text-on-surface border-t border-outline-variant/40 px-4 sm:px-6 py-3.5 space-y-2.5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span
+              className="material-symbols-outlined text-base text-primary"
+              aria-hidden="true"
+            >
+              account_balance_wallet
+            </span>
+            <h3 className="font-label-md text-xs sm:text-sm font-bold text-on-surface">
+              {dashboardLocale.summary.walletBalancesTitle}
+            </h3>
+            <span className="font-label-xs text-xs text-on-surface-variant tabular-nums">
+              · {dashboardLocale.summary.totalWalletBalance}:{" "}
+              <strong className="text-on-surface font-bold">
+                {formatCurrency(totalWalletBalance)}
+              </strong>
+            </span>
+          </div>
+
+          <Link
+            href="/dashboard/settings"
+            className="min-h-11 px-2.5 rounded-xl inline-flex items-center gap-1 font-label-xs text-xs font-semibold text-primary hover:bg-surface-container-low transition-colors"
+          >
+            {dashboardLocale.summary.manageWallets}
+            <span className="material-symbols-outlined text-sm" aria-hidden="true">
+              arrow_forward
+            </span>
+          </Link>
+        </div>
+
+        <div className="flex items-center gap-2 overflow-x-auto snap-x scrollbar-hide pb-0.5 sm:flex-wrap sm:overflow-visible">
+          {activeWallets.length > 0 ? (
+            activeWallets.map((wallet) => (
+              <div
+                key={wallet._id}
+                className="shrink-0 snap-start min-h-11 inline-flex items-center gap-2 rounded-xl border border-outline-variant/50 bg-surface-container-low/70 px-3.5 py-2"
+              >
+                <span className="font-label-sm text-xs font-semibold text-on-surface-variant">
+                  {wallet.name}
+                </span>
+                <span className="font-currency text-sm font-bold text-on-surface tabular-nums">
+                  {formatCurrency(wallet.runningBalance)}
+                </span>
+              </div>
+            ))
+          ) : (
+            <p className="font-body-sm text-xs text-on-surface-variant py-1">
+              {dashboardLocale.summary.walletBalancesEmpty}
+            </p>
+          )}
+
+          <button
+            type="button"
+            onClick={() => openTransactionModal("transfer")}
+            className="shrink-0 snap-start min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-primary/35 bg-primary/10 px-3.5 py-2 font-label-sm text-xs font-bold text-primary hover:bg-primary/15 transition-all active:scale-[0.98] cursor-pointer"
+          >
+            {dashboardLocale.summary.transferChip}
+          </button>
+        </div>
+      </section>
     </section>
-    </div>
   );
 }

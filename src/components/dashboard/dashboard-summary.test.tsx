@@ -1,19 +1,21 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { DashboardSummary } from "./dashboard-summary";
 import { useQuery } from "convex/react";
+import { useUIStore } from "@/store/ui-store";
 
 vi.mock("convex/react", () => ({
   useQuery: vi.fn(),
 }));
 
 vi.mock("@/lib/theme", () => ({
-  useTheme: () => ({ isCharlotte: false }),
+  useTheme: () => ({ isCharlotte: false, isDark: false }),
 }));
 
 describe("DashboardSummary", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    useUIStore.getState().clearStore();
     let call = 0;
     vi.mocked(useQuery).mockImplementation(() => {
       call = (call % 4) + 1;
@@ -83,5 +85,43 @@ describe("DashboardSummary", () => {
     expect(screen.getByTestId("no-monthly-income-hint").textContent).toContain(
       "Log this month's income"
     );
+
+    const cta = screen.getByRole("button", { name: /\+ Log Payday \/ Allowance/i });
+    fireEvent.click(cta);
+    expect(useUIStore.getState().isAddTransactionModalOpen).toBe(true);
+    expect(useUIStore.getState().transactionModalInitialMode).toBe("income");
+  });
+
+  it("renders Payday Cycle Timeline, inline secondary figures, and + Transfer chip wired to transfer mode", () => {
+    render(<DashboardSummary />);
+
+    expect(screen.getByTestId("payday-cycle-timeline").textContent).toMatch(
+      /Day \d+ of \d+ .* to sahod/i
+    );
+    expect(screen.getByTestId("hero-secondary-strip").textContent).toContain("Income");
+    expect(screen.getByTestId("hero-secondary-strip").textContent).toContain("Spent");
+    expect(screen.getByTestId("hero-secondary-strip").textContent).toContain("Saved");
+    expect(screen.getByTestId("hero-secondary-strip").textContent).toContain("Remaining");
+
+    const transferBtn = screen.getByRole("button", { name: /\+ Transfer/i });
+    fireEvent.click(transferBtn);
+    expect(useUIStore.getState().isAddTransactionModalOpen).toBe(true);
+    expect(useUIStore.getState().transactionModalInitialMode).toBe("transfer");
+  });
+
+  it("switches hero to high-contrast warning treatment when remaining balance is negative", () => {
+    let call = 0;
+    vi.mocked(useQuery).mockImplementation(() => {
+      call = (call % 4) + 1;
+      if (call === 1) {
+        return { totalIncome: 10000, totalExpenses: 12000, totalSaved: 1000, remainingBalance: -3000 };
+      }
+      if (call === 2) return { incomeTrend: null, expenseTrend: null };
+      if (call === 3) return { paydayCycle: "1st & 15th" };
+      return { totalWalletBalance: 5000, wallets: [] };
+    });
+
+    render(<DashboardSummary />);
+    expect(screen.getByText(/Over monthly income/i)).toBeTruthy();
   });
 });

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Calculator, ChevronDown, ChevronUp } from "lucide-react";
 import { estimatePhNetIncome } from "@/lib/finance/ph-deductions";
+import { AnimatedCurrency } from "@/components/motion/animated-currency";
 import { ONBOARDING_STRINGS as t } from "@/locale/onboarding";
 import type { IncomeType, OnboardingDraft } from "./use-onboarding-draft";
 
@@ -78,7 +79,7 @@ export function StepIncome({
                 role="radio"
                 aria-checked={isSelected}
                 onClick={() => handleSelectIncomeType(opt.value as IncomeType)}
-                className={`min-h-11 p-3 rounded-xl border text-left transition-colors ${
+                className={`min-h-11 p-3 rounded-xl border text-left transition-all active:scale-[0.98] ${
                   isSelected
                     ? "border-primary bg-primary/10 text-primary"
                     : "border-outline-variant bg-surface-container-lowest text-on-surface hover:border-primary/40"
@@ -259,7 +260,10 @@ export function StepIncome({
                       {t.LABEL_ESTIMATED_NET}:{" "}
                     </span>
                     <strong className="text-primary font-bold">
-                      ₱{Math.round(phEstimate.estimatedNetMonthly).toLocaleString()}
+                      <AnimatedCurrency
+                        value={Math.round(phEstimate.estimatedNetMonthly)}
+                        showDecimals={false}
+                      />
                     </strong>
                   </div>
                   <button

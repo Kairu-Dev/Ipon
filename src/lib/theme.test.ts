@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import {
   getThemePalette,
@@ -7,6 +7,7 @@ import {
   setColorMode,
   toggleThemePalette,
   toggleColorMode,
+  registerRippleRunner,
   useTheme,
   THEME_STORAGE_KEY,
   COLOR_MODE_STORAGE_KEY,
@@ -92,5 +93,25 @@ describe("Theme Engine (Classic Emerald & Hoshinoumi Horizon)", () => {
     expect(scriptModule.THEME_INIT_SCRIPT).toBe(THEME_INIT_SCRIPT);
     expect(scriptModule.THEME_STORAGE_KEY).toBe(THEME_STORAGE_KEY);
     expect(scriptModule.COLOR_MODE_STORAGE_KEY).toBe(COLOR_MODE_STORAGE_KEY);
+  });
+
+  it("delegates palette and color-mode toggles to the registered ripple runner", () => {
+    const runner = vi.fn((commit: () => void) => {
+      commit();
+    });
+    registerRippleRunner(runner);
+
+    toggleThemePalette();
+    expect(runner).toHaveBeenCalledTimes(1);
+    expect(getThemePalette()).toBe("charlotte");
+
+    toggleColorMode();
+    expect(runner).toHaveBeenCalledTimes(2);
+    expect(getColorMode()).toBe("dark");
+
+    registerRippleRunner(null);
+    toggleColorMode();
+    expect(runner).toHaveBeenCalledTimes(2);
+    expect(getColorMode()).toBe("light");
   });
 });

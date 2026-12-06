@@ -4,6 +4,7 @@ import { useQuery } from "convex/react";
 import { api } from "@convex/_generated/api";
 import {
   DashboardSummary,
+  DashboardQuickActions,
   DashboardSpendingBreakdown,
   DashboardGoalsPreview,
   IponAIInsights,
@@ -28,7 +29,6 @@ export default function DashboardPage() {
 
   return (
     <>
-      {/* Header Section */}
       <section className="space-y-1.5">
         <h1 className="font-h1 text-h1 text-on-surface">
           {dashboardLocale.header.greeting.replace("{name}", firstName)}
@@ -44,22 +44,27 @@ export default function DashboardPage() {
         </p>
       </section>
 
-      {/* Summary Cards */}
-      <DashboardSummary />
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-8 space-y-6 min-w-0">
+          <DashboardSummary />
 
-      {/* Main Dashboard Grid */}
-      <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-8">
-          <DashboardGoalsPreview />
+          <div className="lg:hidden">
+            <DashboardQuickActions variant="mobile" />
+          </div>
+
           <DashboardSpendingBreakdown />
+          <DashboardGoalsPreview />
         </div>
 
-        <div className="lg:sticky lg:top-6 lg:self-start">
+        <aside className="lg:col-span-4 lg:sticky lg:top-6 lg:self-start space-y-5 min-w-0">
+          <div className="hidden lg:block">
+            <DashboardQuickActions variant="rail" />
+          </div>
+
           <IponAIInsights />
-        </div>
+        </aside>
       </section>
 
-      {/* Goal Sheets & Modals for Dashboard Preview actions */}
       <ContributeGoalSheet />
       <CreateGoalModal />
       <DeleteGoalDialog />

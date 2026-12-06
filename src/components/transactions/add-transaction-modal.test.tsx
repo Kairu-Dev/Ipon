@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
 import { AddTransactionModal } from "./add-transaction-modal";
 import { useUIStore } from "@/store/ui-store";
 import { Id } from "@convex/_generated/dataModel";
@@ -136,5 +136,22 @@ describe("AddTransactionModal", () => {
 
     const phpInput = screen.getByLabelText("Amount in PHP") as HTMLInputElement;
     expect(phpInput.value).toBe("580");
+  });
+
+  // dashboard-horizon-v2-and-motion: non-blocking drawer switches mode when openTransactionModal is called while open
+  it("switches to transfer mode when openTransactionModal is called while already open", () => {
+    useUIStore.getState().openTransactionModal("expense");
+    render(<AddTransactionModal />);
+
+    expect(screen.getByLabelText("Title")).toBeInTheDocument();
+
+    act(() => {
+      useUIStore.getState().openTransactionModal("transfer");
+    });
+
+    expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Transfer" }).className
+    ).toContain("bg-primary");
   });
 });

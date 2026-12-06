@@ -145,6 +145,8 @@
   --theme-on-background: #0b1c30;
   --theme-warning: #d97706;
   --theme-sage: #006b2c;
+  --theme-ripple-ring: rgba(0, 107, 44, 0.32);
+  --theme-ripple-glow: rgba(0, 135, 58, 0.16);
 
   /* shadcn/ui bridges */
   --background: #f8f9ff;
@@ -235,6 +237,8 @@
   --theme-on-background: #eaf1ff;
   --theme-warning: #fbbf24;
   --theme-sage: #34d374;
+  --theme-ripple-ring: rgba(52, 211, 116, 0.34);
+  --theme-ripple-glow: rgba(52, 211, 116, 0.16);
 
   --background: #0d1520;
   --foreground: #eaf1ff;
@@ -320,6 +324,8 @@
   --theme-on-background: #162032;
   --theme-warning: #b4690e;
   --theme-sage: #2e6856;
+  --theme-ripple-ring: rgba(43, 91, 132, 0.34);
+  --theme-ripple-glow: rgba(232, 201, 149, 0.24);
 
   --background: #f5f8fa;
   --foreground: #162032;
@@ -409,6 +415,8 @@
   --theme-on-background: #ebf1f7;
   --theme-warning: #f0b865;
   --theme-sage: #8cc0ae;
+  --theme-ripple-ring: rgba(157, 189, 212, 0.36);
+  --theme-ripple-glow: rgba(232, 201, 149, 0.18);
 
   --background: #101724;
   --foreground: #ebf1f7;

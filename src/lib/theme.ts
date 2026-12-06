@@ -38,6 +38,12 @@ const SERVER_SNAPSHOT: ThemeSnapshot = Object.freeze({
 });
 
 let cachedSnapshot: ThemeSnapshot | null = null;
+type RippleRunner = (commit: () => void) => void;
+let activeRippleRunner: RippleRunner | null = null;
+
+export function registerRippleRunner(runner: RippleRunner | null): void {
+  activeRippleRunner = runner;
+}
 
 function isValidPalette(val: string | null): val is ThemePalette {
   return val === "emerald" || val === "charlotte";
@@ -147,13 +153,21 @@ export function setColorMode(mode: ColorMode): void {
 export function toggleThemePalette(): ThemePalette {
   const next: ThemePalette =
     getThemePalette() === "charlotte" ? "emerald" : "charlotte";
-  setThemePalette(next);
+  if (activeRippleRunner) {
+    activeRippleRunner(() => setThemePalette(next));
+  } else {
+    setThemePalette(next);
+  }
   return next;
 }
 
 export function toggleColorMode(): ColorMode {
   const next: ColorMode = getColorMode() === "dark" ? "light" : "dark";
-  setColorMode(next);
+  if (activeRippleRunner) {
+    activeRippleRunner(() => setColorMode(next));
+  } else {
+    setColorMode(next);
+  }
   return next;
 }
 
@@ -199,4 +213,5 @@ export function useTheme(): ThemeSnapshot {
 /** Reset cached snapshot for isolated unit tests. */
 export function __resetThemeForTests(): void {
   cachedSnapshot = null;
+  activeRippleRunner = null;
 }
