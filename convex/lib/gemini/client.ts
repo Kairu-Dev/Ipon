@@ -65,12 +65,12 @@ export async function askGemini(prompt: string): Promise<string | null> {
 }
 
 const GROQ_INSIGHTS_MODELS = [
-  "llama-3.3-70b-versatile",
-  "llama-3.1-8b-instant",
+  "openai/gpt-oss-120b",
+  "openai/gpt-oss-20b",
 ] as const;
 
 export async function askGroqInsights(prompt: string): Promise<string | null> {
-  const groqKey = process.env.GROQ_API_KEY;
+  const groqKey = process.env.GROQ_API_KEY?.trim();
   if (!groqKey) {
     console.error("GROQ_API_KEY environment variable is not set.");
     return null;
@@ -80,7 +80,7 @@ export async function askGroqInsights(prompt: string): Promise<string | null> {
 
   for (const model of GROQ_INSIGHTS_MODELS) {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
 
     try {
       const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -94,8 +94,9 @@ export async function askGroqInsights(prompt: string): Promise<string | null> {
           model,
           messages: [{ role: "user", content: prompt }],
           response_format: { type: "json_object" },
+          reasoning_effort: "low",
           temperature: 0.1,
-          max_tokens: 350,
+          max_completion_tokens: 1024,
         }),
       });
 
@@ -106,7 +107,8 @@ export async function askGroqInsights(prompt: string): Promise<string | null> {
       }
 
       if (!response.ok) {
-        console.error(`Groq Insights (${model}) failed`, response.status);
+        const errorText = await response.text().catch(() => "unknown");
+        console.error(`Groq Insights (${model}) failed`, response.status, errorText);
         continue;
       }
 
@@ -117,7 +119,7 @@ export async function askGroqInsights(prompt: string): Promise<string | null> {
       }
     } catch (err) {
       if ((err as Error).name === "AbortError") {
-        console.error(`Groq Insights (${model}) timed out after 8000ms`);
+        console.error(`Groq Insights (${model}) timed out after 10000ms`);
       } else {
         console.error(`Error calling Groq Insights (${model}):`, err);
       }

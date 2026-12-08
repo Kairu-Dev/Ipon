@@ -240,10 +240,11 @@ async function askGroqFallback(
     }
 
     const body: Record<string, unknown> = {
-      model: "llama-3.3-70b-versatile",
+      model: "openai/gpt-oss-120b",
       messages,
+      reasoning_effort: "low",
       temperature: 0.7,
-      max_tokens: 500,
+      max_completion_tokens: 1024,
     };
 
     if (groqTools) {
