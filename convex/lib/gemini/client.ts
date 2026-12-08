@@ -64,51 +64,76 @@ export async function askGemini(prompt: string): Promise<string | null> {
   }
 }
 
-/**
- * Simpler Groq fallback for insights (no tools, no history).
- */
-async function askGroqInsightsFallback(prompt: string): Promise<string | null> {
+const GROQ_INSIGHTS_MODELS = [
+  "llama-3.3-70b-versatile",
+  "llama-3.1-8b-instant",
+] as const;
+
+export async function askGroqInsights(prompt: string): Promise<string | null> {
   const groqKey = process.env.GROQ_API_KEY;
   if (!groqKey) {
-    console.warn("GROQ_API_KEY not set. Cannot fall back from Gemini Insights.");
+    console.error("GROQ_API_KEY environment variable is not set.");
     return null;
   }
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 8000);
+  let sawRateLimit = false;
 
-  try {
-    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${groqKey}`,
-        "Content-Type": "application/json",
-      },
-      signal: controller.signal,
-      body: JSON.stringify({
-        model: "llama-3.3-70b-versatile",
-        messages: [{ role: "user", content: prompt }],
-        temperature: 0.1,
-        max_tokens: 200,
-      }),
-    });
+  for (const model of GROQ_INSIGHTS_MODELS) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
 
-    if (!response.ok) {
-      console.error("Groq Insights fallback failed", response.status);
-      return null;
+    try {
+      const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${groqKey}`,
+          "Content-Type": "application/json",
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model,
+          messages: [{ role: "user", content: prompt }],
+          response_format: { type: "json_object" },
+          temperature: 0.1,
+          max_tokens: 350,
+        }),
+      });
+
+      if (response.status === 429) {
+        sawRateLimit = true;
+        console.warn(`Groq Insights model ${model} rate limited (429). Trying next free model.`);
+        continue;
+      }
+
+      if (!response.ok) {
+        console.error(`Groq Insights (${model}) failed`, response.status);
+        continue;
+      }
+
+      const data = await response.json();
+      const content = data.choices?.[0]?.message?.content;
+      if (typeof content === "string" && content.trim().length > 0) {
+        return content;
+      }
+    } catch (err) {
+      if ((err as Error).name === "AbortError") {
+        console.error(`Groq Insights (${model}) timed out after 8000ms`);
+      } else {
+        console.error(`Error calling Groq Insights (${model}):`, err);
+      }
+    } finally {
+      clearTimeout(timeoutId);
     }
-
-    const data = await response.json();
-    return data.choices?.[0]?.message?.content || null;
-  } catch (err) {
-    if ((err as Error).name === 'AbortError') {
-      console.error("Groq Insights fallback timed out after 8000ms");
-    } else {
-      console.error("Error calling Groq Insights fallback:", err);
-    }
-    return null;
-  } finally {
-    clearTimeout(timeoutId);
   }
+
+  if (sawRateLimit) {
+    throw new Error("RATE_LIMIT");
+  }
+
+  return null;
+}
+
+async function askGroqInsightsFallback(prompt: string): Promise<string | null> {
+  return askGroqInsights(prompt);
 }
 

@@ -9,7 +9,7 @@ import { internal } from "./_generated/api";
 import { v, ConvexError } from "convex/values";
 import { Id } from "./_generated/dataModel";
 import { getCurrentUserId, getUserIdFromAction } from "./lib/auth";
-import { askGemini } from "./lib/gemini/client";
+import { askGroqInsights } from "./lib/gemini/client";
 import { buildInsightPrompt } from "./lib/gemini/prompts";
 
 export type InsightResult =
@@ -399,7 +399,7 @@ export const generateInsight = action({
     }
     let rawResponse: string | null = null;
     try {
-      rawResponse = await askGemini(prompt);
+      rawResponse = await askGroqInsights(prompt);
     } catch (err: unknown) {
       if (err instanceof Error && err.message === "RATE_LIMIT") {
         return { status: "rate_limit" as const, content: null };
