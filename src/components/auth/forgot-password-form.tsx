@@ -106,14 +106,14 @@ export function ForgotPasswordForm() {
   };
 
   return (
-    <div className="w-full max-w-md flex flex-col gap-12">
+    <div className="w-full max-w-md flex flex-col gap-6 sm:gap-8">
       {/* Mobile Header (Hidden on Desktop) */}
-      <div className="md:hidden flex items-center gap-2 text-primary mb-8">
+      <div className="md:hidden flex items-center gap-2 text-primary">
         <span className="material-symbols-outlined text-3xl" style={{ fontVariationSettings: "'FILL' 1" }} aria-hidden="true">spa</span>
         <span className="font-h2 text-h2 tracking-tight">{AUTH_STRINGS.BRAND_NAME}</span>
       </div>
 
-      <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-5 sm:gap-6">
         <Link
           href="/login"
           className="flex items-center gap-2 font-label-md text-label-md text-outline hover:text-on-surface transition-colors"

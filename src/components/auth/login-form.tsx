@@ -108,25 +108,25 @@ export function LoginForm() {
   };
 
   return (
-    <div className="w-full max-w-md flex flex-col gap-12">
+    <div className="w-full max-w-md flex flex-col gap-6 sm:gap-8">
       {/* Mobile Header (Hidden on Desktop) */}
-      <div className="md:hidden flex items-center gap-2 text-primary mb-8">
+      <div className="md:hidden flex items-center gap-2 text-primary">
         <span className="material-symbols-outlined text-3xl" style={{ fontVariationSettings: "'FILL' 1" }} aria-hidden="true">spa</span>
         <span className="font-h2 text-h2 tracking-tight">{AUTH_STRINGS.BRAND_NAME}</span>
       </div>
 
       {/* Form Header & Toggle */}
-      <div className="flex flex-col gap-8">
-        <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-5 sm:gap-6">
+        <div className="flex flex-col gap-1.5">
           <h2 className="font-h2 text-h2 text-on-surface">{AUTH_STRINGS.LOGIN_TITLE}</h2>
           <p className="font-body-sm text-body-sm text-on-surface-variant">{AUTH_STRINGS.LOGIN_SUBTITLE}</p>
         </div>
         {/* Tabs */}
-        <div className="flex p-1 bg-surface-container rounded-lg">
-          <button className="flex-1 py-2 text-center rounded bg-surface-container-lowest text-on-surface font-label-md text-label-md shadow-sm transition-all border border-outline-variant/20">
+        <div className="flex p-1 bg-surface-container rounded-xl">
+          <button type="button" className="flex-1 min-h-11 py-2 text-center rounded-lg bg-surface-container-lowest text-on-surface font-label-md text-label-md shadow-sm transition-all border border-outline-variant/20">
             {AUTH_STRINGS.TAB_LOGIN}
           </button>
-          <Link href="/sign-up" className="flex-1 py-2 text-center rounded text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-all">
+          <Link href="/sign-up" className="flex-1 min-h-11 py-2 flex items-center justify-center text-center rounded-lg text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-all">
             {AUTH_STRINGS.TAB_SIGNUP}
           </Link>
         </div>
@@ -146,7 +146,7 @@ export function LoginForm() {
             required
             state={fieldErrors.email ? "error" : "default"}
             startAdornment={<span className="material-symbols-outlined text-xl" aria-hidden="true">mail</span>}
-            className="rounded font-body-base text-body-base py-2.5"
+            className="rounded-xl font-body-base text-base sm:text-body-base min-h-11 py-2.5"
             onChange={(e) => {
               setEmail(e.target.value);
               if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
@@ -164,7 +164,7 @@ export function LoginForm() {
         <div className="flex flex-col gap-1">
           <div className="flex justify-between items-center">
             <label className="font-label-md text-label-md text-on-surface" htmlFor="password">{AUTH_STRINGS.LABEL_PASSWORD}</label>
-            <Link className="font-label-xs text-label-xs text-primary hover:text-primary-container transition-colors" href="/forgot-password">{AUTH_STRINGS.LINK_FORGOT_PASSWORD}</Link>
+            <Link className="font-label-xs text-label-xs text-primary hover:text-primary-container transition-colors py-1" href="/forgot-password">{AUTH_STRINGS.LINK_FORGOT_PASSWORD}</Link>
           </div>
           <FieldInput
             id="password"
@@ -187,7 +187,7 @@ export function LoginForm() {
                 </span>
               </button>
             }
-            className="rounded font-body-base text-body-base py-2.5"
+            className="rounded-xl font-body-base text-base sm:text-body-base min-h-11 py-2.5"
             onChange={(e) => {
               setPassword(e.target.value);
               if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
@@ -211,7 +211,7 @@ export function LoginForm() {
 
         {/* Submit Button */}
         <button
-          className="w-full mt-2 py-3 bg-primary hover:bg-primary-container text-on-primary rounded font-label-md text-label-md transition-colors shadow-sm flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+          className="w-full min-h-12 mt-2 py-3 bg-primary hover:bg-primary-container text-on-primary rounded-xl font-label-md text-label-md transition-colors shadow-sm flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
           type="submit"
           disabled={isSubmitting || !isLoaded}
         >
@@ -240,9 +240,9 @@ export function LoginForm() {
       </div>
 
       {/* Social SSO Buttons */}
-      <div className="flex flex-col sm:flex-row gap-4">
+      <div className="flex flex-col sm:flex-row gap-3">
         <button
-          className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-surface-container-lowest border border-outline-variant rounded text-on-surface hover:bg-surface-container transition-colors font-label-md text-label-md disabled:opacity-60 cursor-pointer"
+          className="flex-1 min-h-11 flex items-center justify-center gap-2 py-2.5 bg-surface-container-lowest border border-outline-variant rounded-xl text-on-surface hover:bg-surface-container transition-colors font-label-md text-label-md disabled:opacity-60 cursor-pointer"
           type="button"
           onClick={() => handleOAuth("oauth_google")}
           disabled={!isLoaded || isOAuthLoading !== null}
@@ -261,7 +261,7 @@ export function LoginForm() {
         </button>
 
         <button
-          className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-surface-container-lowest border border-outline-variant rounded text-on-surface hover:bg-surface-container transition-colors font-label-md text-label-md disabled:opacity-60 cursor-pointer"
+          className="flex-1 min-h-11 flex items-center justify-center gap-2 py-2.5 bg-surface-container-lowest border border-outline-variant rounded-xl text-on-surface hover:bg-surface-container transition-colors font-label-md text-label-md disabled:opacity-60 cursor-pointer"
           type="button"
           onClick={() => handleOAuth("oauth_apple")}
           disabled={!isLoaded || isOAuthLoading !== null}

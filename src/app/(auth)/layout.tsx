@@ -6,7 +6,7 @@ export default function AuthLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex h-screen w-full font-body-base antialiased bg-background text-on-background">
+    <div className="flex min-h-dvh w-full font-body-base antialiased bg-background text-on-background">
       {/* Left Panel: Branding / Atmospheric Horizon Hero */}
       <div className="hidden md:flex md:w-1/2 lg:w-5/12 bg-primary horizon-hero-card relative overflow-hidden flex-col justify-between p-12">
         {/* Original Geometric Horizon & Starlight Overlay (Zero External Copyrighted Assets) */}
@@ -75,8 +75,10 @@ export default function AuthLayout({
       </div>
 
       {/* Right Panel: Auth Forms */}
-      <div className="w-full md:w-1/2 lg:w-7/12 flex flex-col items-center justify-center p-8 sm:p-12 bg-surface-container-lowest overflow-y-auto">
-        {children}
+      <div className="w-full md:w-1/2 lg:w-7/12 flex flex-col items-center px-5 py-6 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] sm:p-10 md:p-12 bg-surface-container-lowest md:h-dvh md:overflow-y-auto overflow-x-clip">
+        <div className="w-full max-w-md my-auto">
+          {children}
+        </div>
       </div>
     </div>
   );

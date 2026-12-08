@@ -226,7 +226,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="bg-background text-on-background font-body-base h-screen overflow-hidden">
+    <div className="bg-background text-on-background font-body-base min-h-dvh md:h-dvh md:overflow-hidden">
       <header
         data-testid="desktop-top-bar"
         className={`fixed top-0 right-0 ${
@@ -417,7 +417,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         data-testid="dashboard-main-canvas"
         className={`${
           isSidebarCollapsed ? "md:ml-[4.5rem]" : "md:ml-64"
-        } horizon-canvas pt-4 md:pt-20 px-4 sm:px-6 md:px-8 lg:px-10 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] md:pb-8 h-full overflow-y-auto overflow-x-hidden transition-all duration-200 ease-out`}
+        } horizon-canvas pt-4 md:pt-20 px-4 sm:px-6 md:px-8 lg:px-10 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] md:pb-8 min-h-dvh md:h-full md:overflow-y-auto overflow-x-clip transition-all duration-200 ease-out`}
       >
         <div className="w-full max-w-[1600px] mx-auto space-y-8 md:space-y-10">
           {children}
