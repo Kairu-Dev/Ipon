@@ -273,7 +273,7 @@ export function BudgetCategoryRow({
             <input
               aria-label={`${category} monthly limit`}
               className={cn(
-                "min-h-11 md:min-h-9 w-full md:w-[116px] pl-6 pr-2 py-1.5 rounded-xl border font-currency text-sm font-bold text-right tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-primary/40 transition-all",
+                "min-h-11 md:min-h-9 w-full md:w-[116px] pl-6 pr-2 py-1.5 rounded-xl border font-currency text-base md:text-sm font-bold text-right tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-primary/40 transition-all",
                 isZeroError
                   ? "bg-error-container/30 border-error text-error"
                   : `bg-surface text-on-surface ${styles.inputBorder} focus:border-primary focus:ring-2 focus:ring-primary/20`
