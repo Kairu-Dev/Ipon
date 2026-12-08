@@ -62,7 +62,9 @@ function parseThemeBlocks(css) {
 
 const TOKEN_PAIRS = [
   { fg: "--theme-on-primary", bg: "--theme-primary", min: 4.5, label: "on-primary / primary" },
+  { fg: "--theme-on-primary-fixed", bg: "--theme-primary-fixed", min: 4.5, label: "on-primary-fixed / primary-fixed" },
   { fg: "--theme-on-primary-container", bg: "--theme-primary-container", min: 4.5, label: "on-primary-container / primary-container" },
+  { fg: "--theme-on-secondary-container", bg: "--theme-secondary-container", min: 4.5, label: "on-secondary-container / secondary-container" },
   { fg: "--theme-on-surface", bg: "--theme-surface", min: 4.5, label: "on-surface / surface" },
   { fg: "--theme-on-surface", bg: "--theme-surface-container-lowest", min: 4.5, label: "on-surface / surface-container-lowest" },
   { fg: "--theme-on-surface", bg: "--theme-surface-container-low", min: 4.5, label: "on-surface / surface-container-low" },
@@ -132,6 +134,12 @@ const TSX_RULES = [
     regex: /bg-white\/\d+[^\n"']*text-white|text-white[^\n"']*bg-white\/\d+/,
     allowIf: () => false,
     message: "Hardcoded bg-white/* + text-white fails contrast on light-primary dark themes; use bg-on-primary/* + text-on-primary.",
+  },
+  {
+    name: "translucent container paired with on-container/on-fixed foreground",
+    regex: /bg-(?:primary-container|tertiary-fixed)\/\d+[^\n"']*text-on-(?:primary-container|tertiary-fixed)|text-on-(?:primary-container|tertiary-fixed)[^\n"']*bg-(?:primary-container|tertiary-fixed)\/\d+/,
+    allowIf: () => false,
+    message: "Translucent bg-primary-container/* or bg-tertiary-fixed/* with on-* text fails WCAG AA; use opaque container bg or text-on-surface.",
   },
 ];
 

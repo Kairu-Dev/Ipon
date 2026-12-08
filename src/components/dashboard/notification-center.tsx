@@ -158,7 +158,7 @@ export function NotificationCenter() {
         onClick={() => setIsOpen((prev) => !prev)}
         aria-label="Notifications"
         aria-expanded={isOpen}
-        className="text-on-surface-variant hover:text-primary transition-colors p-2 rounded-full hover:bg-surface-container-low relative cursor-pointer focus:outline-none"
+        className="text-on-surface-variant hover:text-primary transition-colors p-2 rounded-full hover:bg-surface-container-low relative cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
       >
         <span className="material-symbols-outlined text-xl" aria-hidden="true">notifications</span>
         {hasUnread && (

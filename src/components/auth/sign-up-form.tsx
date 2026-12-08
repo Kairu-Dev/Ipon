@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { PasswordChecklist } from "@/components/auth/password-checklist";
+import { FieldInput } from "@/components/ui/field-input";
 import { AUTH_STRINGS } from "@/locale/auth";
 
 export function SignUpForm() {
@@ -379,28 +380,21 @@ export function SignUpForm() {
         {/* Full Name Field */}
         <div className="flex flex-col gap-1">
           <label className="font-label-md text-label-md text-on-surface" htmlFor="name">{AUTH_STRINGS.LABEL_NAME}</label>
-          <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-outline">
-              <span className="material-symbols-outlined text-xl" aria-hidden="true">person</span>
-            </div>
-            <input 
-              className={`w-full pl-10 pr-4 py-2.5 bg-surface-container-lowest border rounded outline-none transition-all font-body-base text-body-base text-on-surface placeholder:text-outline-variant ${
-                fieldErrors.name
-                  ? "border-error focus:border-error focus:ring-1 focus:ring-error"
-                  : "border-outline-variant focus:border-primary focus:ring-1 focus:ring-primary"
-              }`} 
-              id="name" 
-              name="name" 
-              value={name}
-              placeholder={AUTH_STRINGS.PLACEHOLDER_NAME} 
-              type="text" 
-              required 
-              onChange={(e) => {
-                setName(e.target.value);
-                if (fieldErrors.name) setFieldErrors((prev) => ({ ...prev, name: undefined }));
-              }}
-            />
-          </div>
+          <FieldInput
+            id="name"
+            name="name"
+            value={name}
+            placeholder={AUTH_STRINGS.PLACEHOLDER_NAME}
+            type="text"
+            required
+            state={fieldErrors.name ? "error" : "default"}
+            startAdornment={<span className="material-symbols-outlined text-xl" aria-hidden="true">person</span>}
+            className="rounded font-body-base text-body-base py-2.5"
+            onChange={(e) => {
+              setName(e.target.value);
+              if (fieldErrors.name) setFieldErrors((prev) => ({ ...prev, name: undefined }));
+            }}
+          />
           {fieldErrors.name && (
             <p className="font-body-sm text-xs text-error mt-1 flex items-center gap-1">
               <span className="material-symbols-outlined text-sm shrink-0" aria-hidden="true">error</span>
@@ -412,28 +406,21 @@ export function SignUpForm() {
         {/* Email Field */}
         <div className="flex flex-col gap-1">
           <label className="font-label-md text-label-md text-on-surface" htmlFor="email">{AUTH_STRINGS.LABEL_EMAIL}</label>
-          <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-outline">
-              <span className="material-symbols-outlined text-xl" aria-hidden="true">mail</span>
-            </div>
-            <input 
-              className={`w-full pl-10 pr-4 py-2.5 bg-surface-container-lowest border rounded outline-none transition-all font-body-base text-body-base text-on-surface placeholder:text-outline-variant ${
-                fieldErrors.email
-                  ? "border-error focus:border-error focus:ring-1 focus:ring-error"
-                  : "border-outline-variant focus:border-primary focus:ring-1 focus:ring-primary"
-              }`} 
-              id="email" 
-              name="email" 
-              value={email}
-              placeholder={AUTH_STRINGS.PLACEHOLDER_EMAIL} 
-              type="email" 
-              required 
-              onChange={(e) => {
-                setEmail(e.target.value);
-                if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
-              }}
-            />
-          </div>
+          <FieldInput
+            id="email"
+            name="email"
+            value={email}
+            placeholder={AUTH_STRINGS.PLACEHOLDER_EMAIL}
+            type="email"
+            required
+            state={fieldErrors.email ? "error" : "default"}
+            startAdornment={<span className="material-symbols-outlined text-xl" aria-hidden="true">mail</span>}
+            className="rounded font-body-base text-body-base py-2.5"
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+            }}
+          />
           {fieldErrors.email && (
             <div className="font-body-sm text-xs text-error mt-1 flex items-center justify-between">
               <span className="flex items-center gap-1">
@@ -452,38 +439,33 @@ export function SignUpForm() {
         {/* Password Field */}
         <div className="flex flex-col gap-1">
           <label className="font-label-md text-label-md text-on-surface" htmlFor="password">{AUTH_STRINGS.LABEL_PASSWORD}</label>
-          <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-outline">
-              <span className="material-symbols-outlined text-xl" aria-hidden="true">lock</span>
-            </div>
-            <input 
-              className={`w-full pl-10 pr-10 py-2.5 bg-surface-container-lowest border rounded outline-none transition-all font-body-base text-body-base text-on-surface placeholder:text-outline-variant ${
-                fieldErrors.password
-                  ? "border-error focus:border-error focus:ring-1 focus:ring-error"
-                  : "border-outline-variant focus:border-primary focus:ring-1 focus:ring-primary"
-              }`} 
-              id="password" 
-              name="password" 
-              value={password}
-              placeholder={AUTH_STRINGS.PLACEHOLDER_PASSWORD} 
-              type={showPassword ? "text" : "password"} 
-              required 
-              onChange={(e) => {
-                setPassword(e.target.value);
-                if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
-              }}
-            />
-            <button
-              className="absolute inset-y-0 right-0 pr-3 flex items-center text-outline hover:text-on-surface transition-colors cursor-pointer"
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              aria-label={showPassword ? "Hide password" : "Show password"}
-            >
-              <span className="material-symbols-outlined text-xl" aria-hidden="true">
-                {showPassword ? "visibility" : "visibility_off"}
-              </span>
-            </button>
-          </div>
+          <FieldInput
+            id="password"
+            name="password"
+            value={password}
+            placeholder={AUTH_STRINGS.PLACEHOLDER_PASSWORD}
+            type={showPassword ? "text" : "password"}
+            required
+            state={fieldErrors.password ? "error" : "default"}
+            startAdornment={<span className="material-symbols-outlined text-xl" aria-hidden="true">lock</span>}
+            endAdornment={
+              <button
+                className="flex items-center text-outline hover:text-on-surface transition-colors cursor-pointer"
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                <span className="material-symbols-outlined text-xl" aria-hidden="true">
+                  {showPassword ? "visibility" : "visibility_off"}
+                </span>
+              </button>
+            }
+            className="rounded font-body-base text-body-base py-2.5"
+            onChange={(e) => {
+              setPassword(e.target.value);
+              if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
+            }}
+          />
           <PasswordChecklist password={password} />
           {fieldErrors.password && (
             <p className="font-body-sm text-xs text-error mt-1">{fieldErrors.password}</p>
@@ -493,38 +475,33 @@ export function SignUpForm() {
         {/* Confirm Password Field */}
         <div className="flex flex-col gap-1">
           <label className="font-label-md text-label-md text-on-surface" htmlFor="confirmPassword">{AUTH_STRINGS.LABEL_CONFIRM_PASSWORD}</label>
-          <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-outline">
-              <span className="material-symbols-outlined text-xl" aria-hidden="true">lock</span>
-            </div>
-            <input 
-              className={`w-full pl-10 pr-10 py-2.5 bg-surface-container-lowest border rounded outline-none transition-all font-body-base text-body-base text-on-surface placeholder:text-outline-variant ${
-                fieldErrors.confirmPassword
-                  ? "border-error focus:border-error focus:ring-1 focus:ring-error"
-                  : "border-outline-variant focus:border-primary focus:ring-1 focus:ring-primary"
-              }`} 
-              id="confirmPassword" 
-              name="confirmPassword" 
-              value={confirmPassword}
-              placeholder={AUTH_STRINGS.PLACEHOLDER_CONFIRM} 
-              type={showConfirmPassword ? "text" : "password"} 
-              required 
-              onChange={(e) => {
-                setConfirmPassword(e.target.value);
-                if (fieldErrors.confirmPassword) setFieldErrors((prev) => ({ ...prev, confirmPassword: undefined }));
-              }}
-            />
-            <button
-              className="absolute inset-y-0 right-0 pr-3 flex items-center text-outline hover:text-on-surface transition-colors cursor-pointer"
-              type="button"
-              onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-              aria-label={showConfirmPassword ? "Hide password" : "Show password"}
-            >
-              <span className="material-symbols-outlined text-xl" aria-hidden="true">
-                {showConfirmPassword ? "visibility" : "visibility_off"}
-              </span>
-            </button>
-          </div>
+          <FieldInput
+            id="confirmPassword"
+            name="confirmPassword"
+            value={confirmPassword}
+            placeholder={AUTH_STRINGS.PLACEHOLDER_CONFIRM}
+            type={showConfirmPassword ? "text" : "password"}
+            required
+            state={fieldErrors.confirmPassword ? "error" : "default"}
+            startAdornment={<span className="material-symbols-outlined text-xl" aria-hidden="true">lock</span>}
+            endAdornment={
+              <button
+                className="flex items-center text-outline hover:text-on-surface transition-colors cursor-pointer"
+                type="button"
+                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+              >
+                <span className="material-symbols-outlined text-xl" aria-hidden="true">
+                  {showConfirmPassword ? "visibility" : "visibility_off"}
+                </span>
+              </button>
+            }
+            className="rounded font-body-base text-body-base py-2.5"
+            onChange={(e) => {
+              setConfirmPassword(e.target.value);
+              if (fieldErrors.confirmPassword) setFieldErrors((prev) => ({ ...prev, confirmPassword: undefined }));
+            }}
+          />
           {fieldErrors.confirmPassword && (
             <p className="font-body-sm text-xs text-error mt-1">{fieldErrors.confirmPassword}</p>
           )}

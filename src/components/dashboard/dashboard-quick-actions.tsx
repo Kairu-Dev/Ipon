@@ -2,6 +2,7 @@
 
 import { useUIStore, type TransactionModalInitialMode } from "@/store/ui-store";
 import { dashboardLocale } from "@/locale/dashboard";
+import { SurfaceCard } from "@/components/ui/surface-card";
 
 interface DashboardQuickActionsProps {
   variant?: "rail" | "mobile";
@@ -77,9 +78,12 @@ export function DashboardQuickActions({
   }
 
   return (
-    <section
+    <SurfaceCard
+      role="region"
+      elevation="raised"
+      padding="md"
+      className="p-5 space-y-3"
       aria-label={dashboardLocale.quickActions.title}
-      className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-5 shadow-xs space-y-3"
     >
       <h2 className="font-label-md text-xs font-bold uppercase tracking-wider text-on-surface-variant">
         {dashboardLocale.quickActions.title}
@@ -108,6 +112,6 @@ export function DashboardQuickActions({
           </button>
         ))}
       </div>
-    </section>
+    </SurfaceCard>
   );
 }

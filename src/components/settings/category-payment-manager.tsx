@@ -409,7 +409,7 @@ export function CategoryPaymentManager() {
                       type="button"
                       aria-label={`Archive ${cat.name}`}
                       onClick={() => void archiveCategory({ id: cat._id })}
-                      className="min-w-11 min-h-11 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-amber-600 hover:bg-surface-container-low"
+                      className="min-w-11 min-h-11 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-tertiary hover:bg-surface-container-low"
                     >
                       <Archive className="w-4 h-4" />
                     </button>
@@ -689,7 +689,7 @@ export function CategoryPaymentManager() {
                             type="button"
                             aria-label={`Archive ${pm.name}`}
                             onClick={() => void archivePaymentMethod({ id: pm._id })}
-                            className="min-w-11 min-h-11 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-amber-600"
+                            className="min-w-11 min-h-11 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-tertiary"
                           >
                             <Archive className="w-4 h-4" />
                           </button>

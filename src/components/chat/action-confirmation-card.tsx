@@ -344,7 +344,7 @@ export function ActionConfirmationCard({
                     aria-label="A2UI Action Title"
                     value={editedTitle}
                     onChange={(e) => setEditedTitle(e.target.value)}
-                    className="w-full min-h-11 px-3.5 py-2 rounded-xl bg-surface border border-outline-variant font-body-sm text-sm font-bold text-on-surface focus:border-primary focus:outline-none"
+                    className="w-full min-h-11 px-3.5 py-2 rounded-xl bg-surface border border-outline-variant font-body-sm text-sm font-bold text-on-surface focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                   />
                 </div>
               )}
@@ -364,7 +364,7 @@ export function ActionConfirmationCard({
                     aria-label="A2UI Action Amount"
                     value={editedAmount}
                     onChange={(e) => setEditedAmount(e.target.value)}
-                    className="w-full min-h-11 px-3.5 py-2 rounded-xl bg-surface border border-outline-variant font-currency text-base font-extrabold text-primary tabular-nums focus:border-primary focus:outline-none"
+                    className="w-full min-h-11 px-3.5 py-2 rounded-xl bg-surface border border-outline-variant font-currency text-base font-extrabold text-primary tabular-nums focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                   />
                 </div>
 
@@ -378,7 +378,7 @@ export function ActionConfirmationCard({
                       aria-label="A2UI Action Date"
                       value={editedDate}
                       onChange={(e) => setEditedDate(e.target.value)}
-                      className="w-full min-h-11 px-3 py-2 rounded-xl bg-surface border border-outline-variant font-body-sm text-xs font-bold text-on-surface tabular-nums focus:border-primary focus:outline-none"
+                      className="w-full min-h-11 px-3 py-2 rounded-xl bg-surface border border-outline-variant font-body-sm text-xs font-bold text-on-surface tabular-nums focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                     />
                   </div>
                 )}
@@ -393,7 +393,7 @@ export function ActionConfirmationCard({
                     aria-label="A2UI Transaction Category"
                     value={editedCategory}
                     onChange={(e) => setEditedCategory(e.target.value)}
-                    className="w-full min-h-11 px-3 py-2 rounded-xl bg-surface border border-outline-variant font-body-sm text-sm font-bold text-on-surface focus:border-primary focus:outline-none"
+                    className="w-full min-h-11 px-3 py-2 rounded-xl bg-surface border border-outline-variant font-body-sm text-sm font-bold text-on-surface focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                   >
                     {categoryOptions.map((c) => (
                       <option key={c.value} value={c.value}>

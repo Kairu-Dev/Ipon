@@ -16,6 +16,7 @@ import { formatCurrency } from "@/lib/formatters";
 import { TRANSACTIONS_STRINGS as t } from "@/locale/transactions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { StatusPill } from "@/components/ui/status-pill";
 import {
   ArrowLeft,
   Check,
@@ -251,15 +252,19 @@ function StudioWorkspace({ session }: { session: StudioSession }) {
               <span className="font-semibold text-on-surface uppercase tracking-wider mr-1">
                 {t.STUDIO_DOC_PREVIEW_HEADING}
               </span>
-              <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900">
+              <StatusPill tone="positive" size="xs" className="rounded px-2 py-0.5 text-[11px]">
                 {t.STUDIO_LEGEND_IMPORTED}
-              </span>
-              <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900">
+              </StatusPill>
+              <StatusPill tone="warning" size="xs" className="rounded px-2 py-0.5 text-[11px]">
                 {t.STUDIO_LEGEND_RULE}
-              </span>
-              <span className="px-2 py-0.5 rounded border border-dashed border-amber-500/60 text-amber-900">
+              </StatusPill>
+              <StatusPill
+                tone="warning"
+                size="xs"
+                className="rounded px-2 py-0.5 text-[11px] bg-transparent text-on-surface border-dashed border-tertiary/60"
+              >
                 {t.STUDIO_LEGEND_UNRECORDED}
-              </span>
+              </StatusPill>
               <span className="px-2 py-0.5 rounded bg-primary/10 text-primary ring-1 ring-primary">
                 {t.STUDIO_LEGEND_SELECTED}
               </span>
@@ -365,9 +370,9 @@ function StudioWorkspace({ session }: { session: StudioSession }) {
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-label-xs text-[10px] uppercase tracking-wider">
+                    <StatusPill tone="positive" size="xs" className="text-[10px] uppercase tracking-wider">
                       {t.STUDIO_LEGEND_IMPORTED}
-                    </span>
+                    </StatusPill>
                     <h2 className="font-h3 text-base text-on-surface mt-1">
                       {t.STUDIO_IMPORTED_DETAIL_TITLE.replace(
                         "{row}",

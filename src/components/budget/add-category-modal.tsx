@@ -4,6 +4,8 @@
 
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { FieldInput } from "@/components/ui/field-input";
 import { BUDGET_STRINGS as t } from "@/locale/budget";
 import { CATEGORY_ICON_OPTIONS, ICON_MAP } from "@/constants/icons";
 import { cn } from "@/lib/utils";
@@ -91,7 +93,7 @@ export function AddCategoryModal({ open, onOpenChange, existingCategories, onAdd
                       onClick={() => setSelectedIcon(item.value)}
                       aria-label={item.label}
                       className={cn(
-                        "w-11 h-11 rounded-full flex items-center justify-center border-2 transition-all focus:outline-none",
+                        "w-11 h-11 rounded-full flex items-center justify-center border-2 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                         isSelected
                           ? "bg-primary-container text-on-primary-container border-primary ring-2 ring-primary/20"
                           : "bg-surface-variant/50 text-on-surface-variant border-transparent hover:border-outline-variant"
@@ -107,12 +109,11 @@ export function AddCategoryModal({ open, onOpenChange, existingCategories, onAdd
             {/* Category Name */}
             <div className="space-y-1">
               <label className="font-label-md text-on-surface">{t.ADD_MODAL_NAME_LABEL}</label>
-              <input
+              <FieldInput
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder={t.ADD_MODAL_NAME_PLACEHOLDER}
-                className="w-full px-3 py-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all"
                 maxLength={50}
               />
             </div>
@@ -123,12 +124,11 @@ export function AddCategoryModal({ open, onOpenChange, existingCategories, onAdd
                 <label className="font-label-md text-on-surface">{t.ADD_MODAL_DESCRIPTION_LABEL}</label>
                 <span className="text-label-xs font-label-xs text-outline">Optional</span>
               </div>
-              <input
+              <FieldInput
                 type="text"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder={t.ADD_MODAL_DESCRIPTION_PLACEHOLDER}
-                className="w-full px-3 py-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all"
                 maxLength={100}
               />
             </div>
@@ -136,19 +136,15 @@ export function AddCategoryModal({ open, onOpenChange, existingCategories, onAdd
             {/* Monthly Limit */}
             <div className="space-y-1">
               <label className="font-label-md text-on-surface">{t.ADD_MODAL_LIMIT_LABEL}</label>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 font-body-sm text-on-surface-variant">
-                  {t.CURRENCY_SYMBOL}
-                </span>
-                <input
-                  type="number"
-                  value={limit}
-                  onChange={(e) => setLimit(e.target.value)}
-                  placeholder={t.ADD_MODAL_LIMIT_PLACEHOLDER}
-                  className="w-full pl-7 pr-3 py-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all text-right [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                  min="0"
-                />
-              </div>
+              <FieldInput
+                type="number"
+                value={limit}
+                onChange={(e) => setLimit(e.target.value)}
+                placeholder={t.ADD_MODAL_LIMIT_PLACEHOLDER}
+                startAdornment={<span className="font-body-sm">{t.CURRENCY_SYMBOL}</span>}
+                className="text-right [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                min="0"
+              />
             </div>
 
             {/* Error */}
@@ -159,19 +155,23 @@ export function AddCategoryModal({ open, onOpenChange, existingCategories, onAdd
 
           {/* Sticky Footer Actions */}
           <div className="flex gap-3 p-4 sm:p-6 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-6 border-t border-outline-variant/50 bg-surface-container-lowest shrink-0 mt-auto">
-            <button
+            <Button
               type="button"
+              variant="tonal"
+              size="touch"
               onClick={() => handleOpenChange(false)}
-              className="flex-1 min-h-11 py-2.5 px-4 text-on-surface-variant hover:text-on-surface font-label-md transition-colors rounded-xl border border-outline-variant hover:bg-surface-container-low"
+              className="flex-1"
             >
               {t.ADD_MODAL_BTN_CANCEL}
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
-              className="flex-1 min-h-11 py-2.5 px-4 bg-primary text-on-primary rounded-xl font-label-md shadow-sm hover:bg-primary-container transition-colors active:scale-95 duration-150"
+              variant="primary"
+              size="touch"
+              className="flex-1 shadow-sm"
             >
               {t.ADD_MODAL_BTN_ADD}
-            </button>
+            </Button>
           </div>
         </form>
       </DialogContent>

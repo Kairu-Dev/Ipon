@@ -9,15 +9,16 @@ import {
 } from "@/lib/import/grammar-induction";
 import { TRANSACTIONS_STRINGS as t } from "@/locale/transactions";
 import { formatCurrency } from "@/lib/formatters";
+import { StatusPill } from "@/components/ui/status-pill";
 import { cn } from "@/lib/utils";
 import { Flag, CheckCircle2, FileText, Sparkles } from "lucide-react";
 
 const TOKEN_OVERLAY_STYLES: Record<GrammarTokenType, string> = {
-  DATE: "bg-sky-100/90 text-sky-950 border-sky-300",
-  TIME: "bg-slate-200/80 text-slate-800 border-slate-300",
-  TEXT: "bg-violet-100/90 text-violet-950 border-violet-300",
-  AMOUNT: "bg-emerald-100/90 text-emerald-950 border-emerald-300 font-semibold",
-  REF: "bg-amber-100/90 text-amber-950 border-amber-300",
+  DATE: "bg-secondary-container text-on-secondary-container border-outline-variant/60",
+  TIME: "bg-surface-container text-on-surface-variant border-outline-variant/60",
+  TEXT: "bg-primary-container text-on-primary-container border-primary/30",
+  AMOUNT: "bg-primary-fixed text-on-primary-fixed border-primary/30 font-semibold",
+  REF: "bg-tertiary-fixed text-on-tertiary-fixed border-tertiary/35",
   IGNORE:
     "bg-surface-container text-on-surface-variant/50 border-outline-variant/40 line-through",
 };
@@ -67,11 +68,11 @@ export function StatementLineList({
               "p-3 rounded-xl border transition-all flex items-start justify-between gap-2.5",
               (!isMatched || onSelectImportedLine) && "cursor-pointer",
               isMatched
-                ? "bg-emerald-50/60 border-emerald-300/80 text-on-surface"
+                ? "bg-primary-fixed/35 border-primary/40 text-on-surface"
                 : isFlagged
                   ? "bg-primary/[0.06] border-primary ring-2 ring-primary/20 text-on-surface shadow-2xs"
                   : previewCandidate
-                    ? "bg-amber-50/80 border-amber-400 text-on-surface"
+                    ? "bg-tertiary-fixed/35 border-tertiary/50 text-on-surface"
                     : isHeader
                       ? "bg-surface-container-low/50 border-outline-variant/35 text-on-surface-variant"
                       : "bg-surface-container-lowest border-outline-variant/60 hover:border-primary/40 text-on-surface"
@@ -83,27 +84,27 @@ export function StatementLineList({
                   L{line.lineNumber}
                 </span>
                 {isMatched ? (
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-label-xs text-[11px] flex items-center gap-1">
+                  <StatusPill tone="positive" size="xs" className="text-[11px]">
                     <CheckCircle2 className="w-3 h-3" />
                     {t.LINE_STATUS_MATCHED}
                     {line.matchedRowIndex !== undefined
                       ? ` (#${line.matchedRowIndex + 1})`
                       : ""}
-                  </span>
+                  </StatusPill>
                 ) : previewCandidate ? (
-                  <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 font-label-xs text-[11px] flex items-center gap-1">
+                  <StatusPill tone="warning" size="xs" className="text-[11px]">
                     <Sparkles className="w-3 h-3" />
                     Rule match · {formatCurrency(previewCandidate.row.amount)}
-                  </span>
+                  </StatusPill>
                 ) : isHeader ? (
-                  <span className="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-xs text-[11px] flex items-center gap-1">
+                  <StatusPill tone="neutral" size="xs" className="text-[11px]">
                     <FileText className="w-3 h-3" />
                     {t.LINE_STATUS_HEADER}
-                  </span>
+                  </StatusPill>
                 ) : (
-                  <span className="px-2 py-0.5 rounded-full bg-amber-100/70 text-amber-900 font-label-xs text-[11px]">
+                  <StatusPill tone="warning" size="xs" className="text-[11px]">
                     {t.LINE_STATUS_UNMATCHED}
-                  </span>
+                  </StatusPill>
                 )}
               </div>
 

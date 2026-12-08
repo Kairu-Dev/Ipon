@@ -31,27 +31,27 @@ const ROLE_OPTIONS: {
   {
     type: "DATE",
     label: "Date",
-    badgeClass: "bg-sky-50 text-sky-900 border-sky-300",
+    badgeClass: "bg-secondary-container text-on-secondary-container border-outline-variant/60",
   },
   {
     type: "TIME",
     label: "Time",
-    badgeClass: "bg-slate-100 text-slate-700 border-slate-300",
+    badgeClass: "bg-surface-container text-on-surface-variant border-outline-variant/60",
   },
   {
     type: "TEXT",
     label: "Title",
-    badgeClass: "bg-violet-50 text-violet-900 border-violet-300",
+    badgeClass: "bg-primary-container text-on-primary-container border-primary/30",
   },
   {
     type: "AMOUNT",
     label: "Amount",
-    badgeClass: "bg-emerald-50 text-emerald-900 border-emerald-300",
+    badgeClass: "bg-primary-fixed text-on-primary-fixed border-primary/30",
   },
   {
     type: "REF",
     label: "Ref #",
-    badgeClass: "bg-amber-50 text-amber-900 border-amber-300",
+    badgeClass: "bg-tertiary-fixed text-on-tertiary-fixed border-tertiary/35",
   },
   {
     type: "IGNORE",
@@ -65,7 +65,7 @@ function getTokenRoleMeta(type: GrammarTokenType) {
     ROLE_OPTIONS.find((r) => r.type === type) ?? {
       type: "TEXT",
       label: "Title",
-      badgeClass: "bg-violet-50 text-violet-900 border-violet-300",
+      badgeClass: "bg-primary-container text-on-primary-container border-primary/30",
     }
   );
 }
@@ -182,7 +182,7 @@ export function RegexSandboxCard({
                             e.target.value as GrammarTokenType
                           )
                         }
-                        className="bg-transparent font-semibold uppercase outline-none cursor-pointer"
+                        className="bg-transparent font-semibold uppercase focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded cursor-pointer"
                       >
                         {ROLE_OPTIONS.map((opt) => (
                           <option

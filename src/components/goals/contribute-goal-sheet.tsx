@@ -2,6 +2,8 @@
 
 import { useUIStore } from "@/store/ui-store";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { FieldInput } from "@/components/ui/field-input";
+import { Button } from "@/components/ui/button";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "@convex/_generated/api";
 import { useForm, useWatch } from "react-hook-form";
@@ -234,7 +236,7 @@ export function ContributeGoalSheet() {
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                   <span className="font-currency text-currency text-on-surface-variant">₱</span>
                 </div>
-                <input
+                <FieldInput
                   {...register("amount", {
                     setValueAs: (v) => {
                       if (v === "") return undefined;
@@ -242,10 +244,8 @@ export function ContributeGoalSheet() {
                       return isNaN(n) ? undefined : n;
                     },
                   })}
-                  className={cn(
-                    "block w-full pl-10 pr-4 py-4 bg-surface-container-lowest border rounded-xl font-currency text-currency text-on-surface placeholder-outline-variant focus:ring-2 focus:ring-primary focus:border-primary transition-shadow outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none",
-                    errors.amount || isOverWithdraw ? "border-error focus:ring-error" : "border-outline-variant"
-                  )}
+                  state={errors.amount || isOverWithdraw ? "error" : "default"}
+                  className="pl-10 pr-4 py-4 rounded-xl font-currency text-currency [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   id="amount"
                   placeholder="0.00"
                   type="number"
@@ -260,33 +260,33 @@ export function ContributeGoalSheet() {
                 <label className="block font-label-md text-label-md text-on-surface mb-1.5" htmlFor="withdraw-note">
                   {t.LABEL_WITHDRAW_NOTE}
                 </label>
-                <input
+                <FieldInput
                   id="withdraw-note"
                   type="text"
                   value={withdrawNote}
                   onChange={(e) => setWithdrawNote(e.target.value)}
                   placeholder={t.PLACEHOLDER_WITHDRAW_NOTE}
                   maxLength={120}
-                  className="w-full min-h-11 px-3.5 py-2.5 bg-surface-container-lowest border border-outline-variant rounded-xl font-body-sm text-on-surface"
+                  className="px-3.5 py-2.5 rounded-xl"
                 />
               </div>
             )}
 
             <div className="flex gap-3 pt-1">
               {[500, 1000, 5000].map((val) => (
-                <button
+                <Button
                   key={val}
+                  variant={amountValue === val ? "tonal" : "outline"}
+                  size="touch"
                   onClick={() => handleQuickAdd(val)}
                   className={cn(
-                    "flex-1 py-2 px-3 rounded-lg font-label-md text-label-md transition-colors border",
-                    amountValue === val
-                      ? "bg-surface-container-high border-primary text-primary"
-                      : "bg-surface-container-lowest border-outline-variant text-on-surface hover:bg-surface-container"
+                    "flex-1 rounded-lg",
+                    amountValue === val && "border-primary text-primary bg-surface-container-high"
                   )}
                   type="button"
                 >
                   {isWithdraw ? `-${formatCurrency(val)}` : `+${formatCurrency(val)}`}
-                </button>
+                </Button>
               ))}
             </div>
             <input type="hidden" {...register("date")} />

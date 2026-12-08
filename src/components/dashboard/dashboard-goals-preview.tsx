@@ -5,6 +5,8 @@ import { api } from "@convex/_generated/api";
 import Link from "next/link";
 import { GoalCard } from "@/components/goals";
 import { dashboardLocale } from "@/locale/dashboard";
+import { SurfaceCard } from "@/components/ui/surface-card";
+import { buttonVariants } from "@/components/ui/button";
 
 // Shows the top 3 savings goals on the dashboard with horizontal scroll.
 // If no goals exist, shows an empty state with a CTA to create one.
@@ -33,17 +35,21 @@ export function DashboardGoalsPreview() {
       </div>
 
       {topGoals.length === 0 ? (
-        <div className="flex flex-col items-center justify-center p-8 bg-surface-container-lowest rounded-xl border border-outline-variant text-center gap-4">
+        <SurfaceCard
+          radius="xl"
+          padding="lg"
+          className="flex flex-col items-center justify-center p-8 border-outline-variant text-center gap-4"
+        >
           <p className="font-body-base text-secondary">
             {dashboardLocale.goals.emptyState}
           </p>
           <Link
             href="/dashboard/savings-goals"
-            className="bg-primary text-on-primary px-6 py-2 rounded-lg font-label-md hover:opacity-90"
+            className={buttonVariants({ variant: "primary", size: "touch" })}
           >
             {dashboardLocale.goals.createGoal}
           </Link>
-        </div>
+        </SurfaceCard>
       ) : (
         <div className="flex gap-4 overflow-x-auto pb-4 snap-x snap-mandatory -mx-4 px-4 max-md:scrollbar-hide">
           {topGoals.map((goal) => (

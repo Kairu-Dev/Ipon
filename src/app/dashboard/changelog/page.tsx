@@ -16,7 +16,7 @@ function getTagClasses(tag: ChangelogTag): string {
     return "bg-primary/15 text-primary border-primary/25";
   }
   if (tag === "Improved") {
-    return "bg-tertiary-fixed/70 text-on-tertiary-fixed border-outline-variant/40";
+    return "bg-tertiary-fixed text-on-tertiary-fixed border-outline-variant/40";
   }
   return "bg-surface-container text-on-surface-variant border-outline-variant/50";
 }

@@ -13,6 +13,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { FieldInput } from "@/components/ui/field-input";
 import { Calendar } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
@@ -163,7 +165,7 @@ export function CreateGoalModal() {
                       onClick={() => setValue("icon", item.value)}
                       aria-label={item.label}
                       className={cn(
-                        "w-12 h-12 rounded-full flex items-center justify-center border-2 transition-all focus:outline-none",
+                        "w-12 h-12 rounded-full flex items-center justify-center border-2 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                         isSelected
                           ? "bg-primary-container text-on-primary-container border-primary ring-2 ring-primary/20"
                           : "bg-surface-variant text-on-surface-variant border-transparent hover:border-outline"
@@ -185,12 +187,11 @@ export function CreateGoalModal() {
                   {nameValue?.length || 0}/40
                 </span>
               </div>
-              <input
+              <FieldInput
                 {...register("name")}
-                className={cn(
-                  "w-full px-4 py-3 bg-surface-bright border rounded-lg focus:outline-none focus:ring-1 text-body-base font-body-base text-on-surface transition-all placeholder:text-on-surface-variant/60",
-                  errors.name ? "border-error focus:border-error focus:ring-error/50" : "border-outline-variant focus:border-primary focus:ring-primary/50"
-                )}
+                surface="bright"
+                state={errors.name ? "error" : "default"}
+                className="px-4 py-3 text-body-base font-body-base"
                 id="goal-name"
                 placeholder={GOALS_STRINGS.PLACEHOLDER_NAME}
                 type="text"
@@ -201,26 +202,23 @@ export function CreateGoalModal() {
             {/* Target Amount Input */}
             <div>
               <label className="font-label-md text-label-md text-on-surface block mb-2" htmlFor="target-amount">{GOALS_STRINGS.LABEL_TARGET}</label>
-              <div className="relative">
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 font-currency text-currency text-on-surface-variant">₱</span>
-                <input
-                  {...register("targetAmount", {
-                    setValueAs: (v) => {
-                      if (v === "") return undefined;
-                      const n = Number(v);
-                      return isNaN(n) ? undefined : n;
-                    },
-                  })}
-                  className={cn(
-                    "w-full pl-10 pr-4 py-3 bg-surface-bright border rounded-lg focus:outline-none focus:ring-1 text-body-base font-body-base text-on-surface transition-all placeholder:text-on-surface-variant/60",
-                    errors.targetAmount ? "border-error focus:border-error focus:ring-error/50" : "border-outline-variant focus:border-primary focus:ring-primary/50"
-                  )}
-                  id="target-amount"
-                  placeholder={GOALS_STRINGS.PLACEHOLDER_TARGET}
-                  type="number"
-                  step="any"
-                />
-              </div>
+              <FieldInput
+                {...register("targetAmount", {
+                  setValueAs: (v) => {
+                    if (v === "") return undefined;
+                    const n = Number(v);
+                    return isNaN(n) ? undefined : n;
+                  },
+                })}
+                surface="bright"
+                state={errors.targetAmount ? "error" : "default"}
+                startAdornment={<span className="font-currency text-currency text-on-surface-variant">₱</span>}
+                className="pr-4 py-3 text-body-base font-body-base"
+                id="target-amount"
+                placeholder={GOALS_STRINGS.PLACEHOLDER_TARGET}
+                type="number"
+                step="any"
+              />
               {errors.targetAmount && <p className="text-error text-xs mt-1">{errors.targetAmount.message}</p>}
             </div>
 
@@ -231,26 +229,23 @@ export function CreateGoalModal() {
                   <label className="font-label-md text-label-md text-on-surface" htmlFor="initial-deposit">{GOALS_STRINGS.LABEL_DEPOSIT}</label>
                   <span className="font-label-xs text-label-xs text-on-surface-variant">{GOALS_STRINGS.LABEL_OPTIONAL}</span>
                 </div>
-                <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 font-currency text-currency text-on-surface-variant">₱</span>
-                  <input
-                    {...register("initialDeposit", {
-                      setValueAs: (v) => {
-                        if (v === "") return undefined;
-                        const n = Number(v);
-                        return isNaN(n) ? undefined : n;
-                      },
-                    })}
-                    className={cn(
-                      "w-full pl-10 pr-4 py-3 bg-surface-bright border rounded-lg focus:outline-none focus:ring-1 text-body-base font-body-base text-on-surface transition-all placeholder:text-on-surface-variant/60",
-                      errors.initialDeposit ? "border-error focus:border-error focus:ring-error/50" : "border-outline-variant focus:border-primary focus:ring-primary/50"
-                    )}
-                    id="initial-deposit"
-                    placeholder={GOALS_STRINGS.PLACEHOLDER_TARGET}
-                    type="number"
-                    step="any"
-                  />
-                </div>
+                <FieldInput
+                  {...register("initialDeposit", {
+                    setValueAs: (v) => {
+                      if (v === "") return undefined;
+                      const n = Number(v);
+                      return isNaN(n) ? undefined : n;
+                    },
+                  })}
+                  surface="bright"
+                  state={errors.initialDeposit ? "error" : "default"}
+                  startAdornment={<span className="font-currency text-currency text-on-surface-variant">₱</span>}
+                  className="pr-4 py-3 text-body-base font-body-base"
+                  id="initial-deposit"
+                  placeholder={GOALS_STRINGS.PLACEHOLDER_TARGET}
+                  type="number"
+                  step="any"
+                />
                 {errors.initialDeposit && <p className="text-error text-xs mt-1">{errors.initialDeposit.message}</p>}
               </div>
             )}
@@ -258,19 +253,16 @@ export function CreateGoalModal() {
             {/* Deadline Date Picker */}
             <div>
               <label className="font-label-md text-label-md text-on-surface block mb-2" htmlFor="deadline-date">{GOALS_STRINGS.LABEL_DEADLINE}</label>
-              <div className="relative">
-                <Calendar className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant" />
-                <input
-                  {...register("deadline")}
-                  className={cn(
-                    "w-full pl-12 pr-4 py-3 bg-surface-bright border rounded-lg focus:outline-none focus:ring-1 text-body-base font-body-base text-on-surface transition-all appearance-none",
-                    errors.deadline ? "border-error focus:border-error focus:ring-error/50" : "border-outline-variant focus:border-primary focus:ring-primary/50"
-                  )}
-                  id="deadline-date"
-                  type="date"
-                  min={isEditMode ? undefined : new Date().toLocaleDateString("en-CA")}
-                />
-              </div>
+              <FieldInput
+                {...register("deadline")}
+                surface="bright"
+                state={errors.deadline ? "error" : "default"}
+                startAdornment={<Calendar className="w-5 h-5 text-on-surface-variant" />}
+                className="pl-12 pr-4 py-3 text-body-base font-body-base appearance-none"
+                id="deadline-date"
+                type="date"
+                min={isEditMode ? undefined : new Date().toLocaleDateString("en-CA")}
+              />
               {errors.deadline && <p className="text-error text-xs mt-1">{errors.deadline.message}</p>}
             </div>
 
@@ -280,11 +272,13 @@ export function CreateGoalModal() {
         </div>
 
         <div className="px-6 py-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-4 bg-surface-bright border-t border-outline-variant/40 flex flex-col gap-2 shrink-0 mt-auto">
-          <button
+          <Button
             form="create-goal-form"
             type="submit"
+            variant="primary"
+            size="touch"
             disabled={isSubmitting}
-            className="w-full min-h-11 py-3 px-4 bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md rounded-xl transition-colors flex items-center justify-center shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full py-3 shadow-sm"
           >
             {isSubmitting
               ? isEditMode
@@ -293,15 +287,17 @@ export function CreateGoalModal() {
               : isEditMode
                 ? GOALS_STRINGS.BTN_SUBMIT_EDIT
                 : GOALS_STRINGS.BTN_SUBMIT}
-          </button>
-          <button
+          </Button>
+          <Button
             onClick={handleClose}
             disabled={isSubmitting}
-            className="w-full min-h-11 py-2 px-4 text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-colors text-center bg-transparent border-none disabled:opacity-50"
+            variant="ghost"
+            size="touch"
+            className="w-full text-on-surface-variant hover:text-on-surface"
             type="button"
           >
             {GOALS_STRINGS.BTN_CANCEL}
-          </button>
+          </Button>
         </div>
       </DialogContent>
     </Dialog>

@@ -192,10 +192,10 @@ export function ChatMessage({ role, content }: ChatMessageProps) {
           <div
             className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
               verdictData.verdict === "safe"
-                ? "bg-green-100 text-green-700"
+                ? "bg-primary-fixed text-on-primary-fixed"
                 : verdictData.verdict === "caution"
-                  ? "bg-amber-100 text-amber-700"
-                  : "bg-red-100 text-red-700"
+                  ? "bg-tertiary-fixed text-on-tertiary-fixed"
+                  : "bg-error-container text-on-error-container"
             }`}
           >
             <span className="material-symbols-outlined text-[20px]" aria-hidden="true">

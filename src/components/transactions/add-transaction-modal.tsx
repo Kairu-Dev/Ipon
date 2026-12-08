@@ -10,6 +10,10 @@ import { transactionSchema, TransactionInput } from "@/lib/validation";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, PAYMENT_METHODS } from "@/constants/transactions";
 import { ICON_MAP, CATEGORY_ICON_OPTIONS, IconKey } from "@/constants/icons";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { FieldInput } from "@/components/ui/field-input";
+import { FieldSelect } from "@/components/ui/field-select";
+import { StatusPill } from "@/components/ui/status-pill";
 import { cn } from "@/lib/utils";
 import { TRANSACTIONS_STRINGS as t } from "@/locale/transactions";
 import { IMPORT_STRINGS as im } from "@/locale/import";
@@ -839,7 +843,7 @@ export function AddTransactionModal() {
                   {receiptPrefillNotice && (
                     <p
                       role="status"
-                      className="font-body-sm text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-2.5"
+                      className="font-body-sm text-xs text-on-tertiary-fixed bg-tertiary-fixed border border-tertiary/35 rounded-lg p-2.5"
                     >
                       {receiptPrefillNotice}
                     </p>
@@ -892,7 +896,7 @@ export function AddTransactionModal() {
                     <label htmlFor="transfer-amount" className="font-label-md text-on-surface">
                       {t.LABEL_AMOUNT} (₱)
                     </label>
-                    <input
+                    <FieldInput
                       id="transfer-amount"
                       type="number"
                       inputMode="decimal"
@@ -901,7 +905,7 @@ export function AddTransactionModal() {
                       value={transferAmount}
                       onChange={(e) => setTransferAmount(e.target.value)}
                       placeholder="0.00"
-                      className="w-full min-h-11 px-3 py-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-currency text-lg text-on-surface tabular-nums"
+                      className="font-currency text-lg tabular-nums"
                     />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -909,62 +913,60 @@ export function AddTransactionModal() {
                       <label htmlFor="transfer-from" className="font-label-md text-on-surface">
                         {t.LABEL_FROM_WALLET}
                       </label>
-                      <select
+                      <FieldSelect
                         id="transfer-from"
                         value={transferFrom}
                         onChange={(e) => setTransferFrom(e.target.value)}
-                        className="w-full min-h-11 px-3 py-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-on-surface"
                       >
                         {paymentMethods.map((pm) => (
                           <option key={pm} value={pm}>{pm}</option>
                         ))}
-                      </select>
+                      </FieldSelect>
                     </div>
                     <div className="space-y-1">
                       <label htmlFor="transfer-to" className="font-label-md text-on-surface">
                         {t.LABEL_TO_WALLET}
                       </label>
-                      <select
+                      <FieldSelect
                         id="transfer-to"
                         value={transferTo}
                         onChange={(e) => setTransferTo(e.target.value)}
-                        className="w-full min-h-11 px-3 py-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-on-surface"
                       >
                         {paymentMethods.map((pm) => (
                           <option key={pm} value={pm}>{pm}</option>
                         ))}
-                      </select>
+                      </FieldSelect>
                     </div>
                   </div>
                   <div className="space-y-1">
                     <label htmlFor="transfer-date" className="font-label-md text-on-surface">
                       {t.LABEL_DATE}
                     </label>
-                    <input
+                    <FieldInput
                       id="transfer-date"
                       type="date"
                       max={today}
                       value={transferDate}
                       onChange={(e) => setTransferDate(e.target.value)}
-                      className="w-full min-h-11 px-3 py-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-on-surface"
                     />
                   </div>
                   <div className="space-y-1">
                     <label htmlFor="transfer-note" className="font-label-md text-on-surface">
                       {t.LABEL_NOTE}
                     </label>
-                    <input
+                    <FieldInput
                       id="transfer-note"
                       type="text"
                       maxLength={150}
                       value={transferNote}
                       onChange={(e) => setTransferNote(e.target.value)}
                       placeholder="e.g. Cash-in to GCash"
-                      className="w-full min-h-11 px-3 py-2.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-on-surface"
                     />
                   </div>
-                  <button
+                  <Button
                     type="button"
+                    variant="primary"
+                    size="touch"
                     disabled={isSubmittingTransfer}
                     onClick={async () => {
                       setTransferError(null);
@@ -993,10 +995,10 @@ export function AddTransactionModal() {
                         setIsSubmittingTransfer(false);
                       }
                     }}
-                    className="w-full min-h-11 py-3.5 bg-primary text-on-primary rounded-xl font-label-md shadow-sm hover:bg-primary-container transition-colors disabled:opacity-50"
+                    className="w-full py-3.5 shadow-sm"
                   >
                     {isSubmittingTransfer ? t.BTN_SAVING : t.BTN_SAVE_TRANSFER}
-                  </button>
+                  </Button>
                 </div>
               ) : (
                 <>
@@ -1042,7 +1044,7 @@ export function AddTransactionModal() {
                         <label htmlFor="foreign-currency-select" className="font-label-xs text-on-surface-variant block mb-1">
                           {t.LABEL_FOREIGN_CURRENCY}
                         </label>
-                        <select
+                        <FieldSelect
                           id="foreign-currency-select"
                           aria-label={t.LABEL_FOREIGN_CURRENCY}
                           value={foreignCurrency}
@@ -1058,20 +1060,20 @@ export function AddTransactionModal() {
                               });
                             }
                           }}
-                          className="w-full min-h-11 px-2.5 py-2 bg-surface-container-lowest border border-outline-variant rounded-lg font-label-md text-on-surface"
+                          className="font-label-md px-2.5"
                         >
                           {FOREIGN_CURRENCIES.map((code) => (
                             <option key={code} value={code}>
                               {code}
                             </option>
                           ))}
-                        </select>
+                        </FieldSelect>
                       </div>
                       <div className="col-span-2">
                         <label htmlFor="foreign-amount-input" className="font-label-xs text-on-surface-variant block mb-1">
                           {t.LABEL_FOREIGN_AMOUNT}
                         </label>
-                        <input
+                        <FieldInput
                           id="foreign-amount-input"
                           aria-label={t.LABEL_FOREIGN_AMOUNT}
                           type="number"
@@ -1080,7 +1082,6 @@ export function AddTransactionModal() {
                           value={foreignAmount}
                           onChange={(e) => handleForeignAmountChange(e.target.value)}
                           placeholder="e.g. 50"
-                          className="w-full min-h-11 px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-on-surface"
                         />
                       </div>
                     </div>
@@ -1100,7 +1101,7 @@ export function AddTransactionModal() {
                         )}
                       </div>
                     ) : (
-                      <p role="status" className="font-body-sm text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
+                      <p role="status" className="font-body-sm text-xs text-on-tertiary-fixed bg-tertiary-fixed border border-tertiary/35 rounded-lg p-2.5">
                         {t.CONVERTER_OFFLINE_MSG}
                       </p>
                     )}
@@ -1110,7 +1111,7 @@ export function AddTransactionModal() {
                         <label htmlFor="custom-rate-input" className="font-label-xs text-on-surface-variant block mb-1">
                           {t.LABEL_CUSTOM_RATE.replace("{code}", foreignCurrency)}
                         </label>
-                        <input
+                        <FieldInput
                           id="custom-rate-input"
                           aria-label={t.LABEL_CUSTOM_RATE.replace("{code}", foreignCurrency)}
                           type="number"
@@ -1119,7 +1120,6 @@ export function AddTransactionModal() {
                           value={customRateOverride}
                           onChange={(e) => handleCustomRateChange(e.target.value)}
                           placeholder="e.g. 58.50"
-                          className="w-full min-h-11 px-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-on-surface"
                         />
                       </div>
                     )}
@@ -1132,19 +1132,17 @@ export function AddTransactionModal() {
                 <div className="flex items-center justify-between">
                   <label htmlFor="tx-title-input" className="font-label-md text-on-surface">{t.LABEL_TITLE}</label>
                   {receiptUncertainFields.includes("title") && (
-                    <span className="font-label-xs text-xs text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">
+                    <StatusPill tone="warning" size="xs">
                       {im.FIELD_UNCERTAIN_HINT}
-                    </span>
+                    </StatusPill>
                   )}
                 </div>
-                <input
+                <FieldInput
                   id="tx-title-input"
                   {...register("title")}
                   className={cn(
-                    "w-full min-h-11 px-3 py-2.5 bg-surface-container-lowest border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all",
-                    receiptUncertainFields.includes("title")
-                      ? "border-warning bg-tertiary-fixed/25"
-                      : "border-outline-variant"
+                    receiptUncertainFields.includes("title") &&
+                      "border-tertiary bg-tertiary-fixed/25"
                   )}
                   type="text"
                   placeholder={type === "expense" ? t.PLACEHOLDER_TITLE_EXPENSE : t.PLACEHOLDER_TITLE_INCOME}
@@ -1158,9 +1156,9 @@ export function AddTransactionModal() {
                   <div className="flex items-center gap-2">
                     <label className="font-label-md text-on-surface">{t.LABEL_CATEGORY}</label>
                     {receiptUncertainFields.includes("category") && (
-                      <span className="font-label-xs text-xs text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">
+                      <StatusPill tone="warning" size="xs">
                         {im.FIELD_UNCERTAIN_HINT}
-                      </span>
+                      </StatusPill>
                     )}
                   </div>
                   {trimmedNote.length > 5 && aiSuggestion && aiSuggestion !== category && (
@@ -1211,13 +1209,12 @@ export function AddTransactionModal() {
 
                 {isAddingCategory && (
                   <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant/50 space-y-3">
-                    <input
+                    <FieldInput
                       type="text"
                       value={newCategoryName}
                       onChange={(e) => setNewCategoryName(e.target.value)}
                       placeholder={t.INLINE_CATEGORY_NAME_PLACEHOLDER}
                       maxLength={50}
-                      className="w-full min-h-11 px-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-on-surface"
                     />
                     <div className="flex flex-wrap gap-1.5">
                       {CATEGORY_ICON_OPTIONS.slice(0, 12).map((opt) => {
@@ -1277,9 +1274,9 @@ export function AddTransactionModal() {
                         {t.LABEL_PAYMENT_METHOD}
                       </label>
                       {receiptUncertainFields.includes("paymentMethod") && (
-                        <span className="font-label-xs text-[11px] text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded-full">
+                        <StatusPill tone="warning" size="xs" className="text-[11px] px-1.5">
                           {im.FIELD_UNCERTAIN_HINT}
-                        </span>
+                        </StatusPill>
                       )}
                     </div>
                     <button
@@ -1319,21 +1316,20 @@ export function AddTransactionModal() {
                       )}
                     </div>
                   ) : (
-                    <select
+                    <FieldSelect
                       id="paymentMethod"
                       {...register("paymentMethod")}
                       className={cn(
-                        "w-full min-h-11 px-3 py-2.5 bg-surface-container-lowest border rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface appearance-none",
-                        receiptUncertainFields.includes("paymentMethod")
-                          ? "border-warning bg-tertiary-fixed/25"
-                          : "border-outline-variant"
+                        "rounded-xl appearance-none",
+                        receiptUncertainFields.includes("paymentMethod") &&
+                          "border-tertiary bg-tertiary-fixed/25"
                       )}
                     >
                       <option value="" disabled>{t.PLACEHOLDER_SELECT}</option>
                       {paymentMethods.map((pm) => (
                         <option key={pm} value={pm}>{pm}</option>
                       ))}
-                    </select>
+                    </FieldSelect>
                   )}
                   {errors.paymentMethod && (
                     <span className="text-error font-body-sm block">{errors.paymentMethod.message}</span>
@@ -1344,20 +1340,19 @@ export function AddTransactionModal() {
                   <div className="flex items-center justify-between">
                     <label className="font-label-md text-on-surface">{t.LABEL_DATE}</label>
                     {receiptUncertainFields.includes("date") && (
-                      <span className="font-label-xs text-[11px] text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded-full">
+                      <StatusPill tone="warning" size="xs" className="text-[11px] px-1.5">
                         {im.FIELD_UNCERTAIN_HINT}
-                      </span>
+                      </StatusPill>
                     )}
                   </div>
-                  <input
+                  <FieldInput
                     {...register("date")}
                     type="date"
                     max={today}
                     className={cn(
-                      "w-full min-h-11 px-3 py-2.5 bg-surface-container-lowest border rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-sm text-on-surface transition-all",
-                      receiptUncertainFields.includes("date")
-                        ? "border-warning bg-tertiary-fixed/25"
-                        : "border-outline-variant"
+                      "rounded-xl",
+                      receiptUncertainFields.includes("date") &&
+                        "border-tertiary bg-tertiary-fixed/25"
                     )}
                   />
                   {errors.date && <span className="text-error font-body-sm block">{errors.date.message}</span>}
@@ -1389,10 +1384,12 @@ export function AddTransactionModal() {
 
             {!isTransferMode && (
               <div className="p-4 sm:p-6 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-6 border-t border-outline-variant/50 bg-surface-container-lowest rounded-b-2xl mt-auto">
-                <button
+                <Button
                   type="submit"
+                  variant="primary"
+                  size="touch"
                   disabled={isSubmitting}
-                  className="w-full min-h-11 py-3.5 bg-primary text-on-primary rounded-xl font-label-md shadow-sm hover:bg-primary-container transition-colors flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none"
+                  className="w-full py-3.5 shadow-sm"
                 >
                   <span className="material-symbols-outlined text-[20px]">check_circle</span>
                   {isSubmitting
@@ -1400,7 +1397,7 @@ export function AddTransactionModal() {
                     : isEditMode
                       ? t.BTN_SAVE_EDIT
                       : t.BTN_SAVE}
-                </button>
+                </Button>
               </div>
             )}
           </form>

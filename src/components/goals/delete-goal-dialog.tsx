@@ -79,8 +79,8 @@ export function DeleteGoalDialog() {
           </p>
 
           {goal && goal.savedAmount > 0 && (
-            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 flex items-start gap-2.5">
-              <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <div className="p-3.5 rounded-xl bg-tertiary-fixed border border-tertiary/35 text-on-tertiary-fixed flex items-start gap-2.5">
+              <AlertTriangle className="w-5 h-5 text-tertiary shrink-0 mt-0.5" />
               <p className="font-body-sm text-xs">
                 {t.DELETE_SAVINGS_WARNING.replace(
                   "{amount}",

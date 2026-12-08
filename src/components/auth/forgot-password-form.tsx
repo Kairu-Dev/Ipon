@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Link from "next/link";
 import { PasswordChecklist } from "@/components/auth/password-checklist";
+import { FieldInput } from "@/components/ui/field-input";
 import { AUTH_STRINGS } from "@/locale/auth";
 
 export function ForgotPasswordForm() {
@@ -148,28 +149,21 @@ export function ForgotPasswordForm() {
             <label className="font-label-md text-label-md text-on-surface" htmlFor="email">
               {AUTH_STRINGS.LABEL_EMAIL}
             </label>
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-outline">
-                <span className="material-symbols-outlined text-xl" aria-hidden="true">mail</span>
-              </div>
-              <input
-                className={`w-full pl-10 pr-4 py-2.5 bg-surface-container-lowest border rounded outline-none transition-all font-body-base text-body-base text-on-surface placeholder:text-outline-variant ${
-                  fieldErrors.email
-                    ? "border-error focus:border-error focus:ring-1 focus:ring-error"
-                    : "border-outline-variant focus:border-primary focus:ring-1 focus:ring-primary"
-                }`}
-                id="email"
-                name="email"
-                placeholder="e.g. juan.delacruz@example.com"
-                type="email"
-                value={email}
-                required
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
-                }}
-              />
-            </div>
+            <FieldInput
+              id="email"
+              name="email"
+              placeholder="e.g. juan.delacruz@example.com"
+              type="email"
+              value={email}
+              required
+              state={fieldErrors.email ? "error" : "default"}
+              startAdornment={<span className="material-symbols-outlined text-xl" aria-hidden="true">mail</span>}
+              className="rounded font-body-base text-body-base py-2.5"
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+              }}
+            />
             {fieldErrors.email && (
               <p className="font-body-sm text-xs text-error mt-1">{fieldErrors.email}</p>
             )}

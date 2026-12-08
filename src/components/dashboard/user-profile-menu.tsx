@@ -43,7 +43,7 @@ export function UserProfileMenu() {
         onClick={() => setIsOpen((prev) => !prev)}
         aria-label="User profile menu"
         aria-expanded={isOpen}
-        className="w-8 h-8 rounded-full overflow-hidden border border-outline-variant/60 hover:ring-2 hover:ring-primary/40 focus:outline-none transition-all flex items-center justify-center bg-primary/10 text-primary font-bold text-xs cursor-pointer"
+        className="w-8 h-8 rounded-full overflow-hidden border border-outline-variant/60 hover:ring-2 hover:ring-primary/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-all flex items-center justify-center bg-primary/10 text-primary font-bold text-xs cursor-pointer"
       >
         {user.imageUrl ? (
           <Image

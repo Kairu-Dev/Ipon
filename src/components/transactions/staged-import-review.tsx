@@ -16,6 +16,7 @@ import {
   extractStatementBalanceSummary,
 } from "@/lib/import/local-document-parser";
 import { Checkbox } from "@/components/ui/checkbox";
+import { StatusPill } from "@/components/ui/status-pill";
 import { formatCurrency } from "@/lib/formatters";
 import {
   loadStatementPresets,
@@ -869,22 +870,22 @@ export function StagedImportReview({
                     className={cn(
                       "w-full min-h-10 px-3 py-1.5 bg-surface-container-lowest border rounded-lg font-body-sm text-sm font-semibold text-on-surface",
                       row.uncertainFields.includes("title")
-                        ? "border-amber-500 bg-amber-50/40"
+                        ? "border-tertiary bg-tertiary-fixed/25"
                         : "border-outline-variant"
                     )}
                   />
                   {(isDup || hasUncertain) && (
                     <div className="flex flex-wrap items-center gap-1.5">
                       {isDup && (
-                        <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 font-label-xs text-[10px] flex items-center gap-1">
+                        <StatusPill tone="warning" size="xs" className="text-[10px]">
                           <AlertTriangle className="w-3 h-3" />
                           {im.BADGE_DUPLICATE}
-                        </span>
+                        </StatusPill>
                       )}
                       {hasUncertain && (
-                        <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-label-xs text-[10px]">
+                        <StatusPill tone="warning" size="xs" className="text-[10px]">
                           {im.BADGE_UNCERTAIN}
-                        </span>
+                        </StatusPill>
                       )}
                     </div>
                   )}
@@ -911,7 +912,7 @@ export function StagedImportReview({
                       className={cn(
                         "w-full min-h-10 px-2.5 py-1.5 bg-surface-container-lowest border rounded-lg font-currency text-sm font-bold text-right text-on-surface tabular-nums",
                         row.uncertainFields.includes("amount")
-                          ? "border-amber-500 bg-amber-50/40"
+                          ? "border-tertiary bg-tertiary-fixed/25"
                           : "border-outline-variant"
                       )}
                     />
@@ -927,7 +928,7 @@ export function StagedImportReview({
                       className={cn(
                         "w-full min-h-10 px-2.5 py-1.5 bg-surface-container-lowest border rounded-lg font-body-sm text-xs font-semibold text-on-surface tabular-nums",
                         row.uncertainFields.includes("date")
-                          ? "border-amber-500 bg-amber-50/40"
+                          ? "border-tertiary bg-tertiary-fixed/25"
                           : "border-outline-variant"
                       )}
                     />
@@ -961,7 +962,7 @@ export function StagedImportReview({
                     className={cn(
                       "w-full min-h-10 px-2 py-1.5 bg-surface-container-lowest border rounded-lg font-body-sm text-xs font-semibold text-on-surface",
                       row.uncertainFields.includes("category")
-                        ? "border-amber-500 bg-amber-50/40"
+                        ? "border-tertiary bg-tertiary-fixed/25"
                         : "border-outline-variant"
                     )}
                   >
@@ -982,7 +983,7 @@ export function StagedImportReview({
                     className={cn(
                       "w-full min-h-10 px-2 py-1.5 bg-surface-container-lowest border rounded-lg font-body-sm text-xs font-semibold text-on-surface",
                       row.uncertainFields.includes("paymentMethod")
-                        ? "border-amber-500 bg-amber-50/40"
+                        ? "border-tertiary bg-tertiary-fixed/25"
                         : "border-outline-variant"
                     )}
                   >

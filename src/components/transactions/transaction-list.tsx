@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { SurfaceCard } from "@/components/ui/surface-card";
 import { cn } from "@/lib/utils";
 import {
   Search,
@@ -367,7 +368,7 @@ export function TransactionList() {
       )}
 
       {/* Notion-Style Database View Container */}
-      <div className="bg-surface-container-lowest rounded-xl border border-outline-variant/60 shadow-2xs overflow-hidden">
+      <SurfaceCard padding="none" radius="xl" className="shadow-2xs overflow-hidden">
         {/* Top Database View Bar: View Tabs (All | Income | Expense) + Search + Filter Toggle */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3 sm:px-4 py-2.5 border-b border-outline-variant/40 bg-surface-container-lowest">
           {/* Notion View Tabs */}
@@ -446,7 +447,7 @@ export function TransactionList() {
             {/* Category Pill Filter */}
             <div
               className={cn(
-                "inline-flex items-center gap-1.5 min-h-9 sm:min-h-8 h-9 sm:h-8 px-2.5 rounded-md border text-xs transition-colors flex-1 sm:flex-initial min-w-[138px]",
+                "inline-flex items-center gap-1.5 min-h-9 sm:min-h-8 h-9 sm:h-8 px-2.5 rounded-md border text-xs transition-colors flex-1 sm:flex-initial min-w-[138px] focus-within:ring-2 focus-within:ring-primary/30 focus-within:border-primary",
                 categoryFilter !== "All Categories"
                   ? "bg-primary/10 border-primary/30 text-primary font-medium"
                   : "bg-surface-container-lowest border-outline-variant/60 text-on-surface-variant hover:border-outline-variant"
@@ -457,7 +458,7 @@ export function TransactionList() {
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
                 aria-label="Category filter"
-                className="w-full bg-transparent font-label-xs text-xs outline-none cursor-pointer pr-1 text-current"
+                className="w-full bg-transparent font-label-xs text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded cursor-pointer pr-1 text-current"
               >
                 <option value="All Categories">All Categories</option>
                 {displayedCategories.map((c) => (
@@ -471,7 +472,7 @@ export function TransactionList() {
             {/* Wallet Pill Filter */}
             <div
               className={cn(
-                "inline-flex items-center gap-1.5 min-h-9 sm:min-h-8 h-9 sm:h-8 px-2.5 rounded-md border text-xs transition-colors flex-1 sm:flex-initial min-w-[130px]",
+                "inline-flex items-center gap-1.5 min-h-9 sm:min-h-8 h-9 sm:h-8 px-2.5 rounded-md border text-xs transition-colors flex-1 sm:flex-initial min-w-[130px] focus-within:ring-2 focus-within:ring-primary/30 focus-within:border-primary",
                 paymentMethodFilter !== "All Wallets"
                   ? "bg-primary/10 border-primary/30 text-primary font-medium"
                   : "bg-surface-container-lowest border-outline-variant/60 text-on-surface-variant hover:border-outline-variant"
@@ -482,7 +483,7 @@ export function TransactionList() {
                 value={paymentMethodFilter}
                 onChange={(e) => setPaymentMethodFilter(e.target.value)}
                 aria-label="Payment method filter"
-                className="w-full bg-transparent font-label-xs text-xs outline-none cursor-pointer pr-1 text-current"
+                className="w-full bg-transparent font-label-xs text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded cursor-pointer pr-1 text-current"
               >
                 <option value="All Wallets">{t.ALL_PAYMENT_METHODS}</option>
                 {displayedWallets.map((pm) => (
@@ -496,7 +497,7 @@ export function TransactionList() {
             {/* From Date Pill */}
             <div
               className={cn(
-                "inline-flex items-center gap-1.5 min-h-9 sm:min-h-8 h-9 sm:h-8 px-2.5 rounded-md border text-xs transition-colors flex-1 sm:flex-initial min-w-[148px]",
+                "inline-flex items-center gap-1.5 min-h-9 sm:min-h-8 h-9 sm:h-8 px-2.5 rounded-md border text-xs transition-colors flex-1 sm:flex-initial min-w-[148px] focus-within:ring-2 focus-within:ring-primary/30 focus-within:border-primary",
                 startDate
                   ? "bg-primary/10 border-primary/30 text-primary font-medium"
                   : "bg-surface-container-lowest border-outline-variant/60 text-on-surface-variant"
@@ -509,14 +510,14 @@ export function TransactionList() {
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
                 aria-label={t.LABEL_START_DATE}
-                className="w-full min-w-0 bg-transparent font-label-xs text-xs outline-none cursor-pointer text-current"
+                className="w-full min-w-0 bg-transparent font-label-xs text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded cursor-pointer text-current"
               />
             </div>
 
             {/* To Date Pill */}
             <div
               className={cn(
-                "inline-flex items-center gap-1.5 min-h-9 sm:min-h-8 h-9 sm:h-8 px-2.5 rounded-md border text-xs transition-colors flex-1 sm:flex-initial min-w-[148px]",
+                "inline-flex items-center gap-1.5 min-h-9 sm:min-h-8 h-9 sm:h-8 px-2.5 rounded-md border text-xs transition-colors flex-1 sm:flex-initial min-w-[148px] focus-within:ring-2 focus-within:ring-primary/30 focus-within:border-primary",
                 endDate
                   ? "bg-primary/10 border-primary/30 text-primary font-medium"
                   : "bg-surface-container-lowest border-outline-variant/60 text-on-surface-variant"
@@ -529,14 +530,14 @@ export function TransactionList() {
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
                 aria-label={t.LABEL_END_DATE}
-                className="w-full min-w-0 bg-transparent font-label-xs text-xs outline-none cursor-pointer text-current"
+                className="w-full min-w-0 bg-transparent font-label-xs text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded cursor-pointer text-current"
               />
             </div>
 
             {/* Sort Pill */}
             <div
               className={cn(
-                "inline-flex items-center gap-1.5 min-h-9 sm:min-h-8 h-9 sm:h-8 px-2.5 rounded-md border text-xs transition-colors flex-1 sm:flex-initial min-w-[140px]",
+                "inline-flex items-center gap-1.5 min-h-9 sm:min-h-8 h-9 sm:h-8 px-2.5 rounded-md border text-xs transition-colors flex-1 sm:flex-initial min-w-[140px] focus-within:ring-2 focus-within:ring-primary/30 focus-within:border-primary",
                 sortBy !== "date_desc"
                   ? "bg-primary/10 border-primary/30 text-primary font-medium"
                   : "bg-surface-container-lowest border-outline-variant/60 text-on-surface-variant"
@@ -547,7 +548,7 @@ export function TransactionList() {
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortOption)}
                 aria-label={t.LABEL_SORT_BY}
-                className="w-full bg-transparent font-label-xs text-xs outline-none cursor-pointer pr-1 text-current"
+                className="w-full bg-transparent font-label-xs text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded cursor-pointer pr-1 text-current"
               >
                 <option value="date_desc">{t.SORT_DATE_DESC}</option>
                 <option value="date_asc">{t.SORT_DATE_ASC}</option>
@@ -689,7 +690,7 @@ export function TransactionList() {
             )}
           </div>
         )}
-      </div>
+      </SurfaceCard>
     </div>
   );
 }

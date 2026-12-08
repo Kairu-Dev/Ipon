@@ -329,14 +329,14 @@ function PdfPageView({
                 onClick={() => onSelectLine(index)}
                 className={cn(
                   "absolute rounded-[3px] transition-colors cursor-pointer",
-                  state === "inspected" && "bg-emerald-500/20 ring-2 ring-emerald-600",
+                  state === "inspected" && "bg-primary/20 ring-2 ring-primary",
                   state === "imported" &&
-                    "bg-emerald-500/15 ring-1 ring-emerald-500/40 hover:bg-emerald-500/25 hover:ring-emerald-600/70",
+                    "bg-primary/15 ring-1 ring-primary/40 hover:bg-primary/25 hover:ring-primary/70",
                   state === "selected" && "bg-primary/10 ring-2 ring-primary",
-                  state === "rule-match" && "bg-amber-400/25 ring-1 ring-amber-500/70",
+                  state === "rule-match" && "bg-tertiary-fixed/35 ring-1 ring-tertiary/70",
                   state === "unrecorded" &&
-                    "ring-1 ring-dashed ring-amber-500/45 hover:bg-primary/10 hover:ring-primary/60",
-                  state === "header" && "hover:bg-slate-500/10 hover:ring-1 hover:ring-slate-400"
+                    "ring-1 ring-dashed ring-tertiary/55 hover:bg-primary/10 hover:ring-primary/60",
+                  state === "header" && "hover:bg-surface-container/40 hover:ring-1 hover:ring-outline-variant"
                 )}
                 style={{
                   left: rect.left,

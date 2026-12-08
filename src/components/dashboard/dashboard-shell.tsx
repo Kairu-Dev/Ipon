@@ -638,7 +638,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         <div
           role="status"
           data-testid="background-import-pill"
-          className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:bottom-6 left-4 right-18 md:left-auto md:right-8 z-50 flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-inverse-surface text-inverse-on-surface shadow-2xl border border-white/10 md:min-w-[290px] md:max-w-sm animate-in fade-in slide-in-from-bottom-3 duration-150"
+          className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:bottom-6 left-4 right-18 md:left-auto md:right-8 z-50 flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-inverse-surface text-inverse-on-surface shadow-2xl border border-outline-variant/20 md:min-w-[290px] md:max-w-sm animate-in fade-in slide-in-from-bottom-3 duration-150"
         >
           <div className="flex items-center gap-3 min-w-0 flex-1">
             {backgroundImportTask.status === "importing" ? (

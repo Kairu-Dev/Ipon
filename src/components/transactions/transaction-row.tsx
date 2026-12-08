@@ -8,6 +8,7 @@ import { TRANSACTIONS_STRINGS as t } from "@/locale/transactions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { StatusPill } from "@/components/ui/status-pill";
 import { cn } from "@/lib/utils";
 
 /** All categories merged so we can look up icon metadata by value. */
@@ -102,12 +103,13 @@ export function TransactionRow({
               {transaction.title}
             </span>
             {entryKindLabel && (
-              <Badge
-                variant="outline"
-                className="h-5 px-1.5 rounded-md bg-tertiary-fixed/40 text-on-tertiary-fixed border-outline-variant/40 font-label-xs text-[10px] shrink-0"
+              <StatusPill
+                tone="warning"
+                size="xs"
+                className="h-5 px-1.5 rounded-md text-[10px] shrink-0"
               >
                 {entryKindLabel}
-              </Badge>
+              </StatusPill>
             )}
 
             {/* Mobile-only inline amount for compact single-screen view */}

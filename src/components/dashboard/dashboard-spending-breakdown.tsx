@@ -13,6 +13,8 @@ import { formatCurrency } from "@/lib/formatters";
 import { ICON_MAP } from "@/constants/icons";
 import { MoreHorizontal } from "lucide-react";
 import { InfoTooltip } from "@/components/ui/info-tooltip";
+import { SurfaceCard } from "@/components/ui/surface-card";
+import { buttonVariants } from "@/components/ui/button";
 import { dashboardLocale } from "@/locale/dashboard";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -38,7 +40,7 @@ export function DashboardSpendingBreakdown() {
 
   if (budgets === undefined || spentMap === undefined) {
     return (
-      <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-5 sm:p-6 shadow-xs animate-pulse h-64" />
+      <SurfaceCard elevation="raised" className="p-5 sm:p-6 animate-pulse h-64" />
     );
   }
 
@@ -51,7 +53,7 @@ export function DashboardSpendingBreakdown() {
 
   if (allCategories.length === 0) {
     return (
-      <section className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-5 sm:p-6 shadow-xs">
+      <SurfaceCard elevation="raised" className="p-5 sm:p-6">
         <h2 className="font-h3 text-h3 text-on-surface mb-4">
           {dashboardLocale.spendingPulse.title}
         </h2>
@@ -61,12 +63,12 @@ export function DashboardSpendingBreakdown() {
           </p>
           <Link
             href="/dashboard/budget"
-            className="min-h-11 px-5 rounded-xl bg-primary text-on-primary inline-flex items-center font-label-md hover:opacity-90 transition-opacity"
+            className={buttonVariants({ variant: "primary", size: "touch" })}
           >
             Create Budget
           </Link>
         </div>
-      </section>
+      </SurfaceCard>
     );
   }
 
@@ -93,7 +95,7 @@ export function DashboardSpendingBreakdown() {
       : sortedItems;
 
   return (
-    <section className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
+    <SurfaceCard elevation="raised" className="p-5 sm:p-6 space-y-5">
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-h3 text-h3 text-on-surface">
           {dashboardLocale.spendingPulse.title}
@@ -203,6 +205,6 @@ export function DashboardSpendingBreakdown() {
           </span>
         </button>
       )}
-    </section>
+    </SurfaceCard>
   );
 }
