@@ -5,7 +5,7 @@ import { usePaginatedQuery, useQuery, useMutation } from "convex/react";
 import { api } from "@convex/_generated/api";
 import { Doc, Id } from "@convex/_generated/dataModel";
 import { EmptyTransactionState } from "./empty-transaction-state";
-import { TransactionRow } from "./transaction-row";
+import { TransactionRow, type InlineTransactionPatch } from "./transaction-row";
 import { groupByDate } from "@/lib/finance";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, PAYMENT_METHODS } from "@/constants/transactions";
 import { useUIStore } from "@/store/ui-store";
@@ -70,6 +70,7 @@ export function TransactionList() {
   const deleteTransaction = useMutation(api.transactions.deleteTransaction);
   const bulkDeleteTransactions = useMutation(api.transactions.bulkDeleteTransactions);
   const addTransaction = useMutation(api.transactions.addTransaction);
+  const updateTransaction = useMutation(api.transactions.updateTransaction);
 
   const customIconMap = useMemo(() => {
     return new Map(userCategories?.map((c) => [c.value, c.icon]) ?? []);
@@ -157,6 +158,39 @@ export function TransactionList() {
     }
     return [...PAYMENT_METHODS];
   }, [userPaymentMethods]);
+
+  const categoryOptionsByType = useMemo(() => {
+    const expenseList =
+      userCategories && userCategories.length > 0
+        ? userCategories.filter((c) => c.type === "expense").map((c) => c.value)
+        : EXPENSE_CATEGORIES.map((c) => c.value);
+    const incomeList =
+      userCategories && userCategories.length > 0
+        ? userCategories.filter((c) => c.type === "income").map((c) => c.value)
+        : INCOME_CATEGORIES.map((c) => c.value);
+
+    return {
+      expense: Array.from(new Set(expenseList.length > 0 ? expenseList : EXPENSE_CATEGORIES.map((c) => c.value))),
+      income: Array.from(new Set(incomeList.length > 0 ? incomeList : INCOME_CATEGORIES.map((c) => c.value))),
+    };
+  }, [userCategories]);
+
+  const handleInlineUpdate = useCallback(
+    async (tx: Doc<"transactions">, patch: InlineTransactionPatch) => {
+      setActionError(null);
+      await updateTransaction({
+        id: tx._id,
+        type: tx.type,
+        title: patch.title ?? tx.title,
+        amount: patch.amount ?? tx.amount,
+        category: patch.category ?? tx.category,
+        paymentMethod: patch.paymentMethod ?? tx.paymentMethod,
+        date: tx.date,
+        note: tx.note,
+      });
+    },
+    [updateTransaction]
+  );
 
   const handleToggleSelect = useCallback((tx: Doc<"transactions">) => {
     if (tx.goalId) return;
@@ -315,7 +349,7 @@ export function TransactionList() {
       {undoSnapshots && undoSnapshots.length > 0 && (
         <div
           role="status"
-          className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:bottom-6 left-4 right-18 md:left-auto md:right-8 z-50 flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-inverse-surface text-inverse-on-surface shadow-xl border border-white/10 md:max-w-sm animate-in fade-in slide-in-from-bottom-3 duration-150"
+          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:bottom-6 left-3 right-[4.75rem] md:left-auto md:right-8 z-50 min-h-12 flex items-center justify-between gap-2.5 px-3.5 py-2 rounded-2xl bg-inverse-surface text-inverse-on-surface shadow-xl border border-white/10 md:max-w-sm animate-in fade-in slide-in-from-bottom-3 duration-150"
         >
           <span className="font-body-sm text-xs sm:text-sm truncate">
             {undoSnapshots.length === 1
@@ -352,7 +386,7 @@ export function TransactionList() {
       {actionError && (
         <div
           role="alert"
-          className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:bottom-6 left-4 right-18 md:left-auto md:right-8 z-50 flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-error-container border border-error text-on-error-container shadow-xl md:max-w-sm"
+          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:bottom-6 left-3 right-[4.75rem] md:left-auto md:right-8 z-50 min-h-12 flex items-center justify-between gap-2.5 px-3.5 py-2 rounded-2xl bg-error-container border border-error text-on-error-container shadow-xl md:max-w-sm"
         >
           <span className="font-body-sm text-xs sm:text-sm">{actionError}</span>
           <Button
@@ -668,7 +702,10 @@ export function TransactionList() {
                       transaction={tx}
                       customIcon={customIconMap.get(tx.category)}
                       selected={selectedIds.has(tx._id)}
+                      categoryOptions={categoryOptionsByType[tx.type]}
+                      walletOptions={displayedWallets}
                       onToggleSelect={handleToggleSelect}
+                      onInlineUpdate={handleInlineUpdate}
                       onEdit={handleEdit}
                       onDelete={(item) => void handleDelete(item)}
                     />

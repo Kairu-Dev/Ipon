@@ -12,6 +12,7 @@ import {
 } from "@/lib/finance";
 import { InfoTooltip } from "@/components/ui/info-tooltip";
 import { FormulaDrawer } from "@/components/finance/formula-drawer";
+import { PaydayHorizonRing } from "@/components/dashboard/payday-horizon-ring";
 import { AnimatedCurrency } from "@/components/motion/animated-currency";
 import { getTimeOfDayMood, type TimeOfDayMood } from "@/lib/motion";
 import { useTheme } from "@/lib/theme";
@@ -215,47 +216,79 @@ export function DashboardSummary() {
       )}
 
       <div className="relative z-10 p-5 sm:p-6 space-y-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <InfoTooltip
-                content={dashboardLocale.tooltips.safeToSpend}
-                side="bottom"
-                iconClassName={heroTooltipIconClass}
-              >
-                <span
-                  className={`font-label-md text-xs sm:text-sm font-bold uppercase tracking-wider ${secondaryLabelClass}`}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4 sm:gap-5 min-w-0">
+            <PaydayHorizonRing
+              progressPct={cycleProgressPct}
+              daysLeft={daysLeft}
+              timelineLabel={timelineText}
+              daysShortLabel={
+                daysLeft === 1
+                  ? dashboardLocale.summary.horizonRingDayShort
+                  : dashboardLocale.summary.horizonRingDaysShort
+              }
+              isNegative={isNegative}
+            />
+
+            <div className="space-y-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <InfoTooltip
+                  content={dashboardLocale.tooltips.safeToSpend}
+                  side="bottom"
+                  iconClassName={heroTooltipIconClass}
                 >
-                  {dashboardLocale.summary.safeToSpendToday}
-                </span>
-              </InfoTooltip>
-
-              {isNegative && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-error text-on-error px-2.5 py-0.5 text-xs font-bold">
                   <span
-                    className="material-symbols-outlined text-[14px]"
-                    aria-hidden="true"
+                    className={`font-label-md text-xs sm:text-sm font-bold uppercase tracking-wider ${secondaryLabelClass}`}
                   >
-                    warning
+                    {dashboardLocale.summary.safeToSpendToday}
                   </span>
-                  {dashboardLocale.summary.overspentBadge}
-                </span>
-              )}
-            </div>
+                </InfoTooltip>
 
-            <div className="flex flex-wrap items-baseline gap-2.5">
-              <AnimatedCurrency
-                value={safeToSpendPerDay}
-                showDecimals={false}
-                className="font-display text-4xl sm:text-5xl font-extrabold tracking-tight"
-              />
-              <span className={`font-body-sm text-xs ${secondaryLabelClass}`}>
-                {dashboardLocale.summary.safeToSpend}
-              </span>
+                {isNegative && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-error text-on-error px-2.5 py-0.5 text-xs font-bold">
+                    <span
+                      className="material-symbols-outlined text-[14px]"
+                      aria-hidden="true"
+                    >
+                      warning
+                    </span>
+                    {dashboardLocale.summary.overspentBadge}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-baseline gap-2.5">
+                <AnimatedCurrency
+                  value={safeToSpendPerDay}
+                  showDecimals={false}
+                  className="font-display text-4xl sm:text-5xl font-extrabold tracking-tight"
+                />
+                <span className={`font-body-sm text-xs ${secondaryLabelClass}`}>
+                  {dashboardLocale.summary.safeToSpend}
+                </span>
+              </div>
+
+              <div
+                className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs pt-0.5"
+                data-testid="payday-cycle-timeline"
+              >
+                <span className={`font-label-sm font-semibold tabular-nums ${secondaryLabelClass}`}>
+                  {timelineText}
+                </span>
+                <span aria-hidden="true" className={secondaryLabelClass}>
+                  ·
+                </span>
+                <span className={`font-label-xs tabular-nums ${secondaryLabelClass}`}>
+                  {dashboardLocale.summary.daysLeftInCycle.replace(
+                    "{days}",
+                    String(daysLeft)
+                  )}
+                </span>
+              </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 self-start">
             <FormulaDrawer
               triggerLabel={f.TRIGGER_LABEL}
               triggerClassName={
@@ -287,39 +320,6 @@ export function DashboardSummary() {
                   detail: `${walletSummary?.wallets.length ?? 0} active wallet(s)`,
                 },
               ]}
-            />
-          </div>
-        </div>
-
-        <div className="space-y-1.5" data-testid="payday-cycle-timeline">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className={`font-label-sm font-semibold tabular-nums ${secondaryLabelClass}`}>
-              {timelineText}
-            </span>
-            <span className={`font-label-xs tabular-nums ${secondaryLabelClass}`}>
-              {dashboardLocale.summary.daysLeftInCycle.replace(
-                "{days}",
-                String(daysLeft)
-              )}
-            </span>
-          </div>
-          <div
-            className={`h-2 w-full rounded-full overflow-hidden ${
-              isNegative ? "bg-error/20" : "bg-on-primary/20"
-            }`}
-            role="progressbar"
-            aria-valuenow={cycleProgressPct}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label={timelineText}
-          >
-            <div
-              className={`h-full w-full rounded-full origin-left transition-transform duration-200 ease-out motion-reduce:transition-none ${
-                isNegative ? "bg-error" : "bg-on-primary"
-              }`}
-              style={{
-                transform: `scaleX(${Math.max(0.04, cycleProgressPct / 100)})`,
-              }}
             />
           </div>
         </div>

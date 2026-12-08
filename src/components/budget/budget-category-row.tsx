@@ -1,8 +1,5 @@
 "use client";
 
-// src/components/budget/budget-category-row.tsx
-// Compact, tactile Apple-grade budget category pill with live-sliding drag-and-drop grip,
-// directional slide animation when swapped, Up/Down reorder buttons, and 2-tone audio feedback.
 import { useState } from "react";
 import { ICON_MAP } from "@/constants/icons";
 import {
@@ -26,39 +23,23 @@ import {
 import { cn } from "@/lib/utils";
 
 interface BudgetCategoryRowProps {
-  /** The category value string (e.g. "Food & Dining") */
   category: string;
-  /** The icon key matching ICON_MAP (e.g. "utensils") */
   icon: string;
-  /** Custom hex color for this category */
   color?: string;
-  /** Current month spent amount for this category */
   spent: number;
-  /** The editable monthly limit value — empty string means no limit set */
   limitValue: string;
-  /** Optional custom description */
   description?: string;
-  /** Whether this category has a saved budget row (shows remove button) */
   isBudgeted?: boolean;
-  /** Whether this category is currently highlighted on the center radial ring */
   isHighlighted?: boolean;
-  /** Whether this specific card is currently being dragged */
   isBeingDragged?: boolean;
-  /** Direction this card just slid ("up" | "down" | null) for visual displacement feedback */
   slideDirection?: "up" | "down" | null;
-  /** Optional inline validation/error message */
   errorMessage?: string | null;
-  /** Called when the limit input changes */
+  layout?: "table" | "card";
   onLimitChange: (value: string) => void;
-  /** Called when the user commits the limit (blur or Enter) */
   onLimitCommit?: (value: string) => void;
-  /** Called when user picks a new custom color */
   onColorChange?: (hexColor: string) => void;
-  /** Called when the delete button is clicked */
   onDelete?: () => void;
-  /** Hover/focus sync with the centerpiece ring */
   onHoverChange?: (hovering: boolean) => void;
-  /** Drag and drop & keyboard reordering props */
   draggable?: boolean;
   onDragStart?: (e: React.DragEvent<HTMLDivElement>) => void;
   onDragEnter?: (e: React.DragEvent<HTMLDivElement>) => void;
@@ -83,6 +64,7 @@ export function BudgetCategoryRow({
   isBeingDragged = false,
   slideDirection = null,
   errorMessage,
+  layout = "table",
   onLimitChange,
   onLimitCommit,
   onColorChange,
@@ -104,6 +86,7 @@ export function BudgetCategoryRow({
   const subtitle = description || CATEGORY_SUBTITLES[category] || "Custom category";
   const limit = parseFloat(limitValue);
   const hasLimit = !isNaN(limit) && limit > 0;
+  const remaining = hasLimit ? limit - spent : null;
   const activeHex = resolveBudgetColor(category, color);
 
   const status = getBudgetStatus(spent, hasLimit ? limit : null);
@@ -114,6 +97,15 @@ export function BudgetCategoryRow({
     Boolean(errorMessage) ||
     (limitValue.trim() !== "" && (isNaN(limit) || limit <= 0));
   const resolvedErrorText = errorMessage || (isZeroError ? t.ERROR_BUDGET_ZERO : null);
+
+  const isTable = layout === "table";
+
+  const statusColor =
+    status === "exceeded"
+      ? "var(--color-error)"
+      : status === "warning"
+        ? "#d97706"
+        : activeHex;
 
   return (
     <div
@@ -155,21 +147,32 @@ export function BudgetCategoryRow({
       }}
       onMouseEnter={() => onHoverChange?.(true)}
       onMouseLeave={() => onHoverChange?.(false)}
+      onFocus={() => onHoverChange?.(true)}
+      onBlur={() => onHoverChange?.(false)}
       className={cn(
-        "group bg-surface-container-lowest p-3.5 rounded-2xl border transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] space-y-2.5 will-change-transform",
+        "group transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform",
+        isTable
+          ? "bg-surface-container-lowest px-3 sm:px-4 py-2.5 border-b border-outline-variant/25 last:border-b-0 hover:bg-surface-container-low/55"
+          : "bg-surface-container-lowest p-3.5 rounded-2xl border border-outline-variant/60 shadow-2xs hover:border-outline-variant hover:shadow-xs space-y-2.5",
         isBeingDragged
-          ? "border-primary ring-2 ring-primary/35 bg-primary/[0.06] shadow-xl scale-[1.02] z-20"
+          ? "ring-2 ring-primary/35 bg-primary/[0.06] shadow-md z-20"
           : slideDirection === "up"
-            ? "animate-in fade-in-50 slide-in-from-bottom-6 duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] border-primary/50 shadow-md"
+            ? "animate-in fade-in-50 slide-in-from-bottom-4 duration-300 bg-primary/[0.04]"
             : slideDirection === "down"
-              ? "animate-in fade-in-50 slide-in-from-top-6 duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] border-primary/50 shadow-md"
+              ? "animate-in fade-in-50 slide-in-from-top-4 duration-300 bg-primary/[0.04]"
               : isHighlighted
-                ? "border-outline-variant shadow-md ring-1 ring-outline-variant/60"
-                : "border-outline-variant/60 shadow-2xs hover:border-outline-variant hover:shadow-xs"
+                ? "bg-surface-container-low/75"
+                : ""
       )}
     >
-      <div className="flex items-center justify-between gap-2.5 flex-wrap sm:flex-nowrap">
-        {/* Left: Drag Handle + Icon + Color Swatch Trigger + Name & Subtitle */}
+      <div
+        className={cn(
+          isTable
+            ? "grid grid-cols-1 md:grid-cols-[minmax(0,1.7fr)_120px_96px_104px_minmax(110px,0.9fr)_36px] items-center gap-2.5"
+            : "flex items-center justify-between gap-2.5 flex-wrap sm:flex-nowrap"
+        )}
+      >
+        {/* Col 1: Drag Handle + Icon + Color Trigger + Name & Subtitle */}
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
           {draggable && (
             <div className="flex flex-col items-center gap-0.5 shrink-0 text-on-surface-variant/70 group-hover:text-on-surface-variant">
@@ -191,7 +194,7 @@ export function BudgetCategoryRow({
                     }}
                     aria-label={`Move ${category} up`}
                     title="Move up"
-                    className="w-5 h-5 rounded flex items-center justify-center hover:bg-surface-container disabled:opacity-25"
+                    className="w-5 h-5 rounded flex items-center justify-center hover:bg-surface-container disabled:opacity-25 cursor-pointer"
                   >
                     <ArrowUp className="w-3 h-3" />
                   </button>
@@ -206,7 +209,7 @@ export function BudgetCategoryRow({
                     }}
                     aria-label={`Move ${category} down`}
                     title="Move down"
-                    className="w-5 h-5 rounded flex items-center justify-center hover:bg-surface-container disabled:opacity-25"
+                    className="w-5 h-5 rounded flex items-center justify-center hover:bg-surface-container disabled:opacity-25 cursor-pointer"
                   >
                     <ArrowDown className="w-3 h-3" />
                   </button>
@@ -217,22 +220,22 @@ export function BudgetCategoryRow({
 
           <div className="relative shrink-0">
             <div
-              className="w-10 h-10 rounded-full flex items-center justify-center text-white shadow-2xs transition-colors"
+              className="w-9 h-9 rounded-full flex items-center justify-center text-white shadow-2xs transition-colors"
               style={{
                 backgroundColor:
                   status === "exceeded" ? "var(--color-error)" : activeHex,
               }}
             >
-              <Icon className="w-5 h-5" />
+              <Icon className="w-4 h-4" />
             </div>
             {onColorChange && (
               <button
                 type="button"
                 aria-label={`Customize ${category} color`}
                 onClick={() => setIsPaletteOpen((prev) => !prev)}
-                className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-surface-container-lowest border border-outline-variant shadow-xs flex items-center justify-center text-on-surface-variant hover:text-primary transition-transform hover:scale-110"
+                className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-surface-container-lowest border border-outline-variant shadow-xs flex items-center justify-center text-on-surface-variant hover:text-primary transition-transform hover:scale-110 cursor-pointer"
               >
-                <Palette className="w-3 h-3" />
+                <Palette className="w-2.5 h-2.5" />
               </button>
             )}
           </div>
@@ -256,16 +259,21 @@ export function BudgetCategoryRow({
           </div>
         </div>
 
-        {/* Right: Bold Tabular Limit Input + Delete */}
-        <div className="flex items-center justify-end gap-1.5 shrink-0 w-full sm:w-auto">
-          <div className="relative flex-1 sm:flex-initial">
+        {/* Col 2: Inline-Editable Budgeted Input */}
+        <div
+          className={cn(
+            "flex items-center justify-end gap-1.5",
+            isTable ? "w-full md:w-auto" : "shrink-0 w-full sm:w-auto"
+          )}
+        >
+          <div className="relative flex-1 md:flex-initial">
             <span className="absolute left-2.5 top-1/2 -translate-y-1/2 font-currency text-xs font-bold text-on-surface-variant">
               {t.CURRENCY_SYMBOL}
             </span>
             <input
               aria-label={`${category} monthly limit`}
               className={cn(
-                "min-h-10 sm:min-h-9 w-full sm:w-28 pl-6 pr-2.5 py-1.5 rounded-xl border font-currency text-sm font-bold text-right tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-primary/40 transition-all",
+                "min-h-11 md:min-h-9 w-full md:w-[116px] pl-6 pr-2 py-1.5 rounded-xl border font-currency text-sm font-bold text-right tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-primary/40 transition-all",
                 isZeroError
                   ? "bg-error-container/30 border-error text-error"
                   : `bg-surface text-on-surface ${styles.inputBorder} focus:border-primary focus:ring-2 focus:ring-primary/20`
@@ -288,24 +296,137 @@ export function BudgetCategoryRow({
               min="0"
             />
           </div>
+
           {isBudgeted && onDelete && (
             <button
               type="button"
               onClick={onDelete}
-              className="delete-button min-w-9 min-h-9 flex items-center justify-center shrink-0"
-              aria-label={`Delete ${category} budget`}
+              className={cn(
+                "delete-button min-w-11 min-h-11 md:min-w-9 md:min-h-9 flex items-center justify-center shrink-0 cursor-pointer",
+                isTable && "md:hidden"
+              )}
+              aria-label={isTable ? `Remove ${category} budget` : `Delete ${category} budget`}
             >
               <Trash2 className="w-4 h-4" />
             </button>
           )}
         </div>
+
+        {/* Col 3 (Table Desktop): Actual Spent */}
+        {isTable && (
+          <div className="hidden md:flex items-center justify-end font-currency text-sm font-semibold tabular-nums text-on-surface">
+            <span className="sr-only">{t.LABEL_SPENT} </span>
+            {formatCurrency(spent)}
+          </div>
+        )}
+
+        {/* Col 4 (Table Desktop): Remaining */}
+        {isTable && (
+          <div
+            className={cn(
+              "hidden md:flex items-center justify-end font-currency text-sm font-bold tabular-nums",
+              remaining === null
+                ? "text-on-surface-variant"
+                : remaining < 0
+                  ? "text-error"
+                  : "text-primary"
+            )}
+          >
+            {remaining === null ? "—" : formatCurrency(remaining)}
+          </div>
+        )}
+
+        {/* Col 5 (Table Desktop): Progress Bar + % */}
+        {isTable && (
+          <div className="hidden md:flex flex-col gap-1 min-w-0">
+            {hasLimit ? (
+              <>
+                <div className="flex items-center justify-between text-xs font-label-xs tabular-nums">
+                  <span className="text-on-surface-variant">
+                    {t.LABEL_SPENT} {formatCurrency(spent)}
+                  </span>
+                  <span className="font-bold" style={{ color: statusColor }}>
+                    {displayPercentage}%
+                  </span>
+                </div>
+                <div className="h-2 w-full bg-surface-container-high rounded-full overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all duration-300"
+                    style={{
+                      width: `${barPercentage}%`,
+                      backgroundColor: statusColor,
+                    }}
+                  />
+                </div>
+              </>
+            ) : (
+              <span className="font-label-xs text-xs text-on-surface-variant">—</span>
+            )}
+          </div>
+        )}
+
+        {/* Col 6 (Table): Delete Action */}
+        {isTable && (
+          <div className="hidden md:flex items-center justify-end">
+            {isBudgeted && onDelete && (
+              <button
+                type="button"
+                onClick={onDelete}
+                className="delete-button min-w-9 min-h-9 flex items-center justify-center shrink-0 cursor-pointer"
+                aria-label={`Delete ${category} budget`}
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Mobile / Card Progress Strip */}
+      <div className={cn(isTable ? "md:hidden mt-2" : "space-y-2")}>
+        {hasLimit ? (
+          <div>
+            <div className="flex justify-between items-center font-label-xs text-xs font-semibold mb-1 tabular-nums">
+              <span
+                className={
+                  status === "exceeded" ? styles.text : "text-on-surface-variant"
+                }
+              >
+                {t.LABEL_SPENT} {formatCurrency(spent)}
+                {remaining !== null && (
+                  <span className="ml-2 text-on-surface-variant/80">
+                    · {t.COL_REMAINING}: {formatCurrency(remaining)}
+                  </span>
+                )}
+              </span>
+              <span className="font-bold" style={{ color: statusColor }}>
+                {displayPercentage}%
+              </span>
+            </div>
+            <div className="h-1.5 w-full bg-surface-container-high rounded-full overflow-hidden">
+              <div
+                className="h-full rounded-full transition-all duration-300"
+                style={{
+                  width: `${barPercentage}%`,
+                  backgroundColor: statusColor,
+                }}
+              />
+            </div>
+          </div>
+        ) : spent > 0 ? (
+          <div>
+            <span className="font-label-xs text-xs font-semibold text-on-surface-variant tabular-nums">
+              {t.LABEL_SPENT} {formatCurrency(spent)}
+            </span>
+          </div>
+        ) : null}
       </div>
 
       {/* Multi-Color Swatch Picker Strip */}
       {isPaletteOpen && onColorChange && (
         <div
           data-testid={`color-picker-${category}`}
-          className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-surface-container-low/80 border border-outline-variant/50"
+          className="mt-2.5 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-surface-container-low/80 border border-outline-variant/50"
         >
           <span className="font-label-xs text-xs font-semibold text-on-surface-variant">
             Color:
@@ -324,7 +445,7 @@ export function BudgetCategoryRow({
                     setIsPaletteOpen(false);
                   }}
                   className={cn(
-                    "w-7 h-7 sm:w-6 sm:h-6 rounded-full border-2 transition-transform",
+                    "w-7 h-7 sm:w-6 sm:h-6 rounded-full border-2 transition-transform cursor-pointer",
                     isSelected
                       ? "border-on-surface scale-110 shadow-xs"
                       : "border-white hover:scale-110"
@@ -337,57 +458,8 @@ export function BudgetCategoryRow({
         </div>
       )}
 
-      {/* Progress Bar using Category's Custom Color */}
-      {hasLimit ? (
-        <div>
-          <div className="flex justify-between items-center font-label-xs text-xs font-semibold mb-1 tabular-nums">
-            <span
-              className={
-                status === "exceeded" ? styles.text : "text-on-surface-variant"
-              }
-            >
-              {t.LABEL_SPENT} {formatCurrency(spent)}
-            </span>
-            <span
-              className="font-bold"
-              style={{
-                color:
-                  status === "exceeded"
-                    ? "var(--color-error)"
-                    : status === "warning"
-                      ? "#d97706"
-                      : activeHex,
-              }}
-            >
-              {displayPercentage}%
-            </span>
-          </div>
-          <div className="h-2 w-full bg-surface-container-high rounded-full overflow-hidden">
-            <div
-              className="h-full rounded-full transition-all duration-300"
-              style={{
-                width: `${barPercentage}%`,
-                backgroundColor:
-                  status === "exceeded"
-                    ? "var(--color-error)"
-                    : status === "warning"
-                      ? "#d97706"
-                      : activeHex,
-              }}
-            />
-          </div>
-        </div>
-      ) : spent > 0 ? (
-        <div>
-          <span className="font-label-xs text-xs font-semibold text-on-surface-variant tabular-nums">
-            {t.LABEL_SPENT} {formatCurrency(spent)}
-          </span>
-        </div>
-      ) : null}
-
-      {/* Zero / validation error message */}
       {resolvedErrorText && (
-        <p role="alert" className="text-error font-label-xs text-xs font-semibold w-full text-right">
+        <p role="alert" className="mt-1.5 text-error font-label-xs text-xs font-semibold w-full text-right">
           {resolvedErrorText}
         </p>
       )}

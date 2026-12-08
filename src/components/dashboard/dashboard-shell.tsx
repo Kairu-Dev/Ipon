@@ -12,11 +12,7 @@ import { UserProfileMenu } from "@/components/dashboard/user-profile-menu";
 import { NotificationCenter } from "@/components/dashboard/notification-center";
 import { OnboardingRedirect } from "@/components/onboarding/onboarding-redirect";
 import { dashboardLocale } from "@/locale/dashboard";
-import {
-  playUiSound,
-  isSoundMuted,
-  setSoundMuted,
-} from "@/lib/sound-effects";
+import { playUiSound } from "@/lib/sound-effects";
 import {
   useTheme,
   toggleThemePalette,
@@ -39,7 +35,6 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const backgroundImportTask = useUIStore((s) => s.backgroundImportTask);
   const setBackgroundImportTask = useUIStore((s) => s.setBackgroundImportTask);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
-  const [soundMuted, setSoundMutedState] = useState(() => isSoundMuted());
 
   useEffect(() => {
     try {
@@ -51,15 +46,6 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       // ignore storage errors
     }
   }, [setSidebarCollapsed]);
-
-  const handleToggleSoundMute = () => {
-    const nextMuted = !soundMuted;
-    setSoundMutedState(nextMuted);
-    setSoundMuted(nextMuted);
-    if (!nextMuted) {
-      playUiSound("pop");
-    }
-  };
 
   useEffect(() => {
     const isInteractive = (el: EventTarget | null): HTMLElement | null => {
@@ -241,11 +227,11 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="bg-background text-on-background font-body-base h-screen overflow-hidden">
-      {/* TopAppBar */}
       <header
+        data-testid="desktop-top-bar"
         className={`fixed top-0 right-0 ${
           isSidebarCollapsed ? "w-[calc(100%-4.5rem)]" : "w-[calc(100%-16rem)]"
-        } h-16 border-b z-40 bg-surface-container-lowest/85 backdrop-blur-md border-outline-variant/50 hidden md:flex justify-between items-center px-6 lg:px-8 transition-all duration-200 ease-out`}
+        } h-14 border-b z-40 bg-surface-container-lowest/85 backdrop-blur-md border-outline-variant/50 hidden md:flex justify-between items-center px-6 lg:px-8 transition-all duration-200 ease-out`}
       >
         <button
           type="button"
@@ -261,85 +247,11 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         </button>
 
         <div className="flex items-center gap-2.5">
-          {/* 1-Click Optional Theme Switcher: Classic Emerald <-> Hoshinoumi Horizon */}
-          <button
-            type="button"
-            onClick={() => toggleThemePalette()}
-            data-testid="theme-palette-toggle"
-            aria-label={
-              isCharlotte
-                ? dashboardLocale.theme.switchToEmerald
-                : dashboardLocale.theme.switchToHorizon
-            }
-            title={
-              isCharlotte
-                ? dashboardLocale.theme.switchToEmerald
-                : dashboardLocale.theme.switchToHorizon
-            }
-            className={`h-9 px-3 rounded-xl border font-label-xs text-xs flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer ${
-              isCharlotte
-                ? "bg-primary-fixed text-on-primary-fixed border-primary/40 shadow-2xs"
-                : "bg-surface-container-low/80 hover:bg-surface-container text-on-surface border-outline-variant/60"
-            }`}
-          >
-            <span
-              className="material-symbols-outlined text-[17px]"
-              style={{ fontVariationSettings: isCharlotte ? "'FILL' 1" : "" }}
-              aria-hidden="true"
-            >
-              {isCharlotte ? "wb_twilight" : "palette"}
-            </span>
-            <span>
-              {isCharlotte
-                ? dashboardLocale.theme.horizonShort
-                : dashboardLocale.theme.emeraldShort}
-            </span>
-          </button>
-
-          {/* 1-Click Daylight <-> Stargazing Night Mode Toggle */}
-          <button
-            type="button"
-            onClick={() => toggleColorMode()}
-            data-testid="color-mode-toggle"
-            aria-label={
-              isDark
-                ? dashboardLocale.theme.switchToLight
-                : dashboardLocale.theme.switchToDark
-            }
-            title={
-              isDark
-                ? dashboardLocale.theme.switchToLight
-                : dashboardLocale.theme.switchToDark
-            }
-            className="w-9 h-9 rounded-xl border border-outline-variant/60 bg-surface-container-low/80 hover:bg-surface-container text-on-surface flex items-center justify-center transition-all active:scale-95 cursor-pointer"
-          >
-            <span
-              className="material-symbols-outlined text-[18px]"
-              style={{ fontVariationSettings: isDark ? "'FILL' 1" : "" }}
-              aria-hidden="true"
-            >
-              {isDark ? "nights_stay" : "light_mode"}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleToggleSoundMute}
-            data-testid="sound-mute-toggle"
-            aria-label={soundMuted ? "Unmute UI sounds" : "Mute UI sounds"}
-            title={soundMuted ? "Unmute UI sounds" : "Mute UI sounds"}
-            className="w-9 h-9 rounded-xl border border-outline-variant/60 bg-surface-container-low/80 hover:bg-surface-container text-on-surface flex items-center justify-center transition-all active:scale-95 cursor-pointer"
-          >
-            <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
-              {soundMuted ? "volume_off" : "volume_up"}
-            </span>
-          </button>
           <NotificationCenter />
           <UserProfileMenu />
         </div>
       </header>
 
-      {/* SideNavBar */}
       <nav
         data-testid="desktop-sidebar-nav"
         data-collapsed={isSidebarCollapsed ? "true" : "false"}
@@ -348,86 +260,108 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         } py-4 border-r fixed left-0 top-0 bg-surface-container-lowest/95 backdrop-blur-md border-outline-variant/50 shadow-2xs hidden md:flex flex-col z-50 transition-all duration-200 ease-out`}
       >
         <div
-          className={`mb-7 ${
-            isSidebarCollapsed ? "justify-center px-0" : "justify-between px-2"
-          } flex items-center gap-2.5`}
+          className={`mb-6 ${
+            isSidebarCollapsed ? "justify-center px-0" : "px-2"
+          } flex items-center gap-3`}
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 bg-primary/10 text-primary border border-primary/25 rounded-xl flex items-center justify-center shrink-0 shadow-2xs">
-              <span
-                className="material-symbols-outlined text-lg"
-                style={{ fontVariationSettings: "'FILL' 1" }}
-                aria-hidden="true"
-              >
-                {brandIcon}
-              </span>
-            </div>
-            {!isSidebarCollapsed && (
-              <div className="min-w-0">
-                <div className="text-xl font-extrabold tracking-tight text-primary font-h2 leading-tight">
-                  Ipon
-                </div>
-                <div className="text-on-surface-variant text-[11px] font-semibold font-label-xs truncate">
-                  {brandSubtitle}
-                </div>
-              </div>
-            )}
+          <div className="w-9 h-9 bg-primary/10 text-primary border border-primary/25 rounded-xl flex items-center justify-center shrink-0 shadow-2xs">
+            <span
+              className="material-symbols-outlined text-lg"
+              style={{ fontVariationSettings: "'FILL' 1" }}
+              aria-hidden="true"
+            >
+              {brandIcon}
+            </span>
           </div>
           {!isSidebarCollapsed && (
-            <button
-              type="button"
-              onClick={handleToggleSidebar}
-              aria-label="Minimize sidebar"
-              title="Minimize sidebar (Ctrl+B)"
-              className="w-8 h-8 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low flex items-center justify-center transition-colors shrink-0 cursor-pointer"
-            >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                chevron_left
-              </span>
-            </button>
+            <div className="min-w-0">
+              <div className="text-xl font-extrabold tracking-tight text-primary font-h2 leading-tight">
+                Ipon
+              </div>
+              <div className="text-on-surface-variant text-[11px] font-semibold font-label-xs truncate">
+                {brandSubtitle}
+              </div>
+            </div>
           )}
         </div>
 
-        <div className="flex-1 flex flex-col gap-1.5 font-manrope antialiased text-sm font-semibold">
+        <div className="flex-1 flex flex-col gap-5 font-manrope antialiased text-sm font-semibold overflow-y-auto">
           {[
-            { href: "/dashboard", icon: "dashboard", label: "Dashboard" },
-            { href: "/dashboard/transactions", icon: "receipt_long", label: "Transactions" },
-            { href: "/dashboard/savings-goals", icon: "savings", label: "Savings Goals" },
-            { href: "/dashboard/budget", icon: "account_balance_wallet", label: "Budget" },
-            { href: "/dashboard/reports", icon: "bar_chart", label: "Reports" },
-            { href: "/dashboard/chat", icon: "chat", label: "Chat" },
-          ].map((item) => {
-            const isActive =
-              item.href === "/dashboard"
-                ? pathname === "/dashboard"
-                : pathname?.startsWith(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                title={item.label}
-                aria-label={item.label}
-                className={`${
-                  isActive
-                    ? "bg-primary text-on-primary shadow-xs"
-                    : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low"
-                } ${
-                  isSidebarCollapsed ? "justify-center px-0 py-2.5" : "px-3.5 py-2.5"
-                } rounded-xl flex items-center gap-3 transition-all active:scale-95 duration-150 ease-in-out`}
-              >
-                <span
-                  className="material-symbols-outlined text-[21px] shrink-0"
-                  style={{ fontVariationSettings: isActive ? "'FILL' 1" : "" }}
-                  aria-hidden="true"
-                >
-                  {item.icon}
-                </span>
-                <span className={isSidebarCollapsed ? "sr-only" : "truncate"}>
-                  {item.label}
-                </span>
-              </Link>
-            );
-          })}
+            {
+              id: "overview",
+              heading: dashboardLocale.nav.overviewSection,
+              items: [
+                { href: "/dashboard", icon: "dashboard", label: dashboardLocale.nav.dashboard },
+                {
+                  href: "/dashboard/transactions",
+                  icon: "receipt_long",
+                  label: dashboardLocale.nav.transactions,
+                },
+              ],
+            },
+            {
+              id: "plan",
+              heading: dashboardLocale.nav.planSection,
+              items: [
+                {
+                  href: "/dashboard/budget",
+                  icon: "account_balance_wallet",
+                  label: dashboardLocale.nav.budget,
+                },
+                {
+                  href: "/dashboard/savings-goals",
+                  icon: "savings",
+                  label: dashboardLocale.nav.savingsGoals,
+                },
+                {
+                  href: "/dashboard/reports",
+                  icon: "bar_chart",
+                  label: dashboardLocale.nav.reports,
+                },
+                { href: "/dashboard/chat", icon: "chat", label: dashboardLocale.nav.chat },
+              ],
+            },
+          ].map((section) => (
+            <div key={section.id} className="flex flex-col gap-1">
+              {!isSidebarCollapsed && (
+                <p className="px-3.5 pb-1 font-label-xs text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant/80">
+                  {section.heading}
+                </p>
+              )}
+              {section.items.map((item) => {
+                const isActive =
+                  item.href === "/dashboard"
+                    ? pathname === "/dashboard"
+                    : pathname?.startsWith(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    title={item.label}
+                    aria-label={item.label}
+                    className={`${
+                      isActive
+                        ? "bg-primary text-on-primary shadow-xs"
+                        : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low"
+                    } ${
+                      isSidebarCollapsed ? "justify-center px-0 py-2.5" : "px-3.5 py-2.5"
+                    } rounded-xl flex items-center gap-3 transition-all active:scale-95 duration-150 ease-in-out`}
+                  >
+                    <span
+                      className="material-symbols-outlined text-[21px] shrink-0"
+                      style={{ fontVariationSettings: isActive ? "'FILL' 1" : "" }}
+                      aria-hidden="true"
+                    >
+                      {item.icon}
+                    </span>
+                    <span className={isSidebarCollapsed ? "sr-only" : "truncate"}>
+                      {item.label}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
         </div>
 
         <div className="mt-auto flex flex-col gap-1.5 font-manrope antialiased text-sm font-semibold border-t border-outline-variant/40 pt-3">

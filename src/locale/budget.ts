@@ -29,6 +29,16 @@ export const BUDGET_STRINGS = {
 
   // Category rows & groups
   CATEGORIES_HEADING: "Budgeted Categories",
+  COL_CATEGORY: "Category",
+  COL_BUDGETED: "Budgeted",
+  COL_ACTUAL: "Actual",
+  COL_REMAINING: "Remaining",
+  COL_PROGRESS: "Progress",
+  REORDER_HINT: "Drag rows or use arrows to reorder categories",
+  SUMMARY_MONTHLY_INCOME: "Monthly Income",
+  SUMMARY_TOTAL_BUDGETED: "Total Budgeted",
+  SUMMARY_TOTAL_SPENT: "Total Spent",
+  SUMMARY_LEFT_TO_BUDGET: "Left to Budget",
   UNBUDGETED_GROUP_LABEL: "No limit set ({count})",
   BTN_ADD_CATEGORY: "Add Category",
   LABEL_SPENT: "Spent",

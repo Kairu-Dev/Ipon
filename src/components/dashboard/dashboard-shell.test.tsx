@@ -4,6 +4,7 @@
 import "@testing-library/jest-dom";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import { DashboardShell } from "./dashboard-shell";
+import { useUIStore } from "@/store/ui-store";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import { getFunctionName } from "convex/server";
@@ -61,6 +62,8 @@ vi.mock("next/link", () => ({
 describe("DashboardShell", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
+    useUIStore.getState().setSidebarCollapsed(false);
     mockUseAuth.mockReturnValue({ isLoaded: true, isSignedIn: true });
     mockUseEnsureUser.mockReturnValue({ isReady: true, isLoading: false });
     mockUseQuery.mockImplementation((ref: unknown) => {
@@ -182,15 +185,23 @@ describe("DashboardShell", () => {
     expect(mainCanvas.className).toContain("md:ml-[4.5rem]");
   });
 
-  it("toggles between Classic Emerald and Hoshinoumi Horizon (Charlotte) from the top bar", () => {
+  it("groups desktop sidebar links under Overview and Plan & Insights and declutters the top bar", () => {
     document.documentElement.removeAttribute("data-theme");
     window.localStorage.clear();
     mockUseConvexAuth.mockReturnValue({ isAuthenticated: true, isLoading: false });
     render(<DashboardShell>Content</DashboardShell>);
 
-    const themeToggle = screen.getByTestId("theme-palette-toggle");
-    fireEvent.click(themeToggle);
+    const sidebarNav = screen.getByTestId("desktop-sidebar-nav");
+    expect(within(sidebarNav).getByText("Overview")).toBeInTheDocument();
+    expect(within(sidebarNav).getByText("Plan & Insights")).toBeInTheDocument();
 
+    const topBar = screen.getByTestId("desktop-top-bar");
+    expect(within(topBar).queryByTestId("theme-palette-toggle")).toBeNull();
+    expect(within(topBar).queryByTestId("color-mode-toggle")).toBeNull();
+    expect(within(topBar).queryByTestId("sound-mute-toggle")).toBeNull();
+
+    fireEvent.click(within(topBar).getByRole("button", { name: /user profile menu/i }));
+    fireEvent.click(screen.getByTestId("theme-palette-toggle"));
     expect(document.documentElement.getAttribute("data-theme")).toBe("charlotte");
   });
 });

@@ -13,6 +13,7 @@ const mockBulkDeleteTransactions = vi.fn().mockResolvedValue({
   deletedSnapshots: [],
 });
 const mockAddTransaction = vi.fn().mockResolvedValue("tx_restored");
+const mockUpdateTransaction = vi.fn().mockResolvedValue("tx_1");
 const mockLoadMore = vi.fn();
 let mockPaginationStatus: "Exhausted" | "CanLoadMore" = "Exhausted";
 let lastPaginatedArgs: Record<string, unknown> = {};
@@ -63,6 +64,9 @@ vi.mock("convex/react", () => ({
     }
     if (name === getFunctionName(api.transactions.addTransaction)) {
       return mockAddTransaction;
+    }
+    if (name === getFunctionName(api.transactions.updateTransaction)) {
+      return mockUpdateTransaction;
     }
     return vi.fn();
   },
@@ -203,5 +207,80 @@ describe("TransactionRow & TransactionList (Notion Database View)", () => {
     } finally {
       globalThis.IntersectionObserver = OriginalIntersectionObserver;
     }
+  });
+
+  it("supports inline-editing Category, Wallet, Title, and Amount on desktop rows with Escape cancel and validation", async () => {
+    render(<TransactionList />);
+
+    // Inline Category change
+    const categorySelect = screen.getByLabelText(/Change category for Jollibee Lunch/i);
+    fireEvent.change(categorySelect, { target: { value: "Transportation" } });
+    await waitFor(() => {
+      expect(mockUpdateTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: "tx_1",
+          category: "Transportation",
+        })
+      );
+    });
+
+    // Inline Wallet change
+    const walletSelect = screen.getByLabelText(/Change wallet for Jollibee Lunch/i);
+    fireEvent.change(walletSelect, { target: { value: "Cash" } });
+    await waitFor(() => {
+      expect(mockUpdateTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: "tx_1",
+          paymentMethod: "Cash",
+        })
+      );
+    });
+
+    // Inline Title edit + Escape cancels without calling updateTransaction
+    mockUpdateTransaction.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: /Edit title for Jollibee Lunch/i }));
+    const titleInput = screen.getByLabelText(/Edit title for Jollibee Lunch/i);
+    fireEvent.change(titleInput, { target: { value: "Cancelled Title" } });
+    fireEvent.keyDown(titleInput, { key: "Escape" });
+    expect(mockUpdateTransaction).not.toHaveBeenCalled();
+
+    // Inline Title edit + Enter saves
+    fireEvent.click(screen.getByRole("button", { name: /Edit title for Jollibee Lunch/i }));
+    const titleInput2 = screen.getByLabelText(/Edit title for Jollibee Lunch/i);
+    fireEvent.change(titleInput2, { target: { value: "Jollibee Dinner" } });
+    fireEvent.keyDown(titleInput2, { key: "Enter" });
+    await waitFor(() => {
+      expect(mockUpdateTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: "tx_1",
+          title: "Jollibee Dinner",
+        })
+      );
+    });
+
+    // Inline Amount validation rejects <= 0
+    mockUpdateTransaction.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: /Edit amount for Jollibee Lunch/i }));
+    const amountInput = screen.getByLabelText(/Edit amount for Jollibee Lunch/i);
+    fireEvent.change(amountInput, { target: { value: "0" } });
+    fireEvent.keyDown(amountInput, { key: "Enter" });
+    expect(screen.getByRole("alert")).toHaveTextContent(/Amount must be greater than ₱0/i);
+    expect(mockUpdateTransaction).not.toHaveBeenCalled();
+
+    // Valid inline Amount commits
+    fireEvent.change(amountInput, { target: { value: "350" } });
+    fireEvent.keyDown(amountInput, { key: "Enter" });
+    await waitFor(() => {
+      expect(mockUpdateTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: "tx_1",
+          amount: 350,
+        })
+      );
+    });
+
+    // Goal-linked row does not expose inline edit controls
+    expect(screen.queryByLabelText(/Change category for Goal Deposit: Laptop/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Edit amount for Goal Deposit: Laptop/i)).not.toBeInTheDocument();
   });
 });

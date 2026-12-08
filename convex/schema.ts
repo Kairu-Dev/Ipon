@@ -142,6 +142,7 @@ export default defineSchema({
         manualRegenCount: v.number(),      // how many manual regens used today (0-3)
         manualRegenResetAt: v.string(),    // ISO date "YYYY-MM-DD" — resets daily
         transactionCount: v.number(),      // number of transactions used to generate
+        dataFingerprint: v.optional(v.string()),
     }).index("by_user", ["userId"]),
     chatMessages: defineTable({
         userId: v.id("users"),

@@ -92,9 +92,12 @@ describe("DashboardSummary", () => {
     expect(useUIStore.getState().transactionModalInitialMode).toBe("income");
   });
 
-  it("renders Payday Cycle Timeline, inline secondary figures, and + Transfer chip wired to transfer mode", () => {
+  it("renders Payday Horizon Ring, Payday Cycle Timeline, inline secondary figures, and + Transfer chip wired to transfer mode", () => {
     render(<DashboardSummary />);
 
+    const ring = screen.getByTestId("payday-horizon-ring");
+    expect(ring.getAttribute("role")).toBe("progressbar");
+    expect(ring.getAttribute("data-negative")).toBe("false");
     expect(screen.getByTestId("payday-cycle-timeline").textContent).toMatch(
       /Day \d+ of \d+ .* to sahod/i
     );
@@ -109,7 +112,7 @@ describe("DashboardSummary", () => {
     expect(useUIStore.getState().transactionModalInitialMode).toBe("transfer");
   });
 
-  it("switches hero to high-contrast warning treatment when remaining balance is negative", () => {
+  it("switches hero and Payday Horizon Ring to high-contrast warning treatment when remaining balance is negative", () => {
     let call = 0;
     vi.mocked(useQuery).mockImplementation(() => {
       call = (call % 4) + 1;
@@ -123,5 +126,6 @@ describe("DashboardSummary", () => {
 
     render(<DashboardSummary />);
     expect(screen.getByText(/Over monthly income/i)).toBeTruthy();
+    expect(screen.getByTestId("payday-horizon-ring").getAttribute("data-negative")).toBe("true");
   });
 });

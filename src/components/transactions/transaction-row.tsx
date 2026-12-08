@@ -1,3 +1,6 @@
+"use client";
+
+import { useState, useRef } from "react";
 import Link from "next/link";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/constants/transactions";
 import { ICON_MAP } from "@/constants/icons";
@@ -8,29 +11,37 @@ import { TRANSACTIONS_STRINGS as t } from "@/locale/transactions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { FieldInput } from "@/components/ui/field-input";
 import { StatusPill } from "@/components/ui/status-pill";
 import { cn } from "@/lib/utils";
 
-/** All categories merged so we can look up icon metadata by value. */
 const ALL_CATEGORIES = [...EXPENSE_CATEGORIES, ...INCOME_CATEGORIES];
 
-/**
- * Renders a Notion-esque database row with integrated checkbox gutter,
- * title + note cell, property pill badges (Category & Wallet), tabular amount,
- * and quick row actions (or a link to Savings Goals when goal-linked).
- */
+export type InlineTransactionPatch = Partial<
+  Pick<Doc<"transactions">, "title" | "category" | "paymentMethod" | "amount">
+>;
+
 export function TransactionRow({
   transaction,
   customIcon,
   selected,
+  categoryOptions,
+  walletOptions,
   onToggleSelect,
+  onInlineUpdate,
   onEdit,
   onDelete,
 }: {
   transaction: Doc<"transactions">;
   customIcon?: string;
   selected?: boolean;
+  categoryOptions?: string[];
+  walletOptions?: string[];
   onToggleSelect?: (tx: Doc<"transactions">) => void;
+  onInlineUpdate?: (
+    tx: Doc<"transactions">,
+    patch: InlineTransactionPatch
+  ) => Promise<void>;
   onEdit?: (tx: Doc<"transactions">) => void;
   onDelete?: (tx: Doc<"transactions">) => void;
 }) {
@@ -39,6 +50,16 @@ export function TransactionRow({
   const entryKind = transaction.entryKind ?? "standard";
   const isTransferOrReconcile =
     entryKind === "transfer" || entryKind === "reconciliation";
+  const canInlineEdit =
+    Boolean(onInlineUpdate) && !isGoalLinked && !isTransferOrReconcile;
+
+  const [editingField, setEditingField] = useState<"title" | "amount" | null>(null);
+  const [draftTitle, setDraftTitle] = useState(transaction.title);
+  const [draftAmount, setDraftAmount] = useState(String(transaction.amount));
+  const [inlineError, setInlineError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const cancelRef = useRef(false);
+
   const entryKindLabel =
     entryKind === "transfer"
       ? t.BADGE_TRANSFER
@@ -52,13 +73,115 @@ export function TransactionRow({
   const iconKey = customIcon ?? categoryMeta?.icon;
   const Icon = ICON_MAP[iconKey as keyof typeof ICON_MAP] ?? MoreHorizontal;
 
+  const resolvedCategories =
+    categoryOptions && categoryOptions.length > 0
+      ? categoryOptions.includes(transaction.category)
+        ? categoryOptions
+        : [transaction.category, ...categoryOptions]
+      : [transaction.category];
+
+  const resolvedWallets =
+    walletOptions && walletOptions.length > 0
+      ? walletOptions.includes(transaction.paymentMethod)
+        ? walletOptions
+        : [transaction.paymentMethod, ...walletOptions]
+      : [transaction.paymentMethod];
+
+  const startTitleEdit = () => {
+    if (!canInlineEdit) return;
+    cancelRef.current = false;
+    setInlineError(null);
+    setDraftTitle(transaction.title);
+    setEditingField("title");
+  };
+
+  const startAmountEdit = () => {
+    if (!canInlineEdit) return;
+    cancelRef.current = false;
+    setInlineError(null);
+    setDraftAmount(String(transaction.amount));
+    setEditingField("amount");
+  };
+
+  const cancelEdit = () => {
+    cancelRef.current = true;
+    setEditingField(null);
+    setInlineError(null);
+    setDraftTitle(transaction.title);
+    setDraftAmount(String(transaction.amount));
+  };
+
+  const commitTitle = async () => {
+    if (cancelRef.current) {
+      cancelRef.current = false;
+      return;
+    }
+    const trimmed = draftTitle.trim();
+    if (!trimmed) {
+      setInlineError(t.INLINE_ERROR_TITLE);
+      return;
+    }
+    setEditingField(null);
+    setInlineError(null);
+    if (trimmed === transaction.title || !onInlineUpdate) return;
+    setIsSaving(true);
+    try {
+      await onInlineUpdate(transaction, { title: trimmed });
+    } catch (err) {
+      setInlineError(err instanceof Error ? err.message : t.INLINE_ERROR_TITLE);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const commitAmount = async () => {
+    if (cancelRef.current) {
+      cancelRef.current = false;
+      return;
+    }
+    const parsed = parseFloat(draftAmount.trim());
+    if (isNaN(parsed) || parsed <= 0) {
+      setInlineError(t.INLINE_ERROR_AMOUNT);
+      return;
+    }
+    setEditingField(null);
+    setInlineError(null);
+    if (parsed === transaction.amount || !onInlineUpdate) return;
+    setIsSaving(true);
+    try {
+      await onInlineUpdate(transaction, { amount: parsed });
+    } catch (err) {
+      setInlineError(err instanceof Error ? err.message : t.INLINE_ERROR_AMOUNT);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const commitSelectField = async (
+    field: "category" | "paymentMethod",
+    value: string
+  ) => {
+    if (!canInlineEdit || !onInlineUpdate) return;
+    if (transaction[field] === value) return;
+    setInlineError(null);
+    setIsSaving(true);
+    try {
+      await onInlineUpdate(transaction, { [field]: value });
+    } catch (err) {
+      setInlineError(err instanceof Error ? err.message : "Failed to update");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   return (
     <div
       className={cn(
         "group relative grid grid-cols-1 md:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(120px,0.7fr)_88px] items-center gap-2 md:gap-3 px-3 sm:px-4 py-2.5 border-b border-outline-variant/25 last:border-b-0 transition-colors duration-150",
         selected
           ? "bg-primary/[0.06] hover:bg-primary/[0.09]"
-          : "bg-surface-container-lowest hover:bg-surface-container-low/65"
+          : "bg-surface-container-lowest hover:bg-surface-container-low/65",
+        isSaving && "opacity-70"
       )}
     >
       {/* Cell 1: Checkbox Gutter + Compact Category Icon + Title & Note */}
@@ -99,9 +222,48 @@ export function TransactionRow({
 
         <div className="flex flex-col min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2 md:justify-start">
-            <span className="font-body-sm text-sm font-medium text-on-surface truncate">
+            {canInlineEdit && editingField === "title" ? (
+              <FieldInput
+                type="text"
+                autoFocus
+                value={draftTitle}
+                aria-label={t.INLINE_EDIT_TITLE_ARIA.replace("{title}", transaction.title)}
+                onChange={(e) => {
+                  setDraftTitle(e.target.value);
+                  if (inlineError) setInlineError(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void commitTitle();
+                  } else if (e.key === "Escape") {
+                    e.preventDefault();
+                    cancelEdit();
+                  }
+                }}
+                onBlur={() => void commitTitle()}
+                className="hidden md:block h-7 px-2 text-sm max-w-[240px]"
+              />
+            ) : canInlineEdit ? (
+              <button
+                type="button"
+                onClick={startTitleEdit}
+                aria-label={t.INLINE_EDIT_TITLE_ARIA.replace("{title}", transaction.title)}
+                className="hidden md:inline-block font-body-sm text-sm font-medium text-on-surface truncate text-left rounded px-1 -mx-1 hover:bg-surface-container/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-text transition-colors"
+              >
+                {transaction.title}
+              </button>
+            ) : null}
+
+            <span
+              className={cn(
+                "font-body-sm text-sm font-medium text-on-surface truncate",
+                canInlineEdit && "md:hidden"
+              )}
+            >
               {transaction.title}
             </span>
+
             {entryKindLabel && (
               <StatusPill
                 tone="warning"
@@ -112,7 +274,6 @@ export function TransactionRow({
               </StatusPill>
             )}
 
-            {/* Mobile-only inline amount for compact single-screen view */}
             <span
               className={cn(
                 "md:hidden font-currency text-sm font-semibold tabular-nums shrink-0",
@@ -130,6 +291,12 @@ export function TransactionRow({
           {transaction.note && (
             <span className="font-body-sm text-xs text-on-surface-variant/80 truncate">
               {transaction.note}
+            </span>
+          )}
+
+          {inlineError && (
+            <span role="alert" className="font-body-sm text-[11px] text-error mt-0.5">
+              {inlineError}
             </span>
           )}
 
@@ -153,7 +320,7 @@ export function TransactionRow({
             {isGoalLinked ? (
               <Link
                 href="/dashboard/savings-goals"
-                className="min-h-9 px-2.5 py-1 rounded-md bg-surface-container text-primary font-label-xs text-[11px] flex items-center gap-1 hover:bg-surface-container-high transition-colors shrink-0"
+                className="min-h-11 px-2.5 py-1 rounded-md bg-surface-container text-primary font-label-xs text-[11px] flex items-center gap-1 hover:bg-surface-container-high transition-colors shrink-0"
               >
                 <Target className="w-3 h-3" />
                 <span>{t.GOAL_LINKED_BADGE}</span>
@@ -167,7 +334,7 @@ export function TransactionRow({
                     size="icon-sm"
                     aria-label={t.BTN_EDIT_TX.replace("{title}", transaction.title)}
                     onClick={() => onEdit(transaction)}
-                    className="min-w-9 min-h-9 text-on-surface-variant hover:text-primary"
+                    className="min-w-11 min-h-11 text-on-surface-variant hover:text-primary"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                   </Button>
@@ -179,7 +346,7 @@ export function TransactionRow({
                     size="icon-sm"
                     aria-label={t.BTN_DELETE_TX.replace("{title}", transaction.title)}
                     onClick={() => onDelete(transaction)}
-                    className="min-w-9 min-h-9 text-on-surface-variant hover:text-error hover:bg-error-container/30"
+                    className="min-w-11 min-h-11 text-on-surface-variant hover:text-error hover:bg-error-container/30"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </Button>
@@ -190,41 +357,123 @@ export function TransactionRow({
         </div>
       </div>
 
-      {/* Cell 2 (Desktop): Category Property Pill */}
+      {/* Cell 2 (Desktop): Inline-Editable Category Pill */}
       <div className="hidden md:flex items-center min-w-0">
-        <Badge
-          variant="secondary"
-          className="h-6 px-2.5 rounded-md bg-surface-container/80 text-on-surface font-label-xs text-xs font-medium border border-outline-variant/30 truncate max-w-full"
-        >
-          {transaction.category}
-        </Badge>
+        {canInlineEdit ? (
+          <select
+            data-testid="inline-category-select"
+            aria-label={t.INLINE_EDIT_CATEGORY_ARIA.replace("{title}", transaction.title)}
+            value={transaction.category}
+            disabled={isSaving}
+            onChange={(e) => void commitSelectField("category", e.target.value)}
+            className="h-7 max-w-full rounded-md bg-surface-container/80 hover:bg-surface-container text-on-surface font-label-xs text-xs font-medium border border-outline-variant/35 px-2 pr-6 truncate cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 transition-colors"
+          >
+            {resolvedCategories.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <Badge
+            variant="secondary"
+            className="h-6 px-2.5 rounded-md bg-surface-container/80 text-on-surface font-label-xs text-xs font-medium border border-outline-variant/30 truncate max-w-full"
+          >
+            {transaction.category}
+          </Badge>
+        )}
       </div>
 
-      {/* Cell 3 (Desktop): Wallet Property Pill */}
+      {/* Cell 3 (Desktop): Inline-Editable Wallet Pill */}
       <div className="hidden md:flex items-center min-w-0">
-        <Badge
-          variant="outline"
-          className="h-6 px-2.5 rounded-md bg-surface-container-lowest text-on-surface-variant font-label-xs text-xs border-outline-variant/50 flex items-center gap-1.5 truncate max-w-full"
-        >
-          <Wallet className="w-3 h-3 text-on-surface-variant/70 shrink-0" />
-          <span className="truncate">{transaction.paymentMethod}</span>
-        </Badge>
+        {canInlineEdit ? (
+          <div className="relative flex items-center max-w-full">
+            <Wallet
+              className="w-3 h-3 text-on-surface-variant/70 pointer-events-none absolute left-2"
+              aria-hidden="true"
+            />
+            <select
+              data-testid="inline-wallet-select"
+              aria-label={t.INLINE_EDIT_WALLET_ARIA.replace("{title}", transaction.title)}
+              value={transaction.paymentMethod}
+              disabled={isSaving}
+              onChange={(e) => void commitSelectField("paymentMethod", e.target.value)}
+              className="h-7 max-w-full rounded-md bg-surface-container-lowest hover:bg-surface-container-low text-on-surface-variant font-label-xs text-xs border border-outline-variant/50 pl-6 pr-5 truncate cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 transition-colors"
+            >
+              {resolvedWallets.map((wallet) => (
+                <option key={wallet} value={wallet}>
+                  {wallet}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : (
+          <Badge
+            variant="outline"
+            className="h-6 px-2.5 rounded-md bg-surface-container-lowest text-on-surface-variant font-label-xs text-xs border-outline-variant/50 flex items-center gap-1.5 truncate max-w-full"
+          >
+            <Wallet className="w-3 h-3 text-on-surface-variant/70 shrink-0" />
+            <span className="truncate">{transaction.paymentMethod}</span>
+          </Badge>
+        )}
       </div>
 
-      {/* Cell 4 (Desktop): Right-aligned Tabular Amount */}
+      {/* Cell 4 (Desktop): Inline-Editable Tabular Amount */}
       <div className="hidden md:flex items-center justify-end">
-        <span
-          className={cn(
-            "font-currency text-sm font-semibold tabular-nums",
-            isIncome ? "text-primary" : "text-on-surface"
-          )}
-        >
-          {formatCurrency(transaction.amount, {
-            showDecimals: true,
-            showSign: true,
-            type: transaction.type,
-          })}
-        </span>
+        {canInlineEdit && editingField === "amount" ? (
+          <FieldInput
+            type="number"
+            step="0.01"
+            min="0.01"
+            autoFocus
+            value={draftAmount}
+            aria-label={t.INLINE_EDIT_AMOUNT_ARIA.replace("{title}", transaction.title)}
+            onChange={(e) => {
+              setDraftAmount(e.target.value);
+              if (inlineError) setInlineError(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void commitAmount();
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                cancelEdit();
+              }
+            }}
+            onBlur={() => void commitAmount()}
+            className="h-7 w-24 px-2 text-right font-currency text-sm font-semibold tabular-nums"
+          />
+        ) : canInlineEdit ? (
+          <button
+            type="button"
+            onClick={startAmountEdit}
+            aria-label={t.INLINE_EDIT_AMOUNT_ARIA.replace("{title}", transaction.title)}
+            className={cn(
+              "font-currency text-sm font-semibold tabular-nums rounded px-1.5 py-0.5 -mx-1.5 hover:bg-surface-container/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-text transition-colors",
+              isIncome ? "text-primary" : "text-on-surface"
+            )}
+          >
+            {formatCurrency(transaction.amount, {
+              showDecimals: true,
+              showSign: true,
+              type: transaction.type,
+            })}
+          </button>
+        ) : (
+          <span
+            className={cn(
+              "font-currency text-sm font-semibold tabular-nums",
+              isIncome ? "text-primary" : "text-on-surface"
+            )}
+          >
+            {formatCurrency(transaction.amount, {
+              showDecimals: true,
+              showSign: true,
+              type: transaction.type,
+            })}
+          </span>
+        )}
       </div>
 
       {/* Cell 5 (Desktop): Row Actions */}
@@ -239,7 +488,7 @@ export function TransactionRow({
           </Link>
         ) : (
           <div className="flex items-center gap-0.5 opacity-75 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-            {onEdit && (
+            {onEdit && !isTransferOrReconcile && (
               <Button
                 type="button"
                 variant="ghost"

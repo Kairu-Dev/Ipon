@@ -13,6 +13,8 @@ import {
   resolveBudgetColor,
 } from "@/constants/budget";
 import { calculateTotalBudget } from "@/lib/finance";
+import { formatCurrency } from "@/lib/formatters";
+import { SurfaceCard } from "@/components/ui/surface-card";
 import {
   IncomeAllocatedCard,
   BudgetCategoryRow,
@@ -488,15 +490,22 @@ export default function BudgetPage() {
     };
   });
 
-  // Split budgeted rows evenly between the Left and Right wings around the Center Circle
-  const midpoint = Math.ceil(budgetedRows.length / 2);
-  const leftWingRows = budgetedRows.slice(0, midpoint);
-  const rightWingRows = budgetedRows.slice(midpoint);
-
   const allExistingNames = [
     ...budgetedRows.map((r) => r.category),
     ...unbudgetedRows.map((r) => r.category),
   ];
+
+  const totalBudgetRemaining = totalBudgeted - totalSpent;
+  const allocatedPct =
+    totalIncome > 0
+      ? Math.min(Math.round((totalBudgeted / totalIncome) * 100), 999)
+      : totalBudgeted > 0
+        ? 100
+        : 0;
+  const mobileRingRadius = 11;
+  const mobileRingCircumference = 2 * Math.PI * mobileRingRadius;
+  const mobileRingOffset =
+    mobileRingCircumference * (1 - Math.min(allocatedPct, 100) / 100);
 
   const renderBudgetRow = (row: (typeof budgetedRows)[number]) => {
     const rowIdx = budgetedRows.findIndex(
@@ -665,16 +674,16 @@ export default function BudgetPage() {
       {undoSnapshot && (
         <div
           role="status"
-          className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:bottom-6 left-4 right-18 md:left-auto md:right-8 z-50 flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-inverse-surface text-inverse-on-surface shadow-xl md:max-w-sm"
+          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:bottom-6 left-3 right-[4.75rem] md:left-auto md:right-8 z-50 min-h-12 flex items-center justify-between gap-2.5 px-3.5 py-2 rounded-2xl bg-inverse-surface text-inverse-on-surface shadow-xl border border-white/10 md:max-w-sm"
         >
-          <span className="font-body-sm text-xs sm:text-sm">
+          <span className="font-body-sm text-xs sm:text-sm truncate">
             {t.TOAST_REMOVED.replace("{category}", undoSnapshot.category)}
           </span>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => void handleUndoRemove()}
-              className="min-h-8 px-3 py-1 rounded-lg bg-inverse-primary text-on-primary-fixed font-label-xs text-xs flex items-center gap-1"
+              className="min-h-9 px-3 py-1 rounded-xl bg-inverse-primary text-on-primary-fixed font-label-xs text-xs font-semibold flex items-center gap-1 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               {t.BTN_UNDO}
@@ -683,7 +692,7 @@ export default function BudgetPage() {
               type="button"
               aria-label={t.BTN_DISMISS}
               onClick={() => setUndoSnapshot(null)}
-              className="min-w-8 min-h-8 flex items-center justify-center rounded-lg text-inverse-on-surface/80 hover:text-inverse-on-surface"
+              className="min-w-9 min-h-9 flex items-center justify-center rounded-xl text-inverse-on-surface/80 hover:text-inverse-on-surface cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -712,27 +721,73 @@ export default function BudgetPage() {
         </div>
       )}
 
-      {/* 3-Column Radial Budget Hub: [Left Wing (Scrollable)] | [CENTER ALLOCATION CIRCLE (Locked/Fixed)] | [Right Wing (Scrollable)] */}
-      <div className="space-y-3">
-        <div className="flex flex-wrap justify-between items-center gap-2">
-          <h3 className="font-h2 text-h2 text-on-surface">
-            {t.CATEGORIES_HEADING}
-          </h3>
-          {budgetedRows.length > 1 && (
-            <span className="font-label-xs text-xs text-on-surface-variant">
-              Drag cards or use arrows to rearrange left & right wings
-            </span>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Left Wing: Independent Scroll Pane on Desktop (Order 2 on mobile, Order 1 on desktop) */}
-          <div
-            data-testid="budget-left-wing"
-            className="order-2 lg:order-1 lg:col-span-4 lg:max-h-[calc(100dvh-14.5rem)] lg:overflow-y-auto lg:pr-1.5 scrollbar-hide space-y-3"
+      {/* Mobile Sticky Allocation Mini-Bar */}
+      <div
+        data-testid="budget-mobile-sticky-bar"
+        className="lg:hidden sticky top-2 z-30 flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-surface-container-lowest/95 backdrop-blur-md border border-outline-variant/60 shadow-sm"
+      >
+        <div className="flex items-center gap-2.5 min-w-0">
+          <svg
+            viewBox="0 0 28 28"
+            className={`w-7 h-7 -rotate-90 shrink-0 ${
+              totalIncome > 0 && totalBudgeted > totalIncome ? "text-error" : "text-primary"
+            }`}
+            aria-hidden="true"
           >
+            <circle
+              cx="14"
+              cy="14"
+              r={mobileRingRadius}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="3.5"
+              className="opacity-20"
+            />
+            <circle
+              cx="14"
+              cy="14"
+              r={mobileRingRadius}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+              strokeDasharray={mobileRingCircumference}
+              strokeDashoffset={mobileRingOffset}
+            />
+          </svg>
+          <div className="min-w-0">
+            <p className="font-label-xs text-xs font-bold text-on-surface tabular-nums truncate">
+              {allocatedPct}% {t.INCOME_ALLOCATED} · {formatCurrency(totalBudgeted)}
+            </p>
+            <p className="font-label-xs text-[11px] text-on-surface-variant tabular-nums truncate">
+              {t.LABEL_SPENT} {formatCurrency(totalSpent)} · {t.COL_REMAINING}{" "}
+              {formatCurrency(totalBudgetRemaining)}
+            </p>
+          </div>
+        </div>
+        <span className="font-label-xs text-[11px] font-semibold text-on-surface-variant shrink-0 tabular-nums">
+          {budgetedRows.length} cat
+        </span>
+      </div>
+
+      {/* 2-Column Monarch Layout: Left Draggable Inline-Editable Table + Right Sticky Radial Hub */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Left: Draggable Inline-Editable Budget Table */}
+        <div className="order-2 lg:order-1 lg:col-span-8 space-y-3 min-w-0">
+          <div className="flex flex-wrap justify-between items-center gap-2">
+            <h3 className="font-h2 text-h2 text-on-surface">
+              {t.CATEGORIES_HEADING}
+            </h3>
+            {budgetedRows.length > 1 && (
+              <span className="font-label-xs text-xs text-on-surface-variant">
+                {t.REORDER_HINT}
+              </span>
+            )}
+          </div>
+
+          <SurfaceCard data-testid="budget-table" className="overflow-hidden p-0">
             {budgetedRows.length === 0 ? (
-              <div className="p-6 text-center rounded-2xl bg-surface-container-lowest border border-dashed border-outline-variant/60 space-y-2">
+              <div className="p-8 text-center space-y-2">
                 <p className="text-on-surface font-label-md text-sm">
                   {t.NO_BUDGETS}
                 </p>
@@ -741,43 +796,40 @@ export default function BudgetPage() {
                 </p>
               </div>
             ) : (
-              leftWingRows.map(renderBudgetRow)
-            )}
-          </div>
+              <div>
+                <div className="hidden md:grid md:grid-cols-[minmax(0,1.7fr)_120px_96px_104px_minmax(110px,0.9fr)_36px] items-center gap-2.5 px-4 py-2.5 bg-surface-container-low/65 border-b border-outline-variant/40 text-on-surface-variant font-label-xs text-[11px] uppercase tracking-wider select-none">
+                  <div>{t.COL_CATEGORY}</div>
+                  <div className="text-right">{t.COL_BUDGETED}</div>
+                  <div className="text-right">{t.COL_ACTUAL}</div>
+                  <div className="text-right">{t.COL_REMAINING}</div>
+                  <div>{t.COL_PROGRESS}</div>
+                  <div aria-hidden="true" />
+                </div>
 
-          {/* Centerpiece: Locked Multi-Color Radial Allocation Hub (Never scrolls away while side wings scroll) */}
-          <div
-            data-testid="budget-center-circle"
-            className="order-1 lg:order-2 lg:col-span-4 lg:sticky lg:top-4 self-start"
-          >
-            <IncomeAllocatedCard
-              totalAllocated={totalBudgeted}
-              totalIncome={totalIncome}
-              totalSpent={totalSpent}
-              basisSource={incomeBasisSource}
-              segments={allocationSegments}
-              activeCategory={activeCategory}
-              onSelectCategory={setActiveCategory}
-            />
-          </div>
-
-          {/* Right Wing: Independent Scroll Pane on Desktop (Order 3) */}
-          <div
-            data-testid="budget-right-wing"
-            className="order-3 lg:col-span-4 lg:max-h-[calc(100dvh-14.5rem)] lg:overflow-y-auto lg:pl-1.5 scrollbar-hide space-y-3"
-          >
-            {rightWingRows.length > 0 ? (
-              rightWingRows.map(renderBudgetRow)
-            ) : budgetedRows.length > 0 ? (
-              <div className="hidden lg:flex flex-col items-center justify-center p-6 text-center rounded-2xl bg-surface-container-low/30 border border-dashed border-outline-variant/50 min-h-[130px]">
-                <p className="font-body-sm text-xs text-on-surface-variant">
-                  Add or set limits on more categories below to balance your right wing.
-                </p>
+                <div className="flex flex-col">
+                  {budgetedRows.map(renderBudgetRow)}
+                </div>
               </div>
-            ) : null}
-          </div>
+            )}
+          </SurfaceCard>
         </div>
-      </div>
+
+        {/* Right: Sticky Radial Allocation Hub */}
+        <aside
+          data-testid="budget-center-circle"
+          className="order-1 lg:order-2 lg:col-span-4 lg:sticky lg:top-4 self-start min-w-0"
+        >
+          <IncomeAllocatedCard
+            totalAllocated={totalBudgeted}
+            totalIncome={totalIncome}
+            totalSpent={totalSpent}
+            basisSource={incomeBasisSource}
+            segments={allocationSegments}
+            activeCategory={activeCategory}
+            onSelectCategory={setActiveCategory}
+          />
+        </aside>
+      </section>
 
       {/* Collapsed "No limit set" Group */}
       {unbudgetedRows.length > 0 && (
@@ -813,6 +865,7 @@ export default function BudgetPage() {
                   limitValue={row.limitValue}
                   description={row.description}
                   isBudgeted={false}
+                  layout="card"
                   errorMessage={rowErrors[row.category]}
                   onLimitChange={(value) =>
                     handleDraftChange(row.category, value)

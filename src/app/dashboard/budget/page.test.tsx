@@ -181,7 +181,7 @@ describe("BudgetPage", () => {
     expect(screen.getAllByText(/Spent ₱1,250/i).length).toBeGreaterThan(0);
   });
 
-  it("renders the radial allocation circle in the center flanked by left and right budget wings and allows per-category color customization", async () => {
+  it("renders the compact radial summary header above the Monarch-style Budget table and supports color customization and row reordering", async () => {
     mockBudgetsData = [
       {
         _id: "b_1",
@@ -201,13 +201,19 @@ describe("BudgetPage", () => {
 
     render(<BudgetPage />);
 
-    const leftWing = screen.getByTestId("budget-left-wing");
+    const mobileBar = screen.getByTestId("budget-mobile-sticky-bar");
     const centerCircle = screen.getByTestId("budget-center-circle");
-    const rightWing = screen.getByTestId("budget-right-wing");
+    const table = screen.getByTestId("budget-table");
 
-    expect(leftWing).toHaveTextContent("Food & Dining");
+    expect(mobileBar).toBeInTheDocument();
     expect(centerCircle).toBeInTheDocument();
-    expect(rightWing).toHaveTextContent("Transportation");
+    expect(table).toHaveTextContent("Category");
+    expect(table).toHaveTextContent("Budgeted");
+    expect(table).toHaveTextContent("Actual");
+    expect(table).toHaveTextContent("Remaining");
+    expect(table).toHaveTextContent("Progress");
+    expect(table).toHaveTextContent("Food & Dining");
+    expect(table).toHaveTextContent("Transportation");
 
     // Open color swatch picker for Food & Dining and select Royal Violet (#7c3aed)
     const colorTrigger = screen.getByRole("button", {
@@ -230,15 +236,16 @@ describe("BudgetPage", () => {
       );
     });
 
-    // Reorder categories between left and right wings via move down button
+    // Reorder categories inside the Budget table via move down button
     const moveDownBtn = screen.getByRole("button", {
       name: "Move Food & Dining down",
     });
     fireEvent.click(moveDownBtn);
 
     await waitFor(() => {
-      expect(leftWing).toHaveTextContent("Transportation");
-      expect(rightWing).toHaveTextContent("Food & Dining");
+      const rows = table.querySelectorAll("[data-category]");
+      expect(rows[0]).toHaveAttribute("data-category", "Transportation");
+      expect(rows[1]).toHaveAttribute("data-category", "Food & Dining");
     });
 
     // Live drag-and-drop: dragging Transportation over Food & Dining slides it back immediately on dragEnter
@@ -249,8 +256,9 @@ describe("BudgetPage", () => {
     fireEvent.dragEnter(foodCard);
 
     await waitFor(() => {
-      expect(leftWing).toHaveTextContent("Food & Dining");
-      expect(rightWing).toHaveTextContent("Transportation");
+      const rows = table.querySelectorAll("[data-category]");
+      expect(rows[0]).toHaveAttribute("data-category", "Food & Dining");
+      expect(rows[1]).toHaveAttribute("data-category", "Transportation");
       expect(screen.getByTestId("budget-card-Food & Dining")).toHaveAttribute(
         "data-slide",
         "up"
